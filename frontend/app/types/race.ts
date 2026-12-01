@@ -1,0 +1,137 @@
+/**
+ * Shared types for the race game loop (lobby -> loading -> countdown -> race -> results).
+ * Used by both the client (`useRaceSession`) and the server (`server/utils/gameRooms.ts`).
+ */
+import type { AvatarSelection } from './avatar'
+
+export type RoomPhase = 'lobby' | 'racing'
+
+/** loading: waiting for all racers to load the track. countdown/running are derived from `startsInMs`. */
+export type RaceStatus = 'loading' | 'running'
+
+/** lobby: in the party screen. racing: participant of the current race. waiting: joined mid-race, spectating until next round. */
+export type PlayerStatus = 'lobby' | 'racing' | 'waiting'
+
+export interface PlayerProfile {
+  name: string
+  kartId: string
+  avatar: AvatarSelection
+}
+
+export interface RaceProgress {
+  gridIndex: number
+  lap: number
+  /** Checkpoints passed in the current lap (excluding the finish line). */
+  checkpoint: number
+  finished: boolean
+  finishTimeMs: number | null
+  bestLapMs: number | null
+  loaded: boolean
+}
+
+export interface RoomPlayerInfo {
+  id: string
+  name: string
+  color: string
+  kartId: string
+  avatar: AvatarSelection
+  status: PlayerStatus
+  joinedAt: number
+  race: RaceProgress | null
+}
+
+export interface RaceInfo {
+  raceId: string
+  courseId: string
+  courseName: string
+  laps: number
+  status: RaceStatus
+  /** Milliseconds until GO (negative once the race is running). Only meaningful when status === 'running'. */
+  startsInMs: number | null
+  participants: string[]
+  finishOrder: string[]
+  /** Milliseconds until the race is force-ended after the first finisher crossed the line. */
+  endsInMs: number | null
+}
+
+export interface RaceResultEntry {
+  playerId: string
+  name: string
+  position: number
+  finished: boolean
+  timeMs: number | null
+  bestLapMs: number | null
+  points: number
+  kartId: string
+  avatar: AvatarSelection
+}
+
+export interface RaceResults {
+  raceId: string
+  courseId: string
+  courseName: string
+  laps: number
+  finishedAt: number
+  entries: RaceResultEntry[]
+}
+
+export interface RoomSnapshot {
+  id: string
+  name: string
+  hostId: string
+  phase: RoomPhase
+  selectedCourseId: string | null
+  players: RoomPlayerInfo[]
+  race: RaceInfo | null
+  lastResults: RaceResults | null
+}
+
+export interface LeaderboardTimeEntry {
+  username: string
+  timeMs: number
+  bestLapMs: number | null
+  kartId: string
+  faceId: string
+  date: string
+}
+
+export interface LeaderboardPlayerEntry {
+  username: string
+  races: number
+  wins: number
+  podiums: number
+  points: number
+  bestFinish: number | null
+  faceId: string
+}
+
+export interface LeaderboardResponse {
+  tracks: Record<string, {
+    courseName: string
+    bestTimes: LeaderboardTimeEntry[]
+    bestLaps: LeaderboardTimeEntry[]
+  }>
+  overall: LeaderboardPlayerEntry[]
+}
+
+/** Mario Kart style points table (index = finishing position - 1). */
+export const RACE_POINTS = [15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+
+export function pointsForPosition(position: number): number {
+  return RACE_POINTS[position - 1] ?? 0
+}
+
+export function formatRaceTime(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return '--:--.---'
+  const clamped = Math.max(0, Math.round(ms))
+  const minutes = Math.floor(clamped / 60000)
+  const seconds = Math.floor((clamped % 60000) / 1000)
+  const millis = clamped % 1000
+  return `${minutes}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`
+}
+
+export function ordinal(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd']
+  const v = n % 100
+  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`
+}

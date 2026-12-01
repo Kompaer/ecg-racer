@@ -1,0 +1,290 @@
+{
+  "version": 1,
+  "meta": {
+    "id": "course-mws18k47",
+    "name": "LE_Test",
+    "laps": 3,
+    "gravity": [
+      0,
+      -9.81,
+      0
+    ],
+    "updatedAt": "2026-11-22T16:17:20.687Z"
+  },
+  "meshes": [
+    {
+      "id": "mesh_base",
+      "name": "Road Surface Mesh",
+      "file": "",
+      "primitive": "box",
+      "color": "#334155",
+      "transform": {
+        "pos": [
+          0,
+          -0.1,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          100,
+          0.2,
+          100
+        ]
+      }
+    },
+    {
+      "id": "mesh_mws18wqt_xuj",
+      "name": "Custom GLB Mesh",
+      "file": "/models/le_test_MESH.glb",
+      "primitive": "box",
+      "color": "#475569",
+      "transform": {
+        "pos": [
+          0,
+          1,
+          13
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
+      }
+    }
+  ],
+  "colliders": [
+    {
+      "id": "col_base",
+      "name": "Road Surface Collider",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          -0.1,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          100,
+          0.2,
+          100
+        ]
+      },
+      "physics": {
+        "surface": "road",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_oob",
+      "name": "Out of Bounds Plane",
+      "type": "cube",
+      "isSensor": true,
+      "outOfBounds": true,
+      "transform": {
+        "pos": [
+          0,
+          -6,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          300,
+          2,
+          300
+        ]
+      },
+      "physics": {
+        "surface": "out_of_bounds",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mws1a8d2_mrl",
+      "name": "Wall Collider",
+      "type": "mesh",
+      "file": "/models/le_test_COLL.glb",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          1,
+          13
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.4
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mws1hq9l_aqe",
+      "name": "Wall Collider",
+      "type": "cube",
+      "file": "",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          10.0002,
+          1,
+          -17.9987
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          118.5,
+          26,
+          1.5
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.4
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    }
+  ],
+  "items": [],
+  "checkpoints": [
+    {
+      "id": "cp_0",
+      "name": "Finish Line (CP 0)",
+      "order": 0,
+      "isFinishLine": true,
+      "transform": {
+        "pos": [
+          3,
+          2.5,
+          -62.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          16,
+          5,
+          2
+        ]
+      }
+    }
+  ],
+  "start_pos": [
+    {
+      "id": "start_0",
+      "name": "Grid 1",
+      "gridIndex": 0,
+      "transform": {
+        "pos": [
+          4.5,
+          1,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

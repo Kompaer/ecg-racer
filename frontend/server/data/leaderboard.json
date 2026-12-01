@@ -1,0 +1,80 @@
+{
+  "tracks": {
+    "mario-circuit-prototype": {
+      "courseName": "Mario Circuit Prototype",
+      "bestTimes": [
+        {
+          "username": "Lars",
+          "timeMs": 30036,
+          "bestLapMs": 8467,
+          "kartId": "turbo-office-chair",
+          "faceId": "anastasia",
+          "date": "2026-11-03T18:01:42.221Z"
+        },
+        {
+          "username": "Me",
+          "timeMs": 46684,
+          "bestLapMs": 9801,
+          "kartId": "turbo-office-chair",
+          "faceId": "david",
+          "date": "2026-11-03T17:41:11.724Z"
+        }
+      ],
+      "bestLaps": [
+        {
+          "username": "Lars",
+          "timeMs": 7751,
+          "bestLapMs": 7751,
+          "kartId": "turbo-office-chair",
+          "faceId": "lars",
+          "date": "2026-11-03T17:57:45.656Z"
+        },
+        {
+          "username": "Myself",
+          "timeMs": 8101,
+          "bestLapMs": 8101,
+          "kartId": "rolling-warehouse-shelf",
+          "faceId": "david",
+          "date": "2026-11-03T17:41:11.724Z"
+        },
+        {
+          "username": "Me",
+          "timeMs": 9801,
+          "bestLapMs": 9801,
+          "kartId": "turbo-office-chair",
+          "faceId": "david",
+          "date": "2026-11-03T17:41:11.724Z"
+        }
+      ]
+    }
+  },
+  "overall": [
+    {
+      "username": "Lars",
+      "races": 2,
+      "wins": 2,
+      "podiums": 2,
+      "points": 30,
+      "bestFinish": 1,
+      "faceId": "anastasia"
+    },
+    {
+      "username": "Me",
+      "races": 1,
+      "wins": 1,
+      "podiums": 1,
+      "points": 15,
+      "bestFinish": 1,
+      "faceId": "david"
+    },
+    {
+      "username": "Myself",
+      "races": 1,
+      "wins": 0,
+      "podiums": 0,
+      "points": 6,
+      "bestFinish": null,
+      "faceId": "david"
+    }
+  ]
+}

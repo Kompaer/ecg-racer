@@ -1,0 +1,112 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme static {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --color-green-50: #EFFDF5;
+  --color-green-100: #D9FBE8;
+  --color-green-200: #B3F5D1;
+  --color-green-300: #75EDAE;
+  --color-green-400: #00DC82;
+  --color-green-500: #00C16A;
+  --color-green-600: #00A155;
+  --color-green-700: #007F45;
+  --color-green-800: #016538;
+  --color-green-900: #0A5331;
+  --color-green-950: #052E16;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.racing-bg {
+  background-color: #0e1015;
+  background-image:
+    radial-gradient(circle at 22% 18%, rgba(245, 183, 0, 0.06), transparent 44%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 2px,
+      transparent 2px,
+      transparent 10px
+    );
+}
+
+.checkered-bar {
+  background-image: repeating-conic-gradient(
+    #f4f4f5 0% 25%,
+    #181b22 0% 50%
+  );
+  background-size: 10px 10px;
+}
+
+.checkered-accent {
+  background-image: repeating-conic-gradient(
+    #f5b700 0% 25%,
+    #14161c 0% 50%
+  );
+  background-size: 8px 8px;
+}
+
+/* Crisp console selection outline when navigating with an Xbox controller */
+html[data-input-mode='gamepad'] :focus {
+  outline: 2px solid #f5b700 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(245, 183, 0, 0.22) !important;
+}
+
+/* Tactile Xbox button glyphs */
+.gp-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.gp-face {
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  color: #090a0d;
+}
+
+.gp-a {
+  background-color: #22c55e;
+}
+
+.gp-b {
+  background-color: #ef4444;
+  color: #ffffff;
+}
+
+.gp-x {
+  background-color: #3b82f6;
+  color: #ffffff;
+}
+
+.gp-y {
+  background-color: #f5b700;
+}
+
+.gp-bumper {
+  padding: 0.14rem 0.42rem;
+  border-radius: 0.25rem;
+  font-size: 0.68rem;
+  background-color: #242934;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f4f4f5;
+}

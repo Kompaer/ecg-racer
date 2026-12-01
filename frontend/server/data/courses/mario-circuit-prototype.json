@@ -1,0 +1,1160 @@
+{
+  "version": 1,
+  "meta": {
+    "id": "mario-circuit-prototype",
+    "name": "Mario Circuit Prototype",
+    "laps": 3,
+    "gravity": [
+      0,
+      -9.81,
+      0
+    ],
+    "updatedAt": "2026-11-09T22:23:29.112Z"
+  },
+  "meshes": [
+    {
+      "id": "mesh_ground_base",
+      "name": "Grass Infield & Base",
+      "file": "/models/test-course.glb",
+      "primitive": "box",
+      "color": "#15803d",
+      "transform": {
+        "pos": [
+          9.9996,
+          -0.5,
+          -10.4996
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "mesh_finish_arch_left",
+      "name": "Finish Arch Left Pillar",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#e63946",
+      "transform": {
+        "pos": [
+          21,
+          3,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          6,
+          1
+        ]
+      }
+    },
+    {
+      "id": "mesh_finish_arch_right",
+      "name": "Finish Arch Right Pillar",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#e63946",
+      "transform": {
+        "pos": [
+          39,
+          3,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          6,
+          1
+        ]
+      }
+    },
+    {
+      "id": "mesh_finish_banner",
+      "name": "Finish Line Top Banner",
+      "file": "",
+      "primitive": "box",
+      "color": "#f8fafc",
+      "transform": {
+        "pos": [
+          30,
+          6.2,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          20,
+          1.2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "mesh_boost_pad_1",
+      "name": "Back Straight Boost Visual",
+      "file": "",
+      "primitive": "box",
+      "color": "#f97316",
+      "transform": {
+        "pos": [
+          -30,
+          0.08,
+          -10
+        ],
+        "rot": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "scale": [
+          6,
+          0.1,
+          10
+        ]
+      }
+    },
+    {
+      "id": "mesh_ice_patch_visual",
+      "name": "South Turn Ice Patch Visual",
+      "file": "",
+      "primitive": "box",
+      "color": "#38bdf8",
+      "transform": {
+        "pos": [
+          0,
+          0.06,
+          42
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          24,
+          0.08,
+          14
+        ]
+      }
+    },
+    {
+      "id": "mesh_mw9tnoph_t5m",
+      "name": "Custom GLB Mesh",
+      "file": "/models/le_test_floor_COMP.glb",
+      "primitive": "box",
+      "color": "#475569",
+      "transform": {
+        "pos": [
+          -38,
+          0,
+          36
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          8,
+          8,
+          8
+        ]
+      }
+    }
+  ],
+  "colliders": [
+    {
+      "id": "col_main_ground",
+      "name": "Main Ground Road Collider",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          -0.2,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          180,
+          0.4,
+          180
+        ]
+      },
+      "physics": {
+        "surface": "road",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_infield_grass",
+      "name": "Center Infield Grass (Off-Road)",
+      "type": "cube",
+      "isSensor": true,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          0.5,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          40,
+          1.5,
+          64
+        ]
+      },
+      "physics": {
+        "surface": "offroad",
+        "slippiness": 0.2,
+        "speedMultiplier": 0.55,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_ice_patch",
+      "name": "South Turn Ice Zone",
+      "type": "cube",
+      "isSensor": true,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          0.5,
+          42
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          24,
+          1.5,
+          14
+        ]
+      },
+      "physics": {
+        "surface": "ice",
+        "slippiness": 0.92,
+        "speedMultiplier": 1.05,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_boost_pad_1",
+      "name": "Back Straight Boost Pad",
+      "type": "cube",
+      "isSensor": true,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -30,
+          0.6,
+          -10
+        ],
+        "rot": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "scale": [
+          6,
+          1.5,
+          10
+        ]
+      },
+      "physics": {
+        "surface": "road",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": true,
+        "direction": [
+          0,
+          0,
+          1
+        ],
+        "strength": 34,
+        "duration": 1.2,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_wall_north",
+      "name": "North Outer Barrier",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          1.5,
+          -54
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          90,
+          3,
+          2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.4
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_wall_south",
+      "name": "South Outer Barrier",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          9.5,
+          1.5,
+          54
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          90,
+          3,
+          2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.4
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_oob_below",
+      "name": "Out of Bounds Catch Plane",
+      "type": "cube",
+      "isSensor": true,
+      "outOfBounds": true,
+      "transform": {
+        "pos": [
+          0,
+          -6,
+          7.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          400,
+          2,
+          400
+        ]
+      },
+      "physics": {
+        "surface": "out_of_bounds",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mvyhsk72_g5x",
+      "name": "Road Collider",
+      "type": "cube",
+      "file": "",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -7,
+          7,
+          -10
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          38.5,
+          1.5,
+          11
+        ]
+      },
+      "physics": {
+        "surface": "road",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mvyht4bw_7pk",
+      "name": "Road Collider",
+      "type": "cube",
+      "file": "",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          18.9898,
+          2.8933,
+          -10.5
+        ],
+        "rot": [
+          0,
+          0,
+          -0.2588,
+          0.9659
+        ],
+        "scale": [
+          17,
+          1.5,
+          12.5
+        ]
+      },
+      "physics": {
+        "surface": "road",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mw9tpx5w_09y",
+      "name": "Wall Collider",
+      "type": "cube",
+      "file": "",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -58.4997,
+          15.5,
+          160.4958
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          255,
+          45.5,
+          1.5
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.4
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mw9tqyz6_g9w",
+      "name": "Wall Collider (Copy)",
+      "type": "cube",
+      "file": "",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -37.5024,
+          15.5,
+          162.4899
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          255,
+          45.5,
+          1.5
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.4
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mw9tr4an_uez",
+      "name": "Wall Collider (Copy) (Copy)",
+      "type": "cube",
+      "file": "",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -45.5,
+          24,
+          164.4899
+        ],
+        "rot": [
+          -0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "scale": [
+          255,
+          45.5,
+          1.5
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.4
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mw9trflx_ukf",
+      "name": "Wall Collider",
+      "type": "cube",
+      "file": "",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -41,
+          1,
+          138
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          6.5,
+          108.5,
+          5
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.4
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mw9tsf3j_c91",
+      "name": "Wall Collider (Copy)",
+      "type": "cube",
+      "file": "",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -40,
+          2.5,
+          243
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          6.5,
+          108.5,
+          5
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.4
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mw9tstd4_3tb",
+      "name": "Wall Collider (Copy) (Copy)",
+      "type": "cube",
+      "file": "",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -42.5,
+          2.5,
+          348.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          6.5,
+          108.5,
+          5
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.4
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    },
+    {
+      "id": "col_mw9tt3cx_p88",
+      "name": "Road Collider",
+      "type": "cube",
+      "file": "",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -48,
+          -0.5,
+          214
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          26.5,
+          1.5,
+          368.5
+        ]
+      },
+      "physics": {
+        "surface": "road",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 0,
+        "duration": 0,
+        "useLocalForward": true
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "item_01",
+      "name": "North Turn Item Box 1",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          10,
+          1.2,
+          -42
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "item_02",
+      "name": "North Turn Item Box 2",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          6,
+          1.2,
+          -42
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "item_03",
+      "name": "North Turn Item Box 3",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          2,
+          1.2,
+          -42
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "item_04",
+      "name": "Back Straight Item Box",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          -30,
+          1.2,
+          15
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "cp_0_finish",
+      "name": "Finish Line (CP 0)",
+      "order": 0,
+      "isFinishLine": true,
+      "transform": {
+        "pos": [
+          30,
+          2.5,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          18,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "cp_1_north",
+      "name": "North Turn (CP 1)",
+      "order": 1,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          0,
+          2.5,
+          -42
+        ],
+        "rot": [
+          0,
+          0.7071068,
+          0,
+          0.7071068
+        ],
+        "scale": [
+          18,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "cp_2_west",
+      "name": "Back Straight (CP 2)",
+      "order": 2,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -30,
+          2.5,
+          0
+        ],
+        "rot": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "scale": [
+          18,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "cp_3_south",
+      "name": "South Turn (CP 3)",
+      "order": 3,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          0,
+          2.5,
+          42
+        ],
+        "rot": [
+          0,
+          -0.7071068,
+          0,
+          0.7071068
+        ],
+        "scale": [
+          18,
+          5,
+          2
+        ]
+      }
+    }
+  ],
+  "start_pos": [
+    {
+      "id": "start_0",
+      "name": "Grid 1 (Pole)",
+      "gridIndex": 0,
+      "transform": {
+        "pos": [
+          27,
+          1,
+          8
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "start_1",
+      "name": "Grid 2",
+      "gridIndex": 1,
+      "transform": {
+        "pos": [
+          33,
+          1,
+          10
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "start_2",
+      "name": "Grid 3",
+      "gridIndex": 2,
+      "transform": {
+        "pos": [
+          27,
+          1,
+          15
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "start_3",
+      "name": "Grid 4",
+      "gridIndex": 3,
+      "transform": {
+        "pos": [
+          33,
+          1,
+          17
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

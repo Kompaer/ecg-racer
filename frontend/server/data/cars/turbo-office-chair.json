@@ -1,0 +1,465 @@
+{
+  "version": 1,
+  "meta": {
+    "id": "turbo-office-chair",
+    "name": "Turbo Office Chair",
+    "archetype": "office_chair",
+    "stats": {
+      "maxSpeed": 24,
+      "acceleration": 38,
+      "turnSpeed": 3.2,
+      "mass": 0.85
+    },
+    "collider": {
+      "size": [
+        1.4,
+        1.5,
+        1.4
+      ],
+      "offset": [
+        0,
+        0.75,
+        0
+      ]
+    },
+    "updatedAt": "2026-11-02T18:04:32.014Z"
+  },
+  "models": [
+    {
+      "id": "model_star_leg_1",
+      "name": "Chair Star Spoke #1",
+      "file": "",
+      "primitive": "box",
+      "color": "#334155",
+      "transform": {
+        "pos": [
+          0,
+          0.24,
+          0.325
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.09,
+          0.06,
+          0.65
+        ]
+      }
+    },
+    {
+      "id": "model_star_leg_2",
+      "name": "Chair Star Spoke #2",
+      "file": "",
+      "primitive": "box",
+      "color": "#334155",
+      "transform": {
+        "pos": [
+          0.309,
+          0.24,
+          0.101
+        ],
+        "rot": [
+          0,
+          0.5878,
+          0,
+          0.809
+        ],
+        "scale": [
+          0.09,
+          0.06,
+          0.65
+        ]
+      }
+    },
+    {
+      "id": "model_star_leg_3",
+      "name": "Chair Star Spoke #3",
+      "file": "",
+      "primitive": "box",
+      "color": "#334155",
+      "transform": {
+        "pos": [
+          0.191,
+          0.24,
+          -0.263
+        ],
+        "rot": [
+          0,
+          0.9511,
+          0,
+          0.309
+        ],
+        "scale": [
+          0.09,
+          0.06,
+          0.65
+        ]
+      }
+    },
+    {
+      "id": "model_star_leg_4",
+      "name": "Chair Star Spoke #4",
+      "file": "",
+      "primitive": "box",
+      "color": "#334155",
+      "transform": {
+        "pos": [
+          -0.191,
+          0.24,
+          -0.263
+        ],
+        "rot": [
+          0,
+          0.9511,
+          0,
+          -0.309
+        ],
+        "scale": [
+          0.09,
+          0.06,
+          0.65
+        ]
+      }
+    },
+    {
+      "id": "model_star_leg_5",
+      "name": "Chair Star Spoke #5",
+      "file": "",
+      "primitive": "box",
+      "color": "#334155",
+      "transform": {
+        "pos": [
+          -0.309,
+          0.24,
+          0.101
+        ],
+        "rot": [
+          0,
+          0.5878,
+          0,
+          -0.809
+        ],
+        "scale": [
+          0.09,
+          0.06,
+          0.65
+        ]
+      }
+    },
+    {
+      "id": "model_gas_cylinder",
+      "name": "Pneumatic Gas Lift Cylinder",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          0,
+          0.48,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.14,
+          0.5,
+          0.14
+        ]
+      }
+    },
+    {
+      "id": "model_seat_cushion",
+      "name": "Chair Seat Cushion",
+      "file": "",
+      "primitive": "box",
+      "color": "#e63946",
+      "transform": {
+        "pos": [
+          0,
+          0.75,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.85,
+          0.14,
+          0.85
+        ]
+      }
+    },
+    {
+      "id": "model_backrest",
+      "name": "Ergonomic Backrest",
+      "file": "",
+      "primitive": "box",
+      "color": "#e63946",
+      "transform": {
+        "pos": [
+          0,
+          1.28,
+          0.38
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.8,
+          0.95,
+          0.12
+        ]
+      }
+    },
+    {
+      "id": "model_armrest_left",
+      "name": "Left Armrest",
+      "file": "",
+      "primitive": "box",
+      "color": "#1e293b",
+      "transform": {
+        "pos": [
+          -0.48,
+          0.98,
+          0.05
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.1,
+          0.08,
+          0.55
+        ]
+      }
+    },
+    {
+      "id": "model_armrest_right",
+      "name": "Right Armrest",
+      "file": "",
+      "primitive": "box",
+      "color": "#1e293b",
+      "transform": {
+        "pos": [
+          0.48,
+          0.98,
+          0.05
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.1,
+          0.08,
+          0.55
+        ]
+      }
+    }
+  ],
+  "avatar": {
+    "id": "avatar_slot",
+    "name": "Player Avatar Spot",
+    "file": "/models/TestAvatar.glb",
+    "showPreview": true,
+    "transform": {
+      "pos": [
+        0,
+        -1.25,
+        0.1
+      ],
+      "rot": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "scale": [
+        2.5,
+        2.5,
+        2.5
+      ]
+    }
+  },
+  "wheels": [
+    {
+      "id": "wheel_caster_1",
+      "name": "Caster Wheel #1",
+      "file": "",
+      "style": "caster",
+      "radius": 0.12,
+      "width": 0.08,
+      "steerable": true,
+      "powered": true,
+      "maxSteerAngle": 40,
+      "spinSpeedMultiplier": 1,
+      "color": "#1e293b",
+      "rimColor": "#94a3b8",
+      "transform": {
+        "pos": [
+          0,
+          0.12,
+          0.65
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "wheel_caster_2",
+      "name": "Caster Wheel #2",
+      "file": "",
+      "style": "caster",
+      "radius": 0.12,
+      "width": 0.08,
+      "steerable": true,
+      "powered": true,
+      "maxSteerAngle": 40,
+      "spinSpeedMultiplier": 1,
+      "color": "#1e293b",
+      "rimColor": "#94a3b8",
+      "transform": {
+        "pos": [
+          0.618,
+          0.12,
+          0.201
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "wheel_caster_3",
+      "name": "Caster Wheel #3",
+      "file": "",
+      "style": "caster",
+      "radius": 0.12,
+      "width": 0.08,
+      "steerable": true,
+      "powered": true,
+      "maxSteerAngle": 40,
+      "spinSpeedMultiplier": 1,
+      "color": "#1e293b",
+      "rimColor": "#94a3b8",
+      "transform": {
+        "pos": [
+          0.382,
+          0.12,
+          -0.526
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "wheel_caster_4",
+      "name": "Caster Wheel #4",
+      "file": "",
+      "style": "caster",
+      "radius": 0.12,
+      "width": 0.08,
+      "steerable": true,
+      "powered": true,
+      "maxSteerAngle": 40,
+      "spinSpeedMultiplier": 1,
+      "color": "#1e293b",
+      "rimColor": "#94a3b8",
+      "transform": {
+        "pos": [
+          -0.382,
+          0.12,
+          -0.526
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "wheel_caster_5",
+      "name": "Caster Wheel #5",
+      "file": "",
+      "style": "caster",
+      "radius": 0.12,
+      "width": 0.08,
+      "steerable": true,
+      "powered": true,
+      "maxSteerAngle": 40,
+      "spinSpeedMultiplier": 1,
+      "color": "#1e293b",
+      "rimColor": "#94a3b8",
+      "transform": {
+        "pos": [
+          -0.618,
+          0.12,
+          0.201
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

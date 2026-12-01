@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from '#imports'
+
+const route = useRoute()
+
+const isGameRoute = computed(() => route.path === '/' || route.path === '/test')
+
+useHead({
+  meta: [
+    { name: 'viewport', content: 'width=device-width, initial-scale=1' }
+  ],
+  link: [
+    { rel: 'icon', href: '/favicon.ico' },
+    { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+    { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
+    {
+      rel: 'stylesheet',
+      href: 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap'
+    }
+  ],
+  htmlAttrs: {
+    lang: 'en',
+    class: 'dark'
+  }
+})
+
+const title = 'Kart Party'
+const description = 'Multiplayer arcade kart racing.'
+
+useSeoMeta({
+  title,
+  description,
+  ogTitle: title,
+  ogDescription: description
+})
+</script>
+
+<template>
+  <UApp>
+    <div
+      v-if="isGameRoute"
+      class="min-h-screen bg-[#0e1015] text-stone-100"
+    >
+      <NuxtPage />
+    </div>
+
+    <div
+      v-else
+      class="min-h-screen bg-[#0e1015] text-stone-100"
+    >
+      <header class="sticky top-0 z-50 flex h-12 items-center justify-between border-b border-white/10 bg-[#12151c]/95 px-4 backdrop-blur">
+        <NuxtLink
+          to="/"
+          class="flex items-center gap-2.5 text-sm font-bold tracking-wide text-stone-100 hover:text-[#f5b700]"
+        >
+          <span class="checkered-accent inline-block h-4 w-4 rounded-xs" />
+          <span class="font-display text-xl font-extrabold tracking-wider uppercase italic">
+            KART <span class="text-[#f5b700]">PARTY</span>
+          </span>
+        </NuxtLink>
+
+        <nav class="flex items-center gap-1.5">
+          <NuxtLink
+            to="/"
+            class="rounded px-3 py-1 text-xs font-semibold tracking-wide text-stone-300 uppercase transition hover:bg-white/10 hover:text-white"
+          >
+            Back to Race
+          </NuxtLink>
+          <NuxtLink
+            to="/editor"
+            class="rounded px-3 py-1 text-xs font-semibold tracking-wide uppercase transition"
+            :class="route.path === '/editor' ? 'bg-[#f5b700] text-zinc-950' : 'text-stone-300 hover:bg-white/10 hover:text-white'"
+          >
+            Track Editor
+          </NuxtLink>
+          <NuxtLink
+            to="/car-editor"
+            class="rounded px-3 py-1 text-xs font-semibold tracking-wide uppercase transition"
+            :class="route.path === '/car-editor' ? 'bg-[#f5b700] text-zinc-950' : 'text-stone-300 hover:bg-white/10 hover:text-white'"
+          >
+            Kart Editor
+          </NuxtLink>
+        </nav>
+      </header>
+
+      <main>
+        <NuxtPage />
+      </main>
+    </div>
+  </UApp>
+</template>
