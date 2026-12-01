@@ -2,7 +2,7 @@
   "version": 1,
   "meta": {
     "id": "turbo-office-chair",
-    "name": "Turbo Office Chair",
+    "name": "Office Chair",
     "archetype": "office_chair",
     "stats": {
       "maxSpeed": 24,
@@ -11,268 +11,22 @@
       "mass": 0.85
     },
     "collider": {
-      "size": [
-        1.4,
-        1.5,
-        1.4
-      ],
-      "offset": [
-        0,
-        0.75,
-        0
-      ]
+      "size": [1.4, 1.5, 1.4],
+      "offset": [0, 0.75, 0]
     },
-    "updatedAt": "2026-11-02T18:04:32.014Z"
+    "updatedAt": "2026-12-01T22:48:11.665Z"
   },
   "models": [
     {
-      "id": "model_star_leg_1",
-      "name": "Chair Star Spoke #1",
-      "file": "",
+      "id": "model_mx5adzb7_gwr",
+      "name": "Custom GLB Model #1",
+      "file": "/models/office_chair.glb",
       "primitive": "box",
-      "color": "#334155",
+      "color": "#3b82f6",
       "transform": {
-        "pos": [
-          0,
-          0.24,
-          0.325
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          0.09,
-          0.06,
-          0.65
-        ]
-      }
-    },
-    {
-      "id": "model_star_leg_2",
-      "name": "Chair Star Spoke #2",
-      "file": "",
-      "primitive": "box",
-      "color": "#334155",
-      "transform": {
-        "pos": [
-          0.309,
-          0.24,
-          0.101
-        ],
-        "rot": [
-          0,
-          0.5878,
-          0,
-          0.809
-        ],
-        "scale": [
-          0.09,
-          0.06,
-          0.65
-        ]
-      }
-    },
-    {
-      "id": "model_star_leg_3",
-      "name": "Chair Star Spoke #3",
-      "file": "",
-      "primitive": "box",
-      "color": "#334155",
-      "transform": {
-        "pos": [
-          0.191,
-          0.24,
-          -0.263
-        ],
-        "rot": [
-          0,
-          0.9511,
-          0,
-          0.309
-        ],
-        "scale": [
-          0.09,
-          0.06,
-          0.65
-        ]
-      }
-    },
-    {
-      "id": "model_star_leg_4",
-      "name": "Chair Star Spoke #4",
-      "file": "",
-      "primitive": "box",
-      "color": "#334155",
-      "transform": {
-        "pos": [
-          -0.191,
-          0.24,
-          -0.263
-        ],
-        "rot": [
-          0,
-          0.9511,
-          0,
-          -0.309
-        ],
-        "scale": [
-          0.09,
-          0.06,
-          0.65
-        ]
-      }
-    },
-    {
-      "id": "model_star_leg_5",
-      "name": "Chair Star Spoke #5",
-      "file": "",
-      "primitive": "box",
-      "color": "#334155",
-      "transform": {
-        "pos": [
-          -0.309,
-          0.24,
-          0.101
-        ],
-        "rot": [
-          0,
-          0.5878,
-          0,
-          -0.809
-        ],
-        "scale": [
-          0.09,
-          0.06,
-          0.65
-        ]
-      }
-    },
-    {
-      "id": "model_gas_cylinder",
-      "name": "Pneumatic Gas Lift Cylinder",
-      "file": "",
-      "primitive": "cylinder",
-      "color": "#94a3b8",
-      "transform": {
-        "pos": [
-          0,
-          0.48,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          0.14,
-          0.5,
-          0.14
-        ]
-      }
-    },
-    {
-      "id": "model_seat_cushion",
-      "name": "Chair Seat Cushion",
-      "file": "",
-      "primitive": "box",
-      "color": "#e63946",
-      "transform": {
-        "pos": [
-          0,
-          0.75,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          0.85,
-          0.14,
-          0.85
-        ]
-      }
-    },
-    {
-      "id": "model_backrest",
-      "name": "Ergonomic Backrest",
-      "file": "",
-      "primitive": "box",
-      "color": "#e63946",
-      "transform": {
-        "pos": [
-          0,
-          1.28,
-          0.38
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          0.8,
-          0.95,
-          0.12
-        ]
-      }
-    },
-    {
-      "id": "model_armrest_left",
-      "name": "Left Armrest",
-      "file": "",
-      "primitive": "box",
-      "color": "#1e293b",
-      "transform": {
-        "pos": [
-          -0.48,
-          0.98,
-          0.05
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          0.1,
-          0.08,
-          0.55
-        ]
-      }
-    },
-    {
-      "id": "model_armrest_right",
-      "name": "Right Armrest",
-      "file": "",
-      "primitive": "box",
-      "color": "#1e293b",
-      "transform": {
-        "pos": [
-          0.48,
-          0.98,
-          0.05
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          0.1,
-          0.08,
-          0.55
-        ]
+        "pos": [0, 0.2, 0],
+        "rot": [0, 0, 0, 1],
+        "scale": [1.3, 1.3, 1.3]
       }
     }
   ],
@@ -282,22 +36,9 @@
     "file": "/models/TestAvatar.glb",
     "showPreview": true,
     "transform": {
-      "pos": [
-        0,
-        -1.25,
-        0.1
-      ],
-      "rot": [
-        0,
-        1,
-        0,
-        0
-      ],
-      "scale": [
-        2.5,
-        2.5,
-        2.5
-      ]
+      "pos": [0, 0.15, -0.02],
+      "rot": [0, 0, 0, 1],
+      "scale": [1, 1, 1]
     }
   },
   "wheels": [
@@ -315,22 +56,9 @@
       "color": "#1e293b",
       "rimColor": "#94a3b8",
       "transform": {
-        "pos": [
-          0,
-          0.12,
-          0.65
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
+        "pos": [0, 0.12, 0.4],
+        "rot": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
       }
     },
     {
@@ -347,22 +75,9 @@
       "color": "#1e293b",
       "rimColor": "#94a3b8",
       "transform": {
-        "pos": [
-          0.618,
-          0.12,
-          0.201
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
+        "pos": [0.35, 0.12, 0.15],
+        "rot": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
       }
     },
     {
@@ -379,22 +94,9 @@
       "color": "#1e293b",
       "rimColor": "#94a3b8",
       "transform": {
-        "pos": [
-          0.382,
-          0.12,
-          -0.526
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
+        "pos": [0.2, 0.12, -0.25],
+        "rot": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
       }
     },
     {
@@ -411,22 +113,9 @@
       "color": "#1e293b",
       "rimColor": "#94a3b8",
       "transform": {
-        "pos": [
-          -0.382,
-          0.12,
-          -0.526
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
+        "pos": [-0.2, 0.12, -0.3],
+        "rot": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
       }
     },
     {
@@ -443,22 +132,9 @@
       "color": "#1e293b",
       "rimColor": "#94a3b8",
       "transform": {
-        "pos": [
-          -0.618,
-          0.12,
-          0.201
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
+        "pos": [-0.35, 0.12, 0.15],
+        "rot": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
       }
     }
   ]

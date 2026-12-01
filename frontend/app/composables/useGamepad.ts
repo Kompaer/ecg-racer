@@ -1,5 +1,6 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import type { Ref } from 'vue'
+import { triggerMobileVibration } from '~/composables/useTouchControls'
 
 export interface DrivingGamepadState {
   connected: boolean
@@ -26,6 +27,7 @@ export interface GamepadMenuNavOptions {
   enabled: () => boolean
   /** Root container to search for focusable menu controls */
   containerRef: Ref<HTMLElement | null>
+  onMove?: () => void
   onBack?: () => void
   onPrevTab?: () => void
   onNextTab?: () => void
@@ -217,13 +219,26 @@ export function pollDrivingGamepad(): DrivingGamepadState {
 }
 
 /**
- * Triggers dual-rumble vibration on Xbox controllers (Chrome / Edge on Windows).
+ * Triggers dual-rumble vibration on Xbox controllers AND haptic vibration on mobile devices.
  */
 export function triggerGamepadRumble(
   durationMs = 140,
   weakMagnitude = 0.35,
   strongMagnitude = 0.25
 ): void {
+  // Mobile Web Vibration API haptics (auto-active on touch devices)
+  const clampedDur = Math.max(18, Math.min(400, Math.round(durationMs)))
+  if (strongMagnitude >= 0.42 && clampedDur >= 180) {
+    triggerMobileVibration([
+      Math.round(clampedDur * 0.32),
+      26,
+      Math.round(clampedDur * 0.52)
+    ])
+  } else {
+    const mobilePulse = Math.max(16, Math.round(clampedDur * (0.45 + strongMagnitude * 0.45)))
+    triggerMobileVibration(mobilePulse)
+  }
+
   const gp = getActiveGamepad()
   if (!gp) return
   try {
@@ -397,6 +412,7 @@ export function useGamepadMenuNav(options: GamepadMenuNavOptions) {
     const neighbor = findSpatialNeighbor(active, items, dirX, dirY)
     if (neighbor) {
       focusElement(neighbor)
+      options.onMove?.()
     }
   }
 

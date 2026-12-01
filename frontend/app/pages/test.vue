@@ -5,10 +5,23 @@ import { useMultiplayerSession } from '~/composables/useMultiplayerSession'
 import { useFaceSounds } from '~/composables/useFaceSounds'
 import { useRaceAudio } from '~/composables/useRaceAudio'
 import { useGamepadMenuNav } from '~/composables/useGamepad'
+import {
+  addShowroomSwipeVelocity,
+  triggerMobileVibration,
+  useTouchControls
+} from '~/composables/useTouchControls'
+import {
+  animatePop,
+  animatePulseFlash,
+  animateSlam,
+  animateStaggerIn,
+  animateTabSweep
+} from '~/utils/uiMotion'
 import CourseEditorCoursePlaytest from '~/components/CourseEditor/CoursePlaytest.client.vue'
 import type { PlaytestHudState } from '~/components/CourseEditor/CoursePlaytest.client.vue'
 import KartPreview from '~/components/Kart/KartPreview.client.vue'
 import RaceJuiceOverlay from '~/components/Race/RaceJuiceOverlay.client.vue'
+import TouchControlsOverlay from '~/components/Race/TouchControlsOverlay.client.vue'
 import {
   AVATAR_FACES,
   AVATAR_MODEL_URL,
@@ -49,7 +62,18 @@ const HOME_TABS: Array<{ id: HomeTab, label: string }> = [
 const STORAGE_KEY = 'mk_player_profile_v1'
 
 const menuRootRef = ref<HTMLElement | null>(null)
+const panelAnimRef = ref<HTMLElement | null>(null)
+const lobbyMainRef = ref<HTMLElement | null>(null)
+const lobbyDrawerRef = ref<HTMLElement | null>(null)
+const driverPlateRef = ref<HTMLElement | null>(null)
+const kartTitleRef = ref<HTMLElement | null>(null)
+const stageFlashRef = ref<HTMLElement | null>(null)
+const countdownElRef = ref<HTMLElement | null>(null)
+const statusBannerElRef = ref<HTMLElement | null>(null)
+const positionBadgeRef = ref<HTMLElement | null>(null)
+
 const homeTab = ref<HomeTab>('play')
+const lastTabDir = ref<-1 | 1>(1)
 const playerName = ref('')
 const selectedKartId = ref('turbo-office-chair')
 const selectedAvatar = reactive<AvatarSelection>({
@@ -91,7 +115,15 @@ const raceHud = ref<PlaytestHudState>({
 })
 
 const { playFaceSound } = useFaceSounds()
-const { isMuted: isAudioMuted, toggleMute: toggleAudioMute, playCountdown } = useRaceAudio()
+const {
+  isMuted: isAudioMuted,
+  toggleMute: toggleAudioMute,
+  playCountdown,
+  playUiMove,
+  playUiSelect,
+  playUiTab,
+  playUiBack
+} = useRaceAudio()
 
 const recordAndPlayFaceSound = (faceId: string, event: FaceSoundEvent) => {
   playFaceSound(faceId, event)
@@ -136,6 +168,38 @@ const previewCarData = computed<CarData>(() => {
   return carsById.value[selectedKartId.value] ?? createDefaultOfficeChairCar()
 })
 
+const {
+  isTouchDevice,
+  showTouchControls,
+  toggleTouchControls
+} = useTouchControls()
+
+const isTouchHudVisible = computed(() => {
+  return showTouchControls.value && activeInputMode.value !== 'gamepad'
+})
+
+// Touch / mouse horizontal drag on the 3D Showroom turntable
+let showroomDragPointerId: number | null = null
+let showroomDragLastX = 0
+
+const onShowroomPointerDown = (e: PointerEvent) => {
+  if ((e.target as HTMLElement | null)?.closest('button, input, a')) return
+  showroomDragPointerId = e.pointerId
+  showroomDragLastX = e.clientX
+}
+
+const onShowroomPointerMove = (e: PointerEvent) => {
+  if (e.pointerId !== showroomDragPointerId) return
+  const dx = e.clientX - showroomDragLastX
+  showroomDragLastX = e.clientX
+  addShowroomSwipeVelocity(dx * 0.012)
+}
+
+const onShowroomPointerUp = (e: PointerEvent) => {
+  if (e.pointerId !== showroomDragPointerId) return
+  showroomDragPointerId = null
+}
+
 const isInActiveRace = computed(() => {
   return Boolean(currentSessionId.value)
     && roomPhase.value === 'racing'
@@ -146,10 +210,21 @@ const statPercent = (val: number, max: number) => {
   return Math.max(12, Math.min(100, Math.round((val / max) * 100)))
 }
 
+const switchHomeTab = (target: HomeTab) => {
+  if (homeTab.value === target) return
+  const fromIdx = HOME_TABS.findIndex(t => t.id === homeTab.value)
+  const toIdx = HOME_TABS.findIndex(t => t.id === target)
+  lastTabDir.value = toIdx >= fromIdx ? 1 : -1
+  homeTab.value = target
+  playUiTab()
+}
+
 const cycleHomeTab = (delta: number) => {
   const idx = HOME_TABS.findIndex(t => t.id === homeTab.value)
   const next = (idx + delta + HOME_TABS.length) % HOME_TABS.length
+  lastTabDir.value = delta >= 0 ? 1 : -1
   homeTab.value = HOME_TABS[next]!.id
+  playUiTab()
   void nextTick(() => {
     const preferred = menuRootRef.value?.querySelector<HTMLElement>('[data-gp-default="true"]')
     preferred?.focus({ preventScroll: true })
@@ -163,11 +238,15 @@ const {
 } = useGamepadMenuNav({
   enabled: () => !isInActiveRace.value,
   containerRef: menuRootRef,
+  onMove: () => {
+    playUiMove()
+  },
   onPrevTab: () => {
     if (!currentSessionId.value) {
       cycleHomeTab(-1)
     } else if (roomPhase.value === 'lobby') {
       leaderboardTab.value = leaderboardTab.value === 'overall' ? 'tracks' : 'overall'
+      playUiTab()
     }
   },
   onNextTab: () => {
@@ -175,31 +254,44 @@ const {
       cycleHomeTab(1)
     } else if (roomPhase.value === 'lobby') {
       leaderboardTab.value = leaderboardTab.value === 'overall' ? 'tracks' : 'overall'
+      playUiTab()
     }
   },
   onBack: () => {
     if (!currentSessionId.value && homeTab.value !== 'play') {
+      lastTabDir.value = -1
       homeTab.value = 'play'
+      playUiBack()
       return
     }
     if (currentSessionId.value && roomPhase.value === 'lobby' && showLobbyCustomizer.value) {
       showLobbyCustomizer.value = false
+      playUiBack()
     }
   },
   onX: () => {
     if (!currentSessionId.value) {
-      if (homeTab.value === 'play') refreshSessions()
-      else if (homeTab.value === 'records') refreshLeaderboard()
-      else if (homeTab.value === 'garage') recordAndPlayFaceSound(selectedAvatar.faceId, 'select')
+      if (homeTab.value === 'play') {
+        playUiSelect()
+        refreshSessions()
+      } else if (homeTab.value === 'records') {
+        playUiSelect()
+        refreshLeaderboard()
+      } else if (homeTab.value === 'garage') {
+        recordAndPlayFaceSound(selectedAvatar.faceId, 'select')
+        animateSlam(driverPlateRef.value, -6)
+      }
     } else if (roomPhase.value === 'lobby') {
+      playUiSelect()
       refreshLeaderboard()
     }
   },
   onY: () => {
     if (currentSessionId.value && roomPhase.value === 'lobby') {
       showLobbyCustomizer.value = !showLobbyCustomizer.value
+      playUiTab()
     } else if (!currentSessionId.value) {
-      homeTab.value = homeTab.value === 'garage' ? 'play' : 'garage'
+      switchHomeTab(homeTab.value === 'garage' ? 'play' : 'garage')
     }
   },
   onStart: () => {
@@ -208,6 +300,39 @@ const {
     } else if (!currentSessionId.value && homeTab.value === 'play' && isConnected.value) {
       handleCreateSession()
     }
+  }
+})
+
+// Trigger crisp staggered entrances when switching tabs or entering lobby
+watch(homeTab, () => {
+  void nextTick(() => {
+    animateTabSweep(panelAnimRef.value, lastTabDir.value, 320)
+    animateStaggerIn(panelAnimRef.value, '[data-anim-item]', {
+      staggerMs: 36,
+      distanceX: lastTabDir.value * 16,
+      distanceY: 8
+    })
+  })
+})
+
+watch(
+  [currentSessionId, roomPhase],
+  ([sid, phase]) => {
+    void nextTick(() => {
+      if (!sid) {
+        animateStaggerIn(menuRootRef.value, '[data-anim-item]', { staggerMs: 35, distanceX: 0, distanceY: 14 })
+      } else if (phase === 'lobby') {
+        animateStaggerIn(lobbyMainRef.value, '[data-anim-item]', { staggerMs: 45, distanceX: 0, distanceY: 16 })
+      }
+    })
+  }
+)
+
+watch(showLobbyCustomizer, (open) => {
+  if (open) {
+    void nextTick(() => {
+      animateTabSweep(lobbyDrawerRef.value, 1, 300)
+    })
   }
 })
 
@@ -294,9 +419,12 @@ onMounted(async () => {
     // Ignore storage parse error
   }
 
-  // Warm up the avatar model & face textures for the 3D preview
   void preloadAssets([AVATAR_MODEL_URL], AVATAR_FACES.map(f => f.texture))
   await Promise.all([fetchAvailableCourses(), fetchAvailableCars()])
+
+  void nextTick(() => {
+    animateStaggerIn(menuRootRef.value, '[data-anim-item]', { staggerMs: 40, distanceX: 0, distanceY: 16 })
+  })
 })
 
 watch(
@@ -314,13 +442,31 @@ watch(
   }
 )
 
-const selectFace = (faceId: string) => {
+const selectFace = (faceId: string, ev?: MouseEvent) => {
   selectedAvatar.faceId = faceId
+  playUiSelect()
+  triggerMobileVibration(14)
   recordAndPlayFaceSound(faceId, 'select')
+  animatePop(ev?.currentTarget as Element | null, 1.18)
+  animateSlam(driverPlateRef.value, -6, 320)
+  animatePulseFlash(stageFlashRef.value, 420)
 }
 
-const selectSuitCombo = (comboId: string) => {
+const selectSuitCombo = (comboId: string, ev?: MouseEvent) => {
   selectedAvatar.suitComboId = comboId
+  playUiSelect()
+  triggerMobileVibration(12)
+  animatePop(ev?.currentTarget as Element | null, 1.24)
+  animatePulseFlash(stageFlashRef.value, 380)
+}
+
+const selectKart = (kartId: string, ev?: MouseEvent) => {
+  selectedKartId.value = kartId
+  playUiSelect()
+  triggerMobileVibration(16)
+  animatePop(ev?.currentTarget as Element | null, 1.07)
+  animateSlam(kartTitleRef.value, -4, 300)
+  animatePulseFlash(stageFlashRef.value, 420)
 }
 
 // Keep host's course selection synced with room's selectedCourseId
@@ -429,6 +575,7 @@ watch(
 )
 
 const handleCreateSession = () => {
+  playUiSelect()
   createSession(
     newSessionName.value.trim() || `Grand Prix #${sessions.value.length + 1}`,
     playerName.value.trim() || 'Driver',
@@ -440,6 +587,7 @@ const handleCreateSession = () => {
 }
 
 const handleJoinSession = (sessionId: string) => {
+  playUiSelect()
   joinSession(
     sessionId,
     playerName.value.trim() || 'Driver',
@@ -449,9 +597,11 @@ const handleJoinSession = (sessionId: string) => {
   )
 }
 
-const handleHostSelectCourse = (courseId: string) => {
+const handleHostSelectCourse = (courseId: string, ev?: MouseEvent) => {
   selectedCourseId.value = courseId
   leaderboardCourseFilter.value = courseId
+  playUiSelect()
+  animatePop(ev?.currentTarget as Element | null, 1.05)
   if (isHost.value) {
     selectCourse(courseId)
   }
@@ -459,6 +609,7 @@ const handleHostSelectCourse = (courseId: string) => {
 
 const handleHostStartRace = () => {
   if (!isHost.value) return
+  playUiSelect()
   startRace(selectedCourseId.value)
 }
 
@@ -499,6 +650,23 @@ watch(countdownLabel, (val, prev) => {
   if (val === '3' || val === '2' || val === '1') {
     playCountdown(false)
   }
+  void nextTick(() => {
+    animateSlam(countdownElRef.value, -10, 340)
+  })
+})
+
+watch(() => raceHud.value.statusBanner, (val, prev) => {
+  if (!val || val === prev) return
+  void nextTick(() => {
+    animateSlam(statusBannerElRef.value, -10, 300)
+  })
+})
+
+watch(() => raceHud.value.position, (val, prev) => {
+  if (!val || val === prev) return
+  void nextTick(() => {
+    animatePop(positionBadgeRef.value, 1.24, 320)
+  })
 })
 
 const courseNameById = (courseId?: string | null) => {
@@ -548,24 +716,22 @@ const rankAccentClass = (rank: number) => {
     class="racing-bg min-h-screen text-stone-100"
   >
     <!-- =================================================================== -->
-    <!-- 1. MAIN MENU: 3D Garage Showcase + Play / Garage / Records          -->
+    <!-- 1. MAIN MENU: Living 3D Showroom + Icon-First Character/Color Dock  -->
     <!-- =================================================================== -->
     <div
       v-if="!currentSessionId"
       class="flex min-h-screen flex-col"
     >
       <!-- Top Motorsport Bar -->
-      <header class="border-b border-white/10 bg-[#12151c]/95 backdrop-blur">
-        <div class="checkered-accent h-1 w-full opacity-90" />
-        <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-3">
+      <header class="border-b border-white/10 bg-[#11141b]/95 backdrop-blur">
+        <div class="checkered-accent h-1.5 w-full opacity-95" />
+        <div class="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-4 px-5 py-2.5">
           <!-- Brand -->
           <div class="flex items-center gap-3">
             <span class="checkered-bar inline-block h-7 w-3 -skew-x-12 rounded-xs border border-white/20" />
-            <div class="leading-none">
-              <h1 class="font-display text-3xl font-extrabold tracking-wider text-white uppercase italic">
-                KART <span class="text-[#f5b700]">PARTY</span>
-              </h1>
-            </div>
+            <h1 class="font-display text-3xl leading-none font-extrabold tracking-wider text-white uppercase italic">
+              KART <span class="text-[#f5b700]">PARTY</span>
+            </h1>
           </div>
 
           <!-- Primary Tabs (LB / RB on Xbox) -->
@@ -580,11 +746,11 @@ const rankAccentClass = (rank: number) => {
               :key="tab.id"
               type="button"
               data-gp-item
-              class="font-display relative -skew-x-10 cursor-pointer border px-5 py-1.5 text-lg font-bold tracking-wider uppercase transition"
+              class="font-display relative -skew-x-10 cursor-pointer border px-5 py-1.5 text-lg font-extrabold tracking-wider uppercase transition-all duration-200 hover:-translate-y-0.5"
               :class="homeTab === tab.id
-                ? 'border-[#f5b700] bg-[#f5b700] text-zinc-950'
-                : 'border-white/10 bg-white/4 text-stone-300 hover:border-white/25 hover:bg-white/8 hover:text-white'"
-              @click="homeTab = tab.id"
+                ? 'border-[#f5b700] bg-[#f5b700] text-zinc-950 shadow-[0_0_20px_rgba(245,183,0,0.35)]'
+                : 'border-white/10 bg-white/4 text-stone-300 hover:border-white/25 hover:bg-white/10 hover:text-white'"
+              @click="switchHomeTab(tab.id)"
             >
               <span class="inline-block skew-x-10">{{ tab.label }}</span>
             </button>
@@ -595,21 +761,33 @@ const rankAccentClass = (rank: number) => {
             >RB</span>
           </nav>
 
-          <!-- Tools & Live Status -->
+          <!-- Tools, Audio & Live Status -->
           <div class="flex items-center gap-2">
+            <button
+              type="button"
+              data-gp-item
+              class="cursor-pointer rounded border border-white/10 bg-white/4 p-1.5 text-stone-300 transition hover:border-white/25 hover:text-white"
+              :title="isAudioMuted ? 'Unmute audio' : 'Mute audio'"
+              @click="toggleAudioMute"
+            >
+              <UIcon
+                :name="isAudioMuted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'"
+                class="size-4"
+              />
+            </button>
             <NuxtLink
               to="/editor"
               data-gp-item
               class="rounded border border-white/10 bg-white/4 px-3 py-1.5 text-xs font-semibold tracking-wide text-stone-300 uppercase transition hover:border-white/25 hover:text-white"
             >
-              Track Editor
+              Tracks
             </NuxtLink>
             <NuxtLink
               to="/car-editor"
               data-gp-item
               class="rounded border border-white/10 bg-white/4 px-3 py-1.5 text-xs font-semibold tracking-wide text-stone-300 uppercase transition hover:border-white/25 hover:text-white"
             >
-              Kart Editor
+              Karts
             </NuxtLink>
 
             <div
@@ -632,7 +810,7 @@ const rankAccentClass = (rank: number) => {
             >
               <span
                 class="size-2 rounded-full"
-                :class="isConnected ? 'bg-emerald-400' : 'animate-pulse bg-amber-400'"
+                :class="isConnected ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'animate-pulse bg-amber-400'"
               />
               {{ isConnected ? 'Online' : 'Offline' }}
             </div>
@@ -643,7 +821,7 @@ const rankAccentClass = (rank: number) => {
       <!-- Error Strip -->
       <div
         v-if="errorMessage"
-        class="mx-auto mt-3 w-full max-w-[1440px] px-5"
+        class="mx-auto mt-3 w-full max-w-[1480px] px-5"
       >
         <div class="flex items-center gap-2 rounded border border-red-500/40 bg-red-950/60 px-4 py-2.5 text-sm font-medium text-red-200">
           <UIcon
@@ -654,17 +832,43 @@ const rankAccentClass = (rank: number) => {
         </div>
       </div>
 
-      <!-- Main Body -->
-      <main class="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-5 py-5">
-        <!-- PLAY & GARAGE: Big 3D Showroom Left + Focused Right Panel -->
+      <!-- Main Stage -->
+      <main class="mx-auto flex w-full max-w-[1480px] flex-1 flex-col px-5 py-4">
+        <!-- PLAY & GARAGE: Hero 3D Showroom Left + Dynamic Right Panel -->
         <div
           v-if="homeTab === 'play' || homeTab === 'garage'"
           class="grid flex-1 gap-5 lg:grid-cols-12"
         >
-          <!-- LEFT: Live 3D Pit-Lane Kart Showcase -->
-          <section class="relative flex min-h-[380px] flex-col overflow-hidden rounded-lg border border-white/12 bg-[#111317] lg:col-span-7 lg:min-h-[560px]">
-            <!-- 3D Viewport -->
-            <div class="relative flex-1">
+          <!-- LEFT: Living 3D Pit-Lane Showroom with On-Stage Icon Dock -->
+          <section
+            data-anim-item
+            class="relative flex min-h-[430px] flex-col overflow-hidden rounded-lg border border-white/12 bg-[#0f1116] shadow-2xl lg:col-span-7 lg:min-h-[600px]"
+          >
+            <!-- Ambient suit-colored halo glow behind the 3D kart -->
+            <div
+              class="stage-glow-pulse pointer-events-none absolute inset-0 z-10 transition-colors duration-500"
+              :style="{
+                background: `radial-gradient(circle at 50% 42%, ${selectedSuitCombo.suit1}26 0%, transparent 58%)`
+              }"
+            />
+
+            <!-- Selection Impact Flash Overlay -->
+            <div
+              ref="stageFlashRef"
+              class="pointer-events-none absolute inset-0 z-20 opacity-0"
+              :style="{
+                background: `radial-gradient(circle at 50% 46%, ${selectedSuitCombo.suit1}66 0%, transparent 68%)`
+              }"
+            />
+
+            <!-- 3D Viewport (supports finger swipe / mouse drag to spin kart) -->
+            <div
+              class="relative flex-1 touch-pan-y select-none"
+              @pointerdown="onShowroomPointerDown"
+              @pointermove="onShowroomPointerMove"
+              @pointerup="onShowroomPointerUp"
+              @pointercancel="onShowroomPointerUp"
+            >
               <ClientOnly>
                 <TresCanvas shadows>
                   <Suspense>
@@ -672,39 +876,27 @@ const rankAccentClass = (rank: number) => {
                       :car="previewCarData"
                       :avatar="selectedAvatar"
                       :accent-color="selectedSuitCombo.suit1"
+                      :secondary-color="selectedSuitCombo.suit2"
+                      :preset="homeTab === 'garage' ? 'garage' : 'play'"
                     />
                   </Suspense>
                 </TresCanvas>
               </ClientOnly>
 
-              <!-- Top-left Driver Tag Overlay -->
-              <div class="pointer-events-none absolute top-4 left-4 flex items-center gap-3 rounded border border-white/12 bg-[#0e1015]/85 px-3 py-2 backdrop-blur-sm">
-                <img
-                  :src="selectedFace.thumbnail || selectedFace.texture"
-                  :alt="selectedFace.name"
-                  class="size-10 rounded-full border-2 object-cover"
-                  :style="{ borderColor: selectedSuitCombo.suit1 }"
-                >
-                <div class="leading-tight">
-                  <div class="font-display text-xl font-bold tracking-wide text-white uppercase">
+              <!-- Top-left Stylized Driver Splash Plate (animates on character swap!) -->
+              <div
+                ref="driverPlateRef"
+                class="pointer-events-none absolute top-4 left-4 z-20 -skew-x-6 border-l-4 bg-[#0b0d12]/85 px-4 py-2 backdrop-blur-sm transition-colors duration-300"
+                :style="{ borderColor: selectedSuitCombo.suit1 }"
+              >
+                <div class="skew-x-6 leading-none">
+                  <div class="font-display text-3xl font-black tracking-wide text-white uppercase italic">
                     {{ playerName || 'Driver' }}
                   </div>
-                  <div class="flex items-center gap-1.5 text-xs text-stone-400">
-                    <span>{{ selectedFace.name }}</span>
-                    <span>&middot;</span>
-                    <span class="inline-flex items-center gap-1">
-                      <span class="inline-flex size-2.5 overflow-hidden rounded-full">
-                        <span
-                          class="h-full w-1/2"
-                          :style="{ backgroundColor: selectedSuitCombo.suit1 }"
-                        />
-                        <span
-                          class="h-full w-1/2"
-                          :style="{ backgroundColor: selectedSuitCombo.suit2 }"
-                        />
-                      </span>
-                      {{ selectedSuitCombo.name }}
-                    </span>
+                  <div class="mt-0.5 flex items-center gap-2 text-xs font-bold tracking-widest uppercase">
+                    <span :style="{ color: selectedSuitCombo.suit1 }">{{ selectedFace.name }}</span>
+                    <span class="text-stone-600">/</span>
+                    <span class="text-stone-400">{{ previewCarData.meta.name }}</span>
                   </div>
                 </div>
               </div>
@@ -712,34 +904,80 @@ const rankAccentClass = (rank: number) => {
               <!-- Top-right Turntable Hint -->
               <div
                 v-if="isGamepadConnected"
-                class="pointer-events-none absolute top-4 right-4 flex items-center gap-1.5 rounded border border-white/10 bg-[#0e1015]/80 px-2.5 py-1 text-[11px] font-medium text-stone-300 backdrop-blur-sm"
+                class="pointer-events-none absolute top-4 right-4 z-20 flex items-center gap-1.5 rounded border border-white/10 bg-[#0b0d12]/80 px-2.5 py-1 text-[11px] font-medium text-stone-300 backdrop-blur-sm"
               >
                 <span class="gp-glyph gp-bumper">RS</span>
-                <span>Rotate</span>
+                <span>Spin</span>
               </div>
 
-              <!-- Bottom Kart Telemetry Overlay -->
-              <div class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0b0d11] via-[#0b0d11]/90 to-transparent px-5 pt-10 pb-4">
+              <!-- ON-STAGE ICON-ONLY CHARACTER & SUIT QUICK DOCK (makes character/color super present!) -->
+              <div
+                v-if="homeTab === 'play'"
+                class="absolute bottom-24 left-4 z-20 flex flex-col gap-2.5"
+              >
+                <!-- Big Icon-Only Character Portraits -->
+                <div class="flex items-center gap-2.5">
+                  <button
+                    v-for="face in AVATAR_FACES"
+                    :key="`dock-face-${face.id}`"
+                    type="button"
+                    data-gp-item
+                    :aria-label="face.name"
+                    class="roster-tile size-16 cursor-pointer overflow-hidden rounded-md border-2 bg-[#12151e] p-0.5"
+                    :class="selectedAvatar.faceId === face.id
+                      ? 'roster-tile-active border-[#f5b700]'
+                      : 'border-white/20 opacity-80 hover:border-white/60 hover:opacity-100'"
+                    @click="selectFace(face.id, $event)"
+                  >
+                    <img
+                      :src="face.thumbnail || face.texture"
+                      :alt="face.name"
+                      class="size-full rounded-xs object-cover"
+                    >
+                  </button>
+                </div>
+
+                <!-- Icon-Only Diagonal Suit Medallions -->
+                <div class="flex flex-wrap items-center gap-2 rounded-md border border-white/10 bg-[#0b0d12]/78 px-2.5 py-2 backdrop-blur-sm">
+                  <button
+                    v-for="combo in SUIT_COLOR_COMBOS"
+                    :key="`dock-suit-${combo.id}`"
+                    type="button"
+                    data-gp-item
+                    :aria-label="combo.name"
+                    class="suit-chip size-7 cursor-pointer overflow-hidden rounded-full border border-white/25"
+                    :class="selectedAvatar.suitComboId === combo.id
+                      ? 'suit-chip-active'
+                      : 'opacity-85 hover:opacity-100'"
+                    @click="selectSuitCombo(combo.id, $event)"
+                  >
+                    <span
+                      class="block size-full"
+                      :style="{ background: `linear-gradient(135deg, ${combo.suit1} 50%, ${combo.suit2} 50%)` }"
+                    />
+                  </button>
+                </div>
+              </div>
+
+              <!-- Bottom Kart Name & Telemetry Bar Overlay -->
+              <div class="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#090b0f] via-[#090b0f]/92 to-transparent px-5 pt-10 pb-4">
                 <div class="flex flex-wrap items-end justify-between gap-4">
-                  <div>
-                    <div class="text-[11px] font-bold tracking-widest text-[#f5b700] uppercase">
-                      {{ previewCarData.meta.archetype.replace('_', ' ') }}
-                    </div>
-                    <h2 class="font-display text-4xl font-extrabold tracking-wide text-white uppercase italic">
+                  <div ref="kartTitleRef">
+                    <h2 class="font-display text-4xl leading-none font-black tracking-wide text-white uppercase italic">
                       {{ previewCarData.meta.name }}
                     </h2>
                   </div>
 
-                  <!-- Clean Telemetry Bars -->
+                  <!-- Animated Stat Bars -->
                   <div class="grid w-full max-w-xs grid-cols-3 gap-3">
                     <div>
                       <div class="mb-1 flex items-center justify-between text-[10px] font-bold tracking-wider text-stone-400 uppercase">
-                        <span>Speed</span>
-                        <span class="font-mono-num text-stone-200">{{ previewCarData.meta.stats.maxSpeed }}</span>
+                        <span>SPD</span>
+                        <span class="font-mono-num text-stone-100">{{ previewCarData.meta.stats.maxSpeed }}</span>
                       </div>
-                      <div class="h-1.5 overflow-hidden rounded-xs bg-white/10">
+                      <div class="h-1.5 overflow-hidden rounded-xs bg-white/12">
                         <div
-                          class="h-full bg-[#f5b700] transition-all duration-300"
+                          class="h-full bg-[#f5b700] transition-all duration-500 ease-out"
                           :style="{ width: `${statPercent(previewCarData.meta.stats.maxSpeed, 35)}%` }"
                         />
                       </div>
@@ -747,12 +985,12 @@ const rankAccentClass = (rank: number) => {
 
                     <div>
                       <div class="mb-1 flex items-center justify-between text-[10px] font-bold tracking-wider text-stone-400 uppercase">
-                        <span>Accel</span>
-                        <span class="font-mono-num text-stone-200">{{ previewCarData.meta.stats.acceleration }}</span>
+                        <span>ACC</span>
+                        <span class="font-mono-num text-stone-100">{{ previewCarData.meta.stats.acceleration }}</span>
                       </div>
-                      <div class="h-1.5 overflow-hidden rounded-xs bg-white/10">
+                      <div class="h-1.5 overflow-hidden rounded-xs bg-white/12">
                         <div
-                          class="h-full bg-emerald-400 transition-all duration-300"
+                          class="h-full bg-emerald-400 transition-all duration-500 ease-out"
                           :style="{ width: `${statPercent(previewCarData.meta.stats.acceleration, 45)}%` }"
                         />
                       </div>
@@ -760,12 +998,12 @@ const rankAccentClass = (rank: number) => {
 
                     <div>
                       <div class="mb-1 flex items-center justify-between text-[10px] font-bold tracking-wider text-stone-400 uppercase">
-                        <span>Grip</span>
-                        <span class="font-mono-num text-stone-200">{{ previewCarData.meta.stats.turnSpeed }}</span>
+                        <span>GRP</span>
+                        <span class="font-mono-num text-stone-100">{{ previewCarData.meta.stats.turnSpeed }}</span>
                       </div>
-                      <div class="h-1.5 overflow-hidden rounded-xs bg-white/10">
+                      <div class="h-1.5 overflow-hidden rounded-xs bg-white/12">
                         <div
-                          class="h-full bg-sky-400 transition-all duration-300"
+                          class="h-full bg-sky-400 transition-all duration-500 ease-out"
                           :style="{ width: `${statPercent(previewCarData.meta.stats.turnSpeed, 4.2)}%` }"
                         />
                       </div>
@@ -776,302 +1014,345 @@ const rankAccentClass = (rank: number) => {
             </div>
           </section>
 
-          <!-- RIGHT: PLAY TAB (Driver Tag + Lobbies + Host) -->
-          <section
-            v-if="homeTab === 'play'"
+          <!-- RIGHT PANEL (Animated sweep on tab switch) -->
+          <div
+            ref="panelAnimRef"
             class="flex flex-col gap-4 lg:col-span-5"
           >
-            <!-- Driver Name & Quick Garage Switch -->
-            <div class="rounded-lg border border-white/10 bg-[#151821] p-4">
-              <div class="mb-2 flex items-center justify-between">
-                <label
-                  for="driver-name-input"
-                  class="text-[11px] font-bold tracking-widest text-stone-400 uppercase"
+            <!-- PLAY TAB -->
+            <template v-if="homeTab === 'play'">
+              <!-- Driver Name Tag Strip -->
+              <div
+                data-anim-item
+                class="flex items-center gap-3 rounded-lg border border-white/10 bg-[#141720]/95 p-3.5"
+              >
+                <div class="relative size-11 shrink-0 overflow-hidden rounded-md border-2 border-[#f5b700]">
+                  <img
+                    :src="selectedFace.thumbnail || selectedFace.texture"
+                    :alt="selectedFace.name"
+                    class="size-full object-cover"
+                  >
+                </div>
+                <input
+                  v-model="playerName"
+                  type="text"
+                  maxlength="24"
+                  placeholder="Driver Name"
+                  class="font-display min-w-0 flex-1 rounded border border-white/12 bg-[#0d0f15] px-3 py-1.5 text-xl font-bold tracking-wide text-white uppercase placeholder-stone-500 focus:border-[#f5b700] focus:outline-none"
                 >
-                  Driver Tag
-                </label>
                 <button
                   type="button"
                   data-gp-item
-                  class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#f5b700] hover:underline"
-                  @click="homeTab = 'garage'"
+                  class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded border border-[#f5b700]/40 bg-[#f5b700]/12 px-3 py-2 text-xs font-extrabold tracking-wider text-[#f5b700] uppercase transition hover:bg-[#f5b700]/22"
+                  @click="switchHomeTab('garage')"
                 >
                   <span
                     v-if="isGamepadConnected"
                     class="gp-glyph gp-face gp-y"
                   >Y</span>
-                  <span>Customize Kart &amp; Suit</span>
+                  <span>Garage</span>
                 </button>
               </div>
-              <input
-                id="driver-name-input"
-                v-model="playerName"
-                type="text"
-                maxlength="24"
-                placeholder="Your name"
-                class="w-full rounded border border-white/15 bg-[#0e1015] px-3 py-2 text-sm font-semibold text-white placeholder-stone-500 focus:border-[#f5b700] focus:outline-none"
-              >
-            </div>
 
-            <!-- Open Lobbies -->
-            <div class="flex flex-1 flex-col rounded-lg border border-white/10 bg-[#151821] p-4">
-              <div class="mb-3 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <h2 class="font-display text-xl font-bold tracking-wider text-white uppercase">
-                    Open Lobbies
+              <!-- Open Lobbies -->
+              <div
+                data-anim-item
+                class="flex flex-1 flex-col rounded-lg border border-white/10 bg-[#141720]/95 p-4"
+              >
+                <div class="mb-3 flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <h2 class="font-display text-xl font-extrabold tracking-wider text-white uppercase italic">
+                      Open Lobbies
+                    </h2>
+                    <span class="font-mono-num rounded bg-white/10 px-2 py-0.5 text-xs font-bold text-stone-300">
+                      {{ sessions.length }}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    data-gp-item
+                    class="inline-flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/4 px-2.5 py-1 text-xs font-semibold text-stone-300 transition hover:border-white/25 hover:text-white"
+                    @click="playUiSelect(); refreshSessions()"
+                  >
+                    <span
+                      v-if="isGamepadConnected"
+                      class="gp-glyph gp-face gp-x"
+                    >X</span>
+                    <UIcon
+                      v-else
+                      name="i-lucide-refresh-cw"
+                      class="size-3.5"
+                    />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+
+                <div
+                  v-if="sessions.length === 0"
+                  class="flex flex-1 flex-col items-center justify-center rounded border border-dashed border-white/10 bg-[#0f1219] py-7 text-center"
+                >
+                  <p class="font-display text-xl font-bold tracking-wider text-stone-300 uppercase">
+                    No Active Lobbies
+                  </p>
+                  <p class="mt-0.5 text-xs text-stone-500">
+                    Host a party below to start racing.
+                  </p>
+                </div>
+
+                <div
+                  v-else
+                  class="max-h-56 space-y-2 overflow-y-auto pr-1"
+                >
+                  <div
+                    v-for="(session, idx) in sessions"
+                    :key="session.id"
+                    class="flex items-center justify-between gap-3 rounded border border-white/10 bg-[#0f1219] px-3.5 py-2.5 transition duration-200 hover:-translate-y-0.5 hover:border-[#f5b700]/40"
+                  >
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="truncate text-sm font-bold text-white">{{ session.name }}</span>
+                        <span
+                          class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase"
+                          :class="session.phase === 'racing'
+                            ? 'bg-amber-500/20 text-amber-300'
+                            : 'bg-emerald-500/20 text-emerald-300'"
+                        >
+                          {{ session.phase === 'racing' ? 'In Race' : 'Lobby' }}
+                        </span>
+                      </div>
+                      <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-stone-400">
+                        <span class="font-medium text-stone-300">{{ courseNameById(session.courseId) }}</span>
+                        <span>&middot;</span>
+                        <span>{{ session.players.length }} {{ session.players.length === 1 ? 'driver' : 'drivers' }}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-gp-item
+                      :data-gp-default="idx === 0 ? 'true' : undefined"
+                      :disabled="!isConnected"
+                      class="font-display shrink-0 cursor-pointer rounded px-4 py-1.5 text-base font-extrabold tracking-wider uppercase transition hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                      :class="session.phase === 'racing'
+                        ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300'
+                        : 'bg-[#f5b700] text-zinc-950 hover:bg-[#ffc629]'"
+                      @click="handleJoinSession(session.id)"
+                    >
+                      {{ session.phase === 'racing' ? 'Wait' : 'Join' }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Host New Party -->
+              <form
+                data-anim-item
+                class="rounded-lg border border-white/10 bg-[#141720]/95 p-4"
+                @submit.prevent="handleCreateSession"
+              >
+                <div class="mb-3 flex items-center justify-between">
+                  <h2 class="font-display text-xl font-extrabold tracking-wider text-white uppercase italic">
+                    Host Party
                   </h2>
-                  <span class="font-mono-num rounded bg-white/10 px-2 py-0.5 text-xs font-bold text-stone-300">
-                    {{ sessions.length }}
+                  <span class="font-mono-num text-[11px] font-semibold text-stone-500">
+                    {{ availableCourses.length }} TRACKS
                   </span>
                 </div>
-                <button
-                  type="button"
-                  data-gp-item
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/4 px-2.5 py-1 text-xs font-semibold text-stone-300 transition hover:border-white/25 hover:text-white"
-                  @click="refreshSessions"
-                >
-                  <span
-                    v-if="isGamepadConnected"
-                    class="gp-glyph gp-face gp-x"
-                  >X</span>
-                  <UIcon
-                    v-else
-                    name="i-lucide-refresh-cw"
-                    class="size-3.5"
-                  />
-                  <span>Refresh</span>
-                </button>
-              </div>
 
-              <div
-                v-if="sessions.length === 0"
-                class="flex flex-1 flex-col items-center justify-center rounded border border-dashed border-white/10 bg-[#10131a] py-7 text-center"
-              >
-                <p class="font-display text-lg font-bold tracking-wide text-stone-300 uppercase">
-                  No Active Lobbies
-                </p>
-                <p class="mt-0.5 text-xs text-stone-500">
-                  Start a room below to race with friends.
-                </p>
-              </div>
+                <div class="space-y-3">
+                  <input
+                    v-model="newSessionName"
+                    type="text"
+                    maxlength="32"
+                    placeholder="Room name"
+                    class="w-full rounded border border-white/12 bg-[#0d0f15] px-3 py-2 text-sm font-semibold text-white placeholder-stone-500 focus:border-[#f5b700] focus:outline-none"
+                  >
 
-              <div
-                v-else
-                class="max-h-56 space-y-2 overflow-y-auto pr-1"
-              >
-                <div
-                  v-for="(session, idx) in sessions"
-                  :key="session.id"
-                  class="flex items-center justify-between gap-3 rounded border border-white/10 bg-[#10131a] px-3.5 py-2.5 transition hover:border-white/20"
-                >
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-2">
-                      <span class="truncate text-sm font-bold text-white">{{ session.name }}</span>
-                      <span
-                        class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase"
-                        :class="session.phase === 'racing'
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : 'bg-emerald-500/20 text-emerald-300'"
-                      >
-                        {{ session.phase === 'racing' ? 'In Race' : 'Lobby' }}
-                      </span>
-                    </div>
-                    <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-stone-400">
-                      <span class="font-medium text-stone-300">{{ courseNameById(session.courseId) }}</span>
-                      <span>&middot;</span>
-                      <span>{{ session.players.length }} {{ session.players.length === 1 ? 'driver' : 'drivers' }}</span>
-                    </div>
+                  <!-- Track Selector Pills -->
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <button
+                      v-for="c in availableCourses"
+                      :key="c.id"
+                      type="button"
+                      data-gp-item
+                      class="flex cursor-pointer items-center justify-between rounded border px-3 py-2 text-left transition duration-150 hover:-translate-y-0.5"
+                      :class="selectedCourseId === c.id
+                        ? 'border-[#f5b700] bg-[#f5b700]/15 text-white'
+                        : 'border-white/10 bg-[#0f1219] text-stone-400 hover:border-white/25 hover:text-stone-200'"
+                      @click="handleHostSelectCourse(c.id, $event)"
+                    >
+                      <span class="truncate text-xs font-bold">{{ c.name }}</span>
+                      <span class="font-mono-num ml-1.5 shrink-0 text-[10px] text-stone-400">{{ c.laps }}L</span>
+                    </button>
                   </div>
 
                   <button
+                    type="submit"
+                    data-gp-item
+                    :data-gp-default="sessions.length === 0 ? 'true' : undefined"
+                    :disabled="!isConnected"
+                    class="btn-arcade-cta font-display flex w-full cursor-pointer items-center justify-center gap-2 rounded bg-[#f5b700] px-4 py-3 text-2xl font-black tracking-wider text-zinc-950 uppercase italic disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <span
+                      v-if="isGamepadConnected"
+                      class="gp-glyph gp-bumper"
+                    >START</span>
+                    <span>Create Party Lobby</span>
+                  </button>
+                </div>
+              </form>
+            </template>
+
+            <!-- GARAGE TAB: Big Icon-Only Character Roster + Chunky Suit Medallions + Karts -->
+            <template v-else-if="homeTab === 'garage'">
+              <!-- Icon-Only Character Roster -->
+              <div
+                data-anim-item
+                class="rounded-lg border border-white/10 bg-[#141720]/95 p-4"
+              >
+                <div class="mb-3 flex items-center justify-between">
+                  <span class="font-display text-xl font-extrabold tracking-wider text-white uppercase italic">
+                    Driver
+                  </span>
+                  <span
+                    class="font-display text-lg font-black tracking-wider uppercase italic"
+                    :style="{ color: selectedSuitCombo.suit1 }"
+                  >
+                    {{ selectedFace.name }}
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                  <button
+                    v-for="(face, idx) in AVATAR_FACES"
+                    :key="face.id"
                     type="button"
                     data-gp-item
                     :data-gp-default="idx === 0 ? 'true' : undefined"
-                    :disabled="!isConnected"
-                    class="font-display shrink-0 cursor-pointer rounded px-4 py-1.5 text-base font-extrabold tracking-wider uppercase transition disabled:cursor-not-allowed disabled:opacity-40"
-                    :class="session.phase === 'racing'
-                      ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300'
-                      : 'bg-[#f5b700] text-zinc-950 hover:bg-[#ffc629]'"
-                    @click="handleJoinSession(session.id)"
+                    :aria-label="face.name"
+                    class="roster-tile aspect-square cursor-pointer overflow-hidden rounded-lg border-2 bg-[#0d0f15] p-1"
+                    :class="selectedAvatar.faceId === face.id
+                      ? 'roster-tile-active border-[#f5b700]'
+                      : 'border-white/15 opacity-80 hover:border-white/50 hover:opacity-100'"
+                    @click="selectFace(face.id, $event)"
                   >
-                    {{ session.phase === 'racing' ? 'Wait' : 'Join' }}
+                    <img
+                      :src="face.thumbnail || face.texture"
+                      :alt="face.name"
+                      class="size-full rounded-sm object-cover"
+                    >
+                    <!-- Corner selection brackets -->
+                    <span
+                      v-if="selectedAvatar.faceId === face.id"
+                      class="pointer-events-none absolute top-1.5 right-1.5 size-3 rounded-full bg-[#f5b700] shadow-[0_0_10px_#f5b700]"
+                    />
                   </button>
                 </div>
               </div>
-            </div>
 
-            <!-- Host New Party -->
-            <form
-              class="rounded-lg border border-white/10 bg-[#151821] p-4"
-              @submit.prevent="handleCreateSession"
-            >
-              <div class="mb-3 flex items-center justify-between">
-                <h2 class="font-display text-xl font-bold tracking-wider text-white uppercase">
-                  Host Party
-                </h2>
-                <span class="text-[11px] font-medium text-stone-500">
-                  {{ availableCourses.length }} tracks
-                </span>
-              </div>
+              <!-- Icon-Only Suit Color Medallions -->
+              <div
+                data-anim-item
+                class="rounded-lg border border-white/10 bg-[#141720]/95 p-4"
+              >
+                <div class="mb-3 flex items-center justify-between">
+                  <span class="font-display text-xl font-extrabold tracking-wider text-white uppercase italic">
+                    Suit
+                  </span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span
+                      class="size-3 rounded-full border border-white/30"
+                      :style="{ backgroundColor: selectedSuitCombo.suit1 }"
+                    />
+                    <span
+                      class="size-3 rounded-full border border-white/30"
+                      :style="{ backgroundColor: selectedSuitCombo.suit2 }"
+                    />
+                  </span>
+                </div>
 
-              <div class="space-y-3">
-                <input
-                  v-model="newSessionName"
-                  type="text"
-                  maxlength="32"
-                  placeholder="Room name"
-                  class="w-full rounded border border-white/15 bg-[#0e1015] px-3 py-2 text-sm font-medium text-white placeholder-stone-500 focus:border-[#f5b700] focus:outline-none"
-                >
-
-                <!-- Track Selector Pills (Controller-friendly!) -->
-                <div class="grid grid-cols-2 gap-1.5">
+                <div class="grid grid-cols-6 gap-3 sm:grid-cols-8">
                   <button
-                    v-for="c in availableCourses"
-                    :key="c.id"
+                    v-for="combo in SUIT_COLOR_COMBOS"
+                    :key="combo.id"
                     type="button"
                     data-gp-item
-                    class="flex cursor-pointer items-center justify-between rounded border px-2.5 py-2 text-left transition"
-                    :class="selectedCourseId === c.id
-                      ? 'border-[#f5b700] bg-[#f5b700]/12 text-white'
-                      : 'border-white/10 bg-[#10131a] text-stone-400 hover:border-white/25 hover:text-stone-200'"
-                    @click="selectedCourseId = c.id"
+                    :aria-label="combo.name"
+                    class="suit-chip aspect-square w-full cursor-pointer overflow-hidden rounded-full border-2 border-white/20"
+                    :class="selectedAvatar.suitComboId === combo.id
+                      ? 'suit-chip-active border-[#f5b700]'
+                      : 'opacity-85 hover:opacity-100'"
+                    @click="selectSuitCombo(combo.id, $event)"
                   >
-                    <span class="truncate text-xs font-bold">{{ c.name }}</span>
-                    <span class="font-mono-num ml-1.5 shrink-0 text-[10px] text-stone-400">{{ c.laps }}L</span>
+                    <span
+                      class="block size-full"
+                      :style="{
+                        background: `linear-gradient(135deg, ${combo.suit1} 50%, ${combo.suit2} 50%)`
+                      }"
+                    />
                   </button>
                 </div>
-
-                <button
-                  type="submit"
-                  data-gp-item
-                  :data-gp-default="sessions.length === 0 ? 'true' : undefined"
-                  :disabled="!isConnected"
-                  class="font-display flex w-full cursor-pointer items-center justify-center gap-2 rounded bg-[#f5b700] px-4 py-2.5 text-xl font-extrabold tracking-wider text-zinc-950 uppercase transition hover:bg-[#ffc629] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <span
-                    v-if="isGamepadConnected"
-                    class="gp-glyph gp-bumper"
-                  >START</span>
-                  <span>Create Party Lobby</span>
-                </button>
               </div>
-            </form>
-          </section>
 
-          <!-- RIGHT: GARAGE TAB (Kart, Face, Racing Suit) -->
-          <section
-            v-else-if="homeTab === 'garage'"
-            class="flex flex-col gap-4 lg:col-span-5"
-          >
-            <!-- Kart Picker -->
-            <div class="rounded-lg border border-white/10 bg-[#151821] p-4">
-              <div class="mb-2.5 text-[11px] font-bold tracking-widest text-stone-400 uppercase">
-                Chassis
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <button
-                  v-for="(car, idx) in availableCars"
-                  :key="car.id"
-                  type="button"
-                  data-gp-item
-                  :data-gp-default="idx === 0 ? 'true' : undefined"
-                  class="flex cursor-pointer flex-col items-start rounded border px-3 py-2.5 text-left transition"
-                  :class="selectedKartId === car.id
-                    ? 'border-[#f5b700] bg-[#f5b700]/12 text-white'
-                    : 'border-white/10 bg-[#10131a] text-stone-300 hover:border-white/25'"
-                  @click="selectedKartId = car.id"
-                >
-                  <span class="font-display text-lg leading-tight font-bold tracking-wide uppercase">
-                    {{ car.name }}
+              <!-- Kart Chassis Picker -->
+              <div
+                data-anim-item
+                class="flex-1 rounded-lg border border-white/10 bg-[#141720]/95 p-4"
+              >
+                <div class="mb-3 flex items-center justify-between">
+                  <span class="font-display text-xl font-extrabold tracking-wider text-white uppercase italic">
+                    Kart
                   </span>
-                  <span class="mt-0.5 text-[11px] text-stone-400 capitalize">
-                    {{ car.archetype.replace('_', ' ') }}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Driver Face Picker -->
-            <div class="rounded-lg border border-white/10 bg-[#151821] p-4">
-              <div class="mb-2.5 flex items-center justify-between">
-                <span class="text-[11px] font-bold tracking-widest text-stone-400 uppercase">
-                  Driver
-                </span>
-                <span class="text-xs font-semibold text-stone-300">
-                  {{ selectedFace.name }}
-                </span>
-              </div>
-              <div class="grid grid-cols-3 gap-2">
-                <button
-                  v-for="face in AVATAR_FACES"
-                  :key="face.id"
-                  type="button"
-                  data-gp-item
-                  class="flex cursor-pointer items-center gap-2.5 rounded border px-2.5 py-2 text-left transition"
-                  :class="selectedAvatar.faceId === face.id
-                    ? 'border-[#f5b700] bg-[#f5b700]/12 text-white'
-                    : 'border-white/10 bg-[#10131a] text-stone-300 hover:border-white/25'"
-                  @click="selectFace(face.id)"
-                >
-                  <img
-                    :src="face.thumbnail || face.texture"
-                    :alt="face.name"
-                    class="size-9 shrink-0 rounded-full border border-white/20 object-cover"
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button
+                    v-for="car in availableCars"
+                    :key="car.id"
+                    type="button"
+                    data-gp-item
+                    class="flex cursor-pointer flex-col items-start rounded-md border-2 px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5"
+                    :class="selectedKartId === car.id
+                      ? 'border-[#f5b700] bg-[#f5b700]/14 text-white shadow-[0_0_18px_rgba(245,183,0,0.2)]'
+                      : 'border-white/10 bg-[#0f1219] text-stone-300 hover:border-white/30'"
+                    @click="selectKart(car.id, $event)"
                   >
-                  <span class="truncate text-sm font-bold">{{ face.name }}</span>
-                </button>
+                    <span class="font-display text-xl leading-tight font-extrabold tracking-wide uppercase italic">
+                      {{ car.name }}
+                    </span>
+                    <div
+                      v-if="carsById[car.id]"
+                      class="mt-2 flex w-full gap-1.5"
+                    >
+                      <span class="h-1 flex-1 overflow-hidden rounded-xs bg-white/10">
+                        <span
+                          class="block h-full bg-[#f5b700]"
+                          :style="{ width: `${statPercent(carsById[car.id]!.meta.stats.maxSpeed, 35)}%` }"
+                        />
+                      </span>
+                      <span class="h-1 flex-1 overflow-hidden rounded-xs bg-white/10">
+                        <span
+                          class="block h-full bg-emerald-400"
+                          :style="{ width: `${statPercent(carsById[car.id]!.meta.stats.acceleration, 45)}%` }"
+                        />
+                      </span>
+                    </div>
+                  </button>
+                </div>
               </div>
-            </div>
-
-            <!-- Suit Color Swatches -->
-            <div class="flex-1 rounded-lg border border-white/10 bg-[#151821] p-4">
-              <div class="mb-3 flex items-center justify-between">
-                <span class="text-[11px] font-bold tracking-widest text-stone-400 uppercase">
-                  Racing Suit
-                </span>
-                <span class="text-xs font-bold text-[#f5b700]">
-                  {{ selectedSuitCombo.name }}
-                </span>
-              </div>
-
-              <div class="grid grid-cols-4 gap-2">
-                <button
-                  v-for="combo in SUIT_COLOR_COMBOS"
-                  :key="combo.id"
-                  type="button"
-                  data-gp-item
-                  class="flex cursor-pointer flex-col items-center gap-1.5 rounded border p-2 transition"
-                  :class="selectedAvatar.suitComboId === combo.id
-                    ? 'border-[#f5b700] bg-[#f5b700]/12 text-white'
-                    : 'border-white/10 bg-[#10131a] text-stone-400 hover:border-white/25 hover:text-stone-200'"
-                  :title="combo.name"
-                  @click="selectSuitCombo(combo.id)"
-                >
-                  <span class="flex size-7 overflow-hidden rounded-full border border-white/25">
-                    <span
-                      class="h-full w-1/2"
-                      :style="{ backgroundColor: combo.suit1 }"
-                    />
-                    <span
-                      class="h-full w-1/2"
-                      :style="{ backgroundColor: combo.suit2 }"
-                    />
-                  </span>
-                  <span class="w-full truncate text-center text-[10px] font-semibold">
-                    {{ combo.name.split(' ')[0] }}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </section>
+            </template>
+          </div>
         </div>
 
         <!-- RECORDS TAB: Global Standings & Track Time Trials -->
         <section
           v-else
-          class="flex-1 rounded-lg border border-white/10 bg-[#151821] p-5"
+          ref="panelAnimRef"
+          class="flex-1 rounded-lg border border-white/10 bg-[#141720]/95 p-5"
         >
-          <div class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div
+            data-anim-item
+            class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4"
+          >
             <div class="flex items-center gap-3">
               <h2 class="font-display text-2xl font-extrabold tracking-wider text-white uppercase italic">
                 Global Standings
@@ -1085,7 +1366,7 @@ const rankAccentClass = (rank: number) => {
                   :class="leaderboardTab === 'overall'
                     ? 'bg-[#f5b700] text-zinc-950'
                     : 'bg-white/6 text-stone-300 hover:bg-white/12'"
-                  @click="leaderboardTab = 'overall'"
+                  @click="playUiTab(); leaderboardTab = 'overall'"
                 >
                   Championship
                 </button>
@@ -1096,7 +1377,7 @@ const rankAccentClass = (rank: number) => {
                   :class="leaderboardTab === 'tracks'
                     ? 'bg-[#f5b700] text-zinc-950'
                     : 'bg-white/6 text-stone-300 hover:bg-white/12'"
-                  @click="leaderboardTab = 'tracks'"
+                  @click="playUiTab(); leaderboardTab = 'tracks'"
                 >
                   Track Records
                 </button>
@@ -1107,7 +1388,7 @@ const rankAccentClass = (rank: number) => {
               type="button"
               data-gp-item
               class="inline-flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/4 px-3 py-1.5 text-xs font-semibold text-stone-300 hover:border-white/25 hover:text-white"
-              @click="refreshLeaderboard"
+              @click="playUiSelect(); refreshLeaderboard()"
             >
               <span
                 v-if="isGamepadConnected"
@@ -1167,6 +1448,7 @@ const rankAccentClass = (rank: number) => {
                   <tr
                     v-for="(row, idx) in leaderboard.overall"
                     :key="row.username"
+                    data-anim-item
                     class="transition hover:bg-white/4"
                   >
                     <td class="py-3 pr-4">
@@ -1182,7 +1464,7 @@ const rankAccentClass = (rank: number) => {
                         <img
                           :src="getAvatarFace(row.faceId).texture"
                           :alt="row.faceId"
-                          class="size-7 rounded-full border border-white/15 object-cover"
+                          class="size-8 rounded-md border border-white/15 object-cover"
                         >
                         <span>{{ row.username }}</span>
                       </div>
@@ -1219,8 +1501,8 @@ const rankAccentClass = (rank: number) => {
                 class="cursor-pointer rounded border px-3 py-1.5 text-xs font-bold transition"
                 :class="leaderboardCourseFilter === c.id
                   ? 'border-[#f5b700] bg-[#f5b700]/15 text-white'
-                  : 'border-white/10 bg-[#10131a] text-stone-400 hover:border-white/25 hover:text-stone-200'"
-                @click="leaderboardCourseFilter = c.id"
+                  : 'border-white/10 bg-[#0f1219] text-stone-400 hover:border-white/25 hover:text-stone-200'"
+                @click="playUiSelect(); leaderboardCourseFilter = c.id"
               >
                 {{ c.name }}
               </button>
@@ -1245,7 +1527,7 @@ const rankAccentClass = (rank: number) => {
                   <div
                     v-for="(entry, idx) in activeTrackLeaderboard.bestTimes"
                     :key="`race-${entry.username}`"
-                    class="flex items-center justify-between rounded border border-white/8 bg-[#10131a] px-3 py-2 text-sm"
+                    class="flex items-center justify-between rounded border border-white/8 bg-[#0f1219] px-3 py-2 text-sm"
                   >
                     <div class="flex items-center gap-2.5">
                       <span
@@ -1257,7 +1539,7 @@ const rankAccentClass = (rank: number) => {
                       <img
                         :src="getAvatarFace(entry.faceId).texture"
                         :alt="entry.faceId"
-                        class="size-6 rounded-full object-cover"
+                        class="size-6 rounded-sm object-cover"
                       >
                       <span class="font-semibold text-white">{{ entry.username }}</span>
                     </div>
@@ -1276,7 +1558,7 @@ const rankAccentClass = (rank: number) => {
                   <div
                     v-for="(entry, idx) in activeTrackLeaderboard.bestLaps"
                     :key="`lap-${entry.username}`"
-                    class="flex items-center justify-between rounded border border-white/8 bg-[#10131a] px-3 py-2 text-sm"
+                    class="flex items-center justify-between rounded border border-white/8 bg-[#0f1219] px-3 py-2 text-sm"
                   >
                     <div class="flex items-center gap-2.5">
                       <span
@@ -1288,7 +1570,7 @@ const rankAccentClass = (rank: number) => {
                       <img
                         :src="getAvatarFace(entry.faceId).texture"
                         :alt="entry.faceId"
-                        class="size-6 rounded-full object-cover"
+                        class="size-6 rounded-sm object-cover"
                       >
                       <span class="font-semibold text-white">{{ entry.username }}</span>
                     </div>
@@ -1304,8 +1586,8 @@ const rankAccentClass = (rank: number) => {
       </main>
 
       <!-- Bottom Console Controls Bar -->
-      <footer class="border-t border-white/8 bg-[#111319]/90 px-5 py-2 text-xs text-stone-400">
-        <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
+      <footer class="border-t border-white/8 bg-[#101218]/90 px-5 py-2 text-xs text-stone-400">
+        <div class="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3">
           <div
             v-if="isGamepadConnected"
             class="flex flex-wrap items-center gap-4"
@@ -1332,6 +1614,15 @@ const rankAccentClass = (rank: number) => {
           </div>
 
           <div
+            v-else-if="isTouchDevice"
+            class="flex items-center gap-3 text-stone-400"
+          >
+            <span>Swipe kart to spin</span>
+            <span>&middot;</span>
+            <span>Touch pedals &amp; haptics auto-enabled in race</span>
+          </div>
+
+          <div
             v-else
             class="flex items-center gap-3 text-stone-500"
           >
@@ -1341,11 +1632,11 @@ const rankAccentClass = (rank: number) => {
             <span>&middot;</span>
             <span>Item: <strong class="text-stone-300">E / Shift</strong></span>
             <span>&middot;</span>
-            <span>Xbox Controller supported automatically</span>
+            <span>Xbox Controller &amp; Touch supported automatically</span>
           </div>
 
           <div class="font-mono-num text-[11px] text-stone-500">
-            {{ activeInputMode === 'gamepad' ? 'XBOX INPUT ACTIVE' : 'KEYBOARD + MOUSE' }}
+            {{ activeInputMode === 'gamepad' ? 'XBOX INPUT ACTIVE' : isTouchDevice ? 'TOUCH MODE READY' : 'KEYBOARD + MOUSE' }}
           </div>
         </div>
       </footer>
@@ -1358,9 +1649,9 @@ const rankAccentClass = (rank: number) => {
       v-else-if="roomPhase === 'lobby'"
       class="flex min-h-screen flex-col"
     >
-      <header class="border-b border-white/10 bg-[#12151c]/95 backdrop-blur">
-        <div class="checkered-accent h-1 w-full opacity-90" />
-        <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+      <header class="border-b border-white/10 bg-[#11141b]/95 backdrop-blur">
+        <div class="checkered-accent h-1.5 w-full opacity-95" />
+        <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-3">
           <div class="flex items-center gap-3">
             <span class="rounded bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold tracking-widest text-emerald-300 uppercase">
               Lobby
@@ -1375,7 +1666,7 @@ const rankAccentClass = (rank: number) => {
               type="button"
               data-gp-item
               class="inline-flex cursor-pointer items-center gap-1.5 rounded border border-white/15 bg-white/6 px-3.5 py-1.5 text-xs font-bold tracking-wider text-stone-200 uppercase transition hover:border-[#f5b700] hover:text-white"
-              @click="showLobbyCustomizer = !showLobbyCustomizer"
+              @click="playUiTab(); showLobbyCustomizer = !showLobbyCustomizer"
             >
               <span
                 v-if="isGamepadConnected"
@@ -1388,7 +1679,7 @@ const rankAccentClass = (rank: number) => {
               type="button"
               data-gp-item
               class="inline-flex cursor-pointer items-center gap-1.5 rounded border border-red-500/35 bg-red-500/12 px-3.5 py-1.5 text-xs font-bold tracking-wider text-red-300 uppercase transition hover:bg-red-500/20"
-              @click="leaveSession"
+              @click="playUiBack(); leaveSession()"
             >
               <span>Leave</span>
             </button>
@@ -1396,13 +1687,17 @@ const rankAccentClass = (rank: number) => {
         </div>
       </header>
 
-      <main class="mx-auto w-full max-w-6xl flex-1 space-y-5 px-5 py-5">
-        <!-- Quick Garage Drawer inside Lobby -->
+      <main
+        ref="lobbyMainRef"
+        class="mx-auto w-full max-w-6xl flex-1 space-y-5 px-5 py-5"
+      >
+        <!-- Quick Garage Drawer inside Lobby (Icon-Only Character & Color Pickers!) -->
         <section
           v-if="showLobbyCustomizer"
-          class="grid gap-5 rounded-lg border border-[#f5b700]/40 bg-[#151821] p-4 md:grid-cols-12"
+          ref="lobbyDrawerRef"
+          class="grid gap-5 rounded-lg border border-[#f5b700]/40 bg-[#141720] p-4 md:grid-cols-12"
         >
-          <div class="h-56 overflow-hidden rounded border border-white/10 bg-[#111317] md:col-span-4">
+          <div class="h-56 overflow-hidden rounded border border-white/10 bg-[#0f1116] md:col-span-4">
             <ClientOnly>
               <TresCanvas shadows>
                 <Suspense>
@@ -1410,6 +1705,8 @@ const rankAccentClass = (rank: number) => {
                     :car="previewCarData"
                     :avatar="selectedAvatar"
                     :accent-color="selectedSuitCombo.suit1"
+                    :secondary-color="selectedSuitCombo.suit2"
+                    preset="compact"
                   />
                 </Suspense>
               </TresCanvas>
@@ -1418,95 +1715,72 @@ const rankAccentClass = (rank: number) => {
 
           <div class="space-y-4 md:col-span-8">
             <div class="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label class="mb-1 block text-[10px] font-bold tracking-widest text-stone-400 uppercase">
-                  Driver Tag
-                </label>
-                <input
-                  v-model="playerName"
-                  type="text"
-                  maxlength="24"
-                  class="w-full rounded border border-white/15 bg-[#0e1015] px-3 py-2 text-sm font-semibold text-white focus:border-[#f5b700] focus:outline-none"
-                >
-              </div>
+              <input
+                v-model="playerName"
+                type="text"
+                maxlength="24"
+                placeholder="Driver Name"
+                class="font-display w-full rounded border border-white/15 bg-[#0d0f15] px-3 py-2 text-lg font-bold tracking-wide text-white uppercase focus:border-[#f5b700] focus:outline-none"
+              >
 
-              <div>
-                <label class="mb-1 block text-[10px] font-bold tracking-widest text-stone-400 uppercase">
-                  Kart
-                </label>
-                <div class="flex flex-wrap gap-1.5">
-                  <button
-                    v-for="car in availableCars"
-                    :key="car.id"
-                    type="button"
-                    data-gp-item
-                    class="cursor-pointer rounded border px-2.5 py-1.5 text-xs font-bold transition"
-                    :class="selectedKartId === car.id
-                      ? 'border-[#f5b700] bg-[#f5b700]/15 text-white'
-                      : 'border-white/10 bg-[#10131a] text-stone-400 hover:text-white'"
-                    @click="selectedKartId = car.id"
-                  >
-                    {{ car.name }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div class="mb-1.5 text-[10px] font-bold tracking-widest text-stone-400 uppercase">
-                Driver Face
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button
-                  v-for="face in AVATAR_FACES"
-                  :key="face.id"
-                  type="button"
-                  data-gp-item
-                  class="inline-flex cursor-pointer items-center gap-2 rounded border px-2.5 py-1.5 text-xs font-bold transition"
-                  :class="selectedAvatar.faceId === face.id
-                    ? 'border-[#f5b700] bg-[#f5b700]/15 text-white'
-                    : 'border-white/10 bg-[#10131a] text-stone-300 hover:border-white/25'"
-                  @click="selectFace(face.id)"
-                >
-                  <img
-                    :src="face.thumbnail || face.texture"
-                    :alt="face.name"
-                    class="size-6 rounded-full object-cover"
-                  >
-                  <span>{{ face.name }}</span>
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <div class="mb-1.5 text-[10px] font-bold tracking-widest text-stone-400 uppercase">
-                Suit Colors &mdash; <span class="text-[#f5b700]">{{ selectedSuitCombo.name }}</span>
-              </div>
               <div class="flex flex-wrap gap-1.5">
                 <button
-                  v-for="combo in SUIT_COLOR_COMBOS"
-                  :key="combo.id"
+                  v-for="car in availableCars"
+                  :key="car.id"
                   type="button"
                   data-gp-item
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition"
-                  :class="selectedAvatar.suitComboId === combo.id
+                  class="cursor-pointer rounded border px-3 py-2 text-xs font-bold transition"
+                  :class="selectedKartId === car.id
                     ? 'border-[#f5b700] bg-[#f5b700]/15 text-white'
-                    : 'border-white/10 bg-[#10131a] text-stone-400 hover:text-stone-200'"
-                  @click="selectSuitCombo(combo.id)"
+                    : 'border-white/10 bg-[#0f1219] text-stone-400 hover:text-white'"
+                  @click="selectKart(car.id, $event)"
                 >
-                  <span class="flex size-3.5 overflow-hidden rounded-full border border-white/20">
-                    <span
-                      class="h-full w-1/2"
-                      :style="{ backgroundColor: combo.suit1 }"
-                    />
-                    <span
-                      class="h-full w-1/2"
-                      :style="{ backgroundColor: combo.suit2 }"
-                    />
-                  </span>
-                  <span>{{ combo.name }}</span>
+                  {{ car.name }}
                 </button>
               </div>
+            </div>
+
+            <!-- Icon-only Face Tiles -->
+            <div class="flex flex-wrap items-center gap-3">
+              <button
+                v-for="face in AVATAR_FACES"
+                :key="face.id"
+                type="button"
+                data-gp-item
+                :aria-label="face.name"
+                class="roster-tile size-14 cursor-pointer overflow-hidden rounded-md border-2 bg-[#0d0f15] p-0.5"
+                :class="selectedAvatar.faceId === face.id
+                  ? 'roster-tile-active border-[#f5b700]'
+                  : 'border-white/15 opacity-80 hover:opacity-100'"
+                @click="selectFace(face.id, $event)"
+              >
+                <img
+                  :src="face.thumbnail || face.texture"
+                  :alt="face.name"
+                  class="size-full rounded-xs object-cover"
+                >
+              </button>
+            </div>
+
+            <!-- Icon-only Suit Medallions -->
+            <div class="flex flex-wrap gap-2.5">
+              <button
+                v-for="combo in SUIT_COLOR_COMBOS"
+                :key="combo.id"
+                type="button"
+                data-gp-item
+                :aria-label="combo.name"
+                class="suit-chip size-8 cursor-pointer overflow-hidden rounded-full border-2 border-white/20"
+                :class="selectedAvatar.suitComboId === combo.id
+                  ? 'suit-chip-active border-[#f5b700]'
+                  : 'opacity-85 hover:opacity-100'"
+                @click="selectSuitCombo(combo.id, $event)"
+              >
+                <span
+                  class="block size-full"
+                  :style="{ background: `linear-gradient(135deg, ${combo.suit1} 50%, ${combo.suit2} 50%)` }"
+                />
+              </button>
             </div>
           </div>
         </section>
@@ -1514,9 +1788,10 @@ const rankAccentClass = (rank: number) => {
         <!-- Last Race Classification -->
         <section
           v-if="room?.lastResults"
-          class="overflow-hidden rounded-lg border border-[#f5b700]/40 bg-[#151821]"
+          data-anim-item
+          class="overflow-hidden rounded-lg border border-[#f5b700]/40 bg-[#141720]"
         >
-          <div class="flex items-center justify-between border-b border-white/10 bg-[#1a1e29] px-4 py-3">
+          <div class="flex items-center justify-between border-b border-white/10 bg-[#191d28] px-4 py-3">
             <div class="flex items-center gap-2.5">
               <span class="checkered-bar inline-block h-4 w-4 rounded-xs" />
               <h2 class="font-display text-xl font-extrabold tracking-wider text-white uppercase italic">
@@ -1571,7 +1846,7 @@ const rankAccentClass = (rank: number) => {
                       <img
                         :src="getAvatarFace(entry.avatar.faceId).texture"
                         :alt="entry.avatar.faceId"
-                        class="size-7 rounded-full border-2 object-cover"
+                        class="size-7 rounded-sm border-2 object-cover"
                         :style="{ borderColor: getSuitCombo(entry.avatar.suitComboId).suit1 }"
                       >
                       <span>{{ entry.name }}</span>
@@ -1598,9 +1873,12 @@ const rankAccentClass = (rank: number) => {
         <!-- Starting Grid + Track Select -->
         <div class="grid gap-5 md:grid-cols-12">
           <!-- Roster -->
-          <section class="rounded-lg border border-white/10 bg-[#151821] p-4 md:col-span-7">
+          <section
+            data-anim-item
+            class="rounded-lg border border-white/10 bg-[#141720] p-4 md:col-span-7"
+          >
             <div class="mb-3 flex items-center justify-between">
-              <h2 class="font-display text-xl font-extrabold tracking-wider text-white uppercase">
+              <h2 class="font-display text-xl font-extrabold tracking-wider text-white uppercase italic">
                 Starting Grid
               </h2>
               <span class="font-mono-num text-xs font-bold text-stone-400">
@@ -1612,10 +1890,10 @@ const rankAccentClass = (rank: number) => {
               <div
                 v-for="(p, idx) in (room?.players || [])"
                 :key="p.id"
-                class="flex items-center justify-between gap-3 rounded border px-3.5 py-2.5"
+                class="flex items-center justify-between gap-3 rounded border px-3.5 py-2.5 transition duration-200"
                 :class="p.id === myPeerId
                   ? 'border-[#f5b700]/45 bg-[#f5b700]/8'
-                  : 'border-white/8 bg-[#10131a]'"
+                  : 'border-white/8 bg-[#0f1219]'"
               >
                 <div class="flex items-center gap-3">
                   <span class="font-display w-6 text-center text-lg font-extrabold text-stone-500">
@@ -1624,7 +1902,7 @@ const rankAccentClass = (rank: number) => {
                   <img
                     :src="getAvatarFace(p.avatar?.faceId).texture"
                     :alt="p.avatar?.faceId"
-                    class="size-10 rounded-full border-2 object-cover"
+                    class="size-11 rounded-md border-2 object-cover"
                     :style="{ borderColor: getSuitCombo(p.avatar?.suitComboId).suit1 }"
                   >
                   <div>
@@ -1645,22 +1923,12 @@ const rankAccentClass = (rank: number) => {
                     </div>
                     <div class="mt-0.5 flex items-center gap-2 text-xs text-stone-400">
                       <span class="text-stone-300">{{ carNameById(p.kartId) }}</span>
-                      <span>&middot;</span>
-                      <span>{{ getAvatarFace(p.avatar?.faceId).name }}</span>
-                      <span>&middot;</span>
-                      <span class="inline-flex items-center gap-1">
-                        <span class="inline-flex size-2.5 overflow-hidden rounded-full">
-                          <span
-                            class="h-full w-1/2"
-                            :style="{ backgroundColor: getSuitCombo(p.avatar?.suitComboId).suit1 }"
-                          />
-                          <span
-                            class="h-full w-1/2"
-                            :style="{ backgroundColor: getSuitCombo(p.avatar?.suitComboId).suit2 }"
-                          />
-                        </span>
-                        {{ getSuitCombo(p.avatar?.suitComboId).name }}
-                      </span>
+                      <span
+                        class="inline-block size-3.5 rounded-full border border-white/25"
+                        :style="{
+                          background: `linear-gradient(135deg, ${getSuitCombo(p.avatar?.suitComboId).suit1} 50%, ${getSuitCombo(p.avatar?.suitComboId).suit2} 50%)`
+                        }"
+                      />
                     </div>
                   </div>
                 </div>
@@ -1669,9 +1937,12 @@ const rankAccentClass = (rank: number) => {
           </section>
 
           <!-- Track Select & Start -->
-          <section class="flex flex-col rounded-lg border border-white/10 bg-[#151821] p-4 md:col-span-5">
+          <section
+            data-anim-item
+            class="flex flex-col rounded-lg border border-white/10 bg-[#141720] p-4 md:col-span-5"
+          >
             <div class="mb-3 flex items-center justify-between">
-              <h2 class="font-display text-xl font-extrabold tracking-wider text-white uppercase">
+              <h2 class="font-display text-xl font-extrabold tracking-wider text-white uppercase italic">
                 Track
               </h2>
               <span class="text-[11px] font-bold tracking-wider text-stone-400 uppercase">
@@ -1686,14 +1957,14 @@ const rankAccentClass = (rank: number) => {
                 type="button"
                 data-gp-item
                 :disabled="!isHost"
-                class="flex w-full items-center justify-between rounded border px-3.5 py-3 text-left transition"
+                class="flex w-full items-center justify-between rounded border px-3.5 py-3 text-left transition duration-150"
                 :class="[
                   (room?.selectedCourseId || selectedCourseId) === c.id
                     ? 'border-[#f5b700] bg-[#f5b700]/14 text-white'
-                    : 'border-white/10 bg-[#10131a] text-stone-300 hover:border-white/25',
-                  !isHost ? 'cursor-default opacity-85' : 'cursor-pointer'
+                    : 'border-white/10 bg-[#0f1219] text-stone-300 hover:border-white/25',
+                  !isHost ? 'cursor-default opacity-85' : 'cursor-pointer hover:-translate-y-0.5'
                 ]"
-                @click="handleHostSelectCourse(c.id)"
+                @click="handleHostSelectCourse(c.id, $event)"
               >
                 <div>
                   <div class="font-display text-lg leading-tight font-bold tracking-wide uppercase">
@@ -1717,7 +1988,7 @@ const rankAccentClass = (rank: number) => {
                 type="button"
                 data-gp-item
                 data-gp-default="true"
-                class="font-display flex w-full cursor-pointer items-center justify-center gap-2 rounded bg-[#f5b700] px-4 py-3 text-2xl font-extrabold tracking-wider text-zinc-950 uppercase transition hover:bg-[#ffc629]"
+                class="btn-arcade-cta font-display flex w-full cursor-pointer items-center justify-center gap-2 rounded bg-[#f5b700] px-4 py-3 text-2xl font-black tracking-wider text-zinc-950 uppercase italic"
                 @click="handleHostStartRace"
               >
                 <span
@@ -1729,7 +2000,7 @@ const rankAccentClass = (rank: number) => {
 
               <div
                 v-else
-                class="rounded border border-dashed border-white/15 bg-[#10131a] px-4 py-3 text-center text-xs font-semibold tracking-wide text-stone-400 uppercase"
+                class="rounded border border-dashed border-white/15 bg-[#0f1219] px-4 py-3 text-center text-xs font-semibold tracking-wide text-stone-400 uppercase"
               >
                 Waiting for host to launch race...
               </div>
@@ -1738,9 +2009,12 @@ const rankAccentClass = (rank: number) => {
         </div>
 
         <!-- Global Leaderboard inside Lobby -->
-        <section class="rounded-lg border border-white/10 bg-[#151821] p-4">
+        <section
+          data-anim-item
+          class="rounded-lg border border-white/10 bg-[#141720] p-4"
+        >
           <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 class="font-display text-xl font-extrabold tracking-wider text-white uppercase">
+            <h2 class="font-display text-xl font-extrabold tracking-wider text-white uppercase italic">
               Overall Best
             </h2>
 
@@ -1754,7 +2028,7 @@ const rankAccentClass = (rank: number) => {
                 data-gp-item
                 class="cursor-pointer rounded px-2.5 py-1 text-xs font-bold uppercase transition"
                 :class="leaderboardTab === 'overall' ? 'bg-[#f5b700] text-zinc-950' : 'bg-white/6 text-stone-300'"
-                @click="leaderboardTab = 'overall'"
+                @click="playUiTab(); leaderboardTab = 'overall'"
               >
                 Overall
               </button>
@@ -1763,7 +2037,7 @@ const rankAccentClass = (rank: number) => {
                 data-gp-item
                 class="cursor-pointer rounded px-2.5 py-1 text-xs font-bold uppercase transition"
                 :class="leaderboardTab === 'tracks' ? 'bg-[#f5b700] text-zinc-950' : 'bg-white/6 text-stone-300'"
-                @click="leaderboardTab = 'tracks'"
+                @click="playUiTab(); leaderboardTab = 'tracks'"
               >
                 {{ courseNameById(leaderboardCourseFilter) }}
               </button>
@@ -1817,7 +2091,7 @@ const rankAccentClass = (rank: number) => {
                         <img
                           :src="getAvatarFace(row.faceId).texture"
                           :alt="row.faceId"
-                          class="size-6 rounded-full object-cover"
+                          class="size-6 rounded-sm object-cover"
                         >
                         <span>{{ row.username }}</span>
                       </div>
@@ -1861,7 +2135,7 @@ const rankAccentClass = (rank: number) => {
                 <div
                   v-for="(entry, idx) in activeTrackLeaderboard.bestTimes"
                   :key="`lobby-race-${entry.username}`"
-                  class="flex items-center justify-between rounded bg-[#10131a] px-3 py-1.5 text-sm"
+                  class="flex items-center justify-between rounded bg-[#0f1219] px-3 py-1.5 text-sm"
                 >
                   <span class="font-semibold text-white">{{ ordinal(idx + 1) }} &middot; {{ entry.username }}</span>
                   <span class="font-mono-num font-bold text-[#f5b700]">{{ formatRaceTime(entry.timeMs) }}</span>
@@ -1886,7 +2160,7 @@ const rankAccentClass = (rank: number) => {
                 <div
                   v-for="(entry, idx) in activeTrackLeaderboard.bestLaps"
                   :key="`lobby-lap-${entry.username}`"
-                  class="flex items-center justify-between rounded bg-[#10131a] px-3 py-1.5 text-sm"
+                  class="flex items-center justify-between rounded bg-[#0f1219] px-3 py-1.5 text-sm"
                 >
                   <span class="font-semibold text-white">{{ ordinal(idx + 1) }} &middot; {{ entry.username }}</span>
                   <span class="font-mono-num font-bold text-emerald-400">{{ formatRaceTime(entry.timeMs) }}</span>
@@ -1900,7 +2174,7 @@ const rankAccentClass = (rank: number) => {
       <!-- Lobby Console Hint Bar -->
       <footer
         v-if="isGamepadConnected"
-        class="border-t border-white/8 bg-[#111319]/90 px-5 py-2 text-xs text-stone-400"
+        class="border-t border-white/8 bg-[#101218]/90 px-5 py-2 text-xs text-stone-400"
       >
         <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-4">
           <span class="inline-flex items-center gap-1.5">
@@ -1930,7 +2204,7 @@ const rankAccentClass = (rank: number) => {
       v-else-if="roomPhase === 'racing' && myRoomPlayer?.status === 'waiting'"
       class="flex min-h-screen flex-col items-center justify-center px-5 py-10"
     >
-      <div class="w-full max-w-4xl overflow-hidden rounded-lg border border-[#f5b700]/40 bg-[#151821]">
+      <div class="w-full max-w-4xl overflow-hidden rounded-lg border border-[#f5b700]/40 bg-[#141720]">
         <div class="checkered-accent h-1.5 w-full" />
 
         <div class="border-b border-white/10 px-6 py-5 text-center">
@@ -1954,14 +2228,14 @@ const rankAccentClass = (rank: number) => {
             <div
               v-for="(racer, idx) in waitingRacersStandings"
               :key="racer.id"
-              class="flex items-center justify-between rounded border border-white/8 bg-[#10131a] px-3 py-2 text-sm"
+              class="flex items-center justify-between rounded border border-white/8 bg-[#0f1219] px-3 py-2 text-sm"
             >
               <div class="flex items-center gap-2.5">
                 <span class="font-display w-7 text-base font-extrabold text-[#f5b700]">{{ ordinal(idx + 1) }}</span>
                 <img
                   :src="getAvatarFace(racer.avatar.faceId).texture"
                   :alt="racer.avatar.faceId"
-                  class="size-6 rounded-full object-cover"
+                  class="size-6 rounded-sm object-cover"
                 >
                 <span class="font-semibold text-white">{{ racer.name }}</span>
               </div>
@@ -1975,12 +2249,9 @@ const rankAccentClass = (rank: number) => {
             </div>
           </div>
 
-          <!-- Next-Round Kart Preview -->
+          <!-- Next-Round Kart Preview + Icon-only Suit/Face Pickers -->
           <div class="space-y-3">
-            <h2 class="text-[11px] font-bold tracking-widest text-stone-400 uppercase">
-              Your Setup
-            </h2>
-            <div class="h-48 overflow-hidden rounded border border-white/10 bg-[#111317]">
+            <div class="h-48 overflow-hidden rounded border border-white/10 bg-[#0f1116]">
               <ClientOnly>
                 <TresCanvas shadows>
                   <Suspense>
@@ -1988,44 +2259,58 @@ const rankAccentClass = (rank: number) => {
                       :car="previewCarData"
                       :avatar="selectedAvatar"
                       :accent-color="selectedSuitCombo.suit1"
+                      :secondary-color="selectedSuitCombo.suit2"
+                      preset="compact"
                     />
                   </Suspense>
                 </TresCanvas>
               </ClientOnly>
             </div>
-            <div class="flex flex-wrap gap-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                v-for="face in AVATAR_FACES"
+                :key="`wait-face-${face.id}`"
+                type="button"
+                data-gp-item
+                :aria-label="face.name"
+                class="roster-tile size-11 cursor-pointer overflow-hidden rounded border-2 bg-[#0d0f15] p-0.5"
+                :class="selectedAvatar.faceId === face.id ? 'roster-tile-active border-[#f5b700]' : 'border-white/15 opacity-80'"
+                @click="selectFace(face.id, $event)"
+              >
+                <img
+                  :src="face.thumbnail || face.texture"
+                  :alt="face.name"
+                  class="size-full rounded-xs object-cover"
+                >
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-2">
               <button
                 v-for="combo in SUIT_COLOR_COMBOS"
                 :key="combo.id"
                 type="button"
                 data-gp-item
-                class="size-6 cursor-pointer overflow-hidden rounded-full border-2 transition"
-                :class="selectedAvatar.suitComboId === combo.id ? 'scale-110 border-[#f5b700]' : 'border-transparent opacity-80 hover:opacity-100'"
-                :title="combo.name"
-                @click="selectSuitCombo(combo.id)"
+                :aria-label="combo.name"
+                class="suit-chip size-7 cursor-pointer overflow-hidden rounded-full border-2 border-white/20"
+                :class="selectedAvatar.suitComboId === combo.id ? 'suit-chip-active border-[#f5b700]' : 'opacity-80'"
+                @click="selectSuitCombo(combo.id, $event)"
               >
-                <span class="flex size-full">
-                  <span
-                    class="h-full w-1/2"
-                    :style="{ backgroundColor: combo.suit1 }"
-                  />
-                  <span
-                    class="h-full w-1/2"
-                    :style="{ backgroundColor: combo.suit2 }"
-                  />
-                </span>
+                <span
+                  class="block size-full"
+                  :style="{ background: `linear-gradient(135deg, ${combo.suit1} 50%, ${combo.suit2} 50%)` }"
+                />
               </button>
             </div>
           </div>
         </div>
 
-        <div class="flex justify-end border-t border-white/10 bg-[#111319] px-6 py-3">
+        <div class="flex justify-end border-t border-white/10 bg-[#101218] px-6 py-3">
           <button
             type="button"
             data-gp-item
             data-gp-default="true"
             class="cursor-pointer rounded border border-red-500/35 bg-red-500/12 px-4 py-1.5 text-xs font-bold tracking-wider text-red-300 uppercase hover:bg-red-500/20"
-            @click="leaveSession"
+            @click="playUiBack(); leaveSession()"
           >
             Leave Party
           </button>
@@ -2067,20 +2352,41 @@ const rankAccentClass = (rank: number) => {
           :drift-dir="raceHud.driftDir"
           :drift-tier="raceHud.driftTier"
           :drift-charge="raceHud.driftCharge"
+          :touch-active="isTouchHudVisible"
+        />
+
+        <!-- Auto-Activated Mobile Multi-Touch Controls Overlay -->
+        <TouchControlsOverlay
+          v-if="isTouchHudVisible"
+          :held-item="raceHud.heldItem"
+          :drift-tier="raceHud.driftTier"
+          :boost-active="raceHud.boostActive"
         />
 
         <!-- Top-Left: Session Strip -->
-        <div class="fixed top-4 left-4 z-40 flex items-center gap-3 rounded border border-white/12 bg-[#0e1015]/85 px-3.5 py-2 backdrop-blur-sm">
+        <div class="fixed top-3 left-3 z-40 flex items-center gap-2 rounded border border-white/12 bg-[#0e1015]/85 px-3 py-1.5 backdrop-blur-sm sm:top-4 sm:left-4 sm:gap-3 sm:px-3.5 sm:py-2">
           <div class="min-w-0">
-            <div class="truncate text-[10px] font-bold tracking-widest text-[#f5b700] uppercase">
+            <div class="max-w-32 truncate text-[10px] font-bold tracking-widest text-[#f5b700] uppercase sm:max-w-none">
               {{ room?.race?.courseName || loadedCourseData.meta.name }}
             </div>
-            <div class="truncate text-xs font-semibold text-stone-200">
+            <div class="hidden truncate text-xs font-semibold text-stone-200 sm:block">
               {{ currentSessionName }}
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5 border-l border-white/10 pl-3">
+          <div class="flex items-center gap-1.5 border-l border-white/10 pl-2.5 sm:pl-3">
+            <button
+              type="button"
+              class="cursor-pointer rounded px-2 py-1 transition"
+              :class="showTouchControls ? 'bg-[#f5b700]/25 text-[#f5b700]' : 'bg-white/8 text-stone-300 hover:bg-white/16'"
+              :title="showTouchControls ? 'Hide touch controls' : 'Show touch controls'"
+              @click="toggleTouchControls"
+            >
+              <UIcon
+                name="i-lucide-smartphone"
+                class="size-3.5"
+              />
+            </button>
             <button
               type="button"
               class="cursor-pointer rounded bg-white/8 px-2 py-1 text-stone-200 hover:bg-white/16"
@@ -2121,7 +2427,10 @@ const rankAccentClass = (rank: number) => {
 
         <!-- Top-Right: Position / Lap / Clock Telemetry -->
         <div class="pointer-events-none fixed top-4 right-4 z-40 flex items-stretch overflow-hidden rounded border border-white/15 bg-[#0e1015]/88 backdrop-blur-sm">
-          <div class="flex flex-col items-center justify-center bg-[#f5b700] px-4 py-2 text-zinc-950">
+          <div
+            ref="positionBadgeRef"
+            class="flex flex-col items-center justify-center bg-[#f5b700] px-4 py-2 text-zinc-950"
+          >
             <span class="font-display text-3xl leading-none font-black italic">
               {{ ordinal(raceHud.position || 1) }}
             </span>
@@ -2149,8 +2458,11 @@ const rankAccentClass = (rank: number) => {
           </div>
         </div>
 
-        <!-- Bottom-Left: Subtle Controls Reminder -->
-        <div class="pointer-events-none fixed bottom-4 left-4 z-40 hidden rounded border border-white/10 bg-[#0e1015]/75 px-3 py-1.5 text-[11px] text-stone-300 backdrop-blur-sm sm:flex sm:items-center sm:gap-3">
+        <!-- Bottom-Left: Subtle Controls Reminder (hidden when touch controls are shown) -->
+        <div
+          v-if="!isTouchHudVisible"
+          class="pointer-events-none fixed bottom-4 left-4 z-40 hidden rounded border border-white/10 bg-[#0e1015]/75 px-3 py-1.5 text-[11px] text-stone-300 backdrop-blur-sm sm:flex sm:items-center sm:gap-3"
+        >
           <template v-if="activeInputMode === 'gamepad' || isGamepadConnected">
             <span><strong class="text-white">RT / A</strong> Gas</span>
             <span><strong class="text-white">LT / B</strong> Brake</span>
@@ -2164,10 +2476,14 @@ const rankAccentClass = (rank: number) => {
           </template>
         </div>
 
-        <!-- Bottom-Right: Speedometer + Held Item Slot -->
-        <div class="pointer-events-none fixed right-4 bottom-4 z-40 flex items-end gap-3">
-          <!-- Item Slot -->
+        <!-- Speedometer + Held Item Slot (shifts up neatly under telemetry on mobile touch screens) -->
+        <div
+          class="pointer-events-none fixed z-40 flex items-end gap-3"
+          :class="isTouchHudVisible ? 'top-20 right-3 sm:top-22 sm:right-4' : 'right-4 bottom-4'"
+        >
+          <!-- Item Slot (hidden here on touch since the interactive BOOST button shows item state) -->
           <div
+            v-if="!isTouchHudVisible"
             class="flex flex-col items-center rounded border px-3.5 py-2 backdrop-blur-sm transition"
             :class="raceHud.heldItem
               ? 'border-[#f5b700] bg-[#f5b700]/20 text-white'
@@ -2183,13 +2499,13 @@ const rankAccentClass = (rank: number) => {
 
           <!-- Speedometer -->
           <div
-            class="min-w-28 rounded border px-4 py-2 text-right backdrop-blur-sm transition-transform duration-100"
+            class="rounded border px-3.5 py-1.5 text-right backdrop-blur-sm transition-transform duration-100 sm:min-w-28 sm:px-4 sm:py-2"
             :class="raceHud.boostActive
               ? 'scale-105 border-[#f5b700] bg-[#f5b700]/18'
               : 'border-white/15 bg-[#0e1015]/88'"
           >
             <div
-              class="font-display text-4xl leading-none font-black italic transition-colors"
+              class="font-display text-3xl leading-none font-black italic transition-colors sm:text-4xl"
               :class="raceHud.boostActive ? 'text-[#f5b700]' : 'text-white'"
             >
               {{ raceHud.speedKmh }}
@@ -2197,7 +2513,7 @@ const rankAccentClass = (rank: number) => {
             <div class="mt-0.5 text-[10px] font-bold tracking-widest text-stone-400 uppercase">
               KM/H
             </div>
-            <div class="mt-1.5 h-1 w-full overflow-hidden rounded-xs bg-white/10">
+            <div class="mt-1 h-1 w-full overflow-hidden rounded-xs bg-white/10 sm:mt-1.5">
               <div
                 class="h-full transition-all duration-75"
                 :class="raceHud.boostActive ? 'bg-[#f5b700]' : 'bg-emerald-400'"
@@ -2213,6 +2529,7 @@ const rankAccentClass = (rank: number) => {
           class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center"
         >
           <div
+            ref="countdownElRef"
             class="font-display -skew-x-10 border-y-4 border-[#f5b700] bg-[#0e1015]/85 px-14 py-5 text-center font-black tracking-wider uppercase italic shadow-2xl backdrop-blur-sm"
             :class="countdownLabel.length <= 3 ? 'text-8xl text-[#f5b700]' : 'text-3xl text-white'"
           >
@@ -2225,7 +2542,10 @@ const rankAccentClass = (rank: number) => {
           v-if="raceHud.statusBanner && !countdownLabel"
           class="pointer-events-none fixed top-24 left-1/2 z-40 -translate-x-1/2"
         >
-          <div class="font-display -skew-x-10 rounded-xs border border-[#f5b700] bg-[#0e1015]/90 px-6 py-1.5 text-xl font-extrabold tracking-wider text-[#f5b700] uppercase italic shadow-xl">
+          <div
+            ref="statusBannerElRef"
+            class="font-display -skew-x-10 rounded-xs border border-[#f5b700] bg-[#0e1015]/90 px-6 py-1.5 text-xl font-extrabold tracking-wider text-[#f5b700] uppercase italic shadow-xl"
+          >
             <span class="inline-block skew-x-10">{{ raceHud.statusBanner }}</span>
           </div>
         </div>

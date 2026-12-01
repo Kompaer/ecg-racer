@@ -65,6 +65,7 @@ export const AVATAR_FACES: AvatarFace[] = [
     name: "David",
     texture: "/avatars/faces/david.png",
     sounds: {
+      select: ["/sounds/david/whaa.mp3"],
       // e.g. raceStart: '/sounds/david/lets-go.mp3',
       //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
     },

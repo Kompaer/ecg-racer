@@ -289,6 +289,24 @@ export function useRaceAudio() {
     })
   }
 
+  // Tactile arcade menu SFX (console cursor tick, confirm pop, tab swoosh, back)
+  const playUiMove = () => {
+    playTone(520, 620, 0.042, 'triangle', 0.065)
+  }
+
+  const playUiSelect = () => {
+    playTone(460, 740, 0.075, 'triangle', 0.11, 0)
+    playTone(740, 980, 0.09, 'sine', 0.09, 0.035)
+  }
+
+  const playUiTab = () => {
+    playTone(340, 560, 0.08, 'triangle', 0.085)
+  }
+
+  const playUiBack = () => {
+    playTone(420, 260, 0.075, 'triangle', 0.085)
+  }
+
   const dispose = () => {
     try {
       engineOsc1?.stop()
@@ -324,6 +342,10 @@ export function useRaceAudio() {
     playItemPickup,
     playCountdown,
     playLap,
-    playFinish
+    playFinish,
+    playUiMove,
+    playUiSelect,
+    playUiTab,
+    playUiBack
   }
 }

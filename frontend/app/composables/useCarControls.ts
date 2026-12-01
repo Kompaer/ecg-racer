@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import type { ExposedRigidBody } from '@tresjs/rapier'
 import { pollDrivingGamepad } from '~/composables/useGamepad'
+import { pollTouchControls } from '~/composables/useTouchControls'
 
 const CONTROL_KEYS = new Set([
   'ArrowUp',
@@ -188,6 +189,7 @@ export const useCarControls = () => {
     let lateralSpeed = vel.x * rightX + vel.z * rightZ
 
     const gp = pollDrivingGamepad()
+    const touch = pollTouchControls()
 
     const kbForward = (keys.value.ArrowUp || keys.value.KeyW) ? 1 : 0
     const kbBackward = (keys.value.ArrowDown || keys.value.KeyS) ? 1 : 0
@@ -195,13 +197,23 @@ export const useCarControls = () => {
     const kbRight = (keys.value.ArrowRight || keys.value.KeyD) ? 1 : 0
     const kbDrift = Boolean(keys.value.Space)
 
-    const throttleAmount = inputEnabled ? Math.max(kbForward, gp.throttle) : 0
-    const reverseAmount = inputEnabled ? Math.max(kbBackward, gp.reverse) : 0
-    const isDriftHeld = inputEnabled && (kbDrift || gp.drift)
+    const touchAutoGas = touch.active && touch.autoAccelerate && touch.reverse <= 0.05 ? 1 : 0
+    const touchThrottle = touch.active ? Math.max(touch.throttle, touchAutoGas) : 0
+    const touchReverse = touch.active ? touch.reverse : 0
+
+    const throttleAmount = inputEnabled ? Math.max(kbForward, gp.throttle, touchThrottle) : 0
+    const reverseAmount = inputEnabled ? Math.max(kbBackward, gp.reverse, touchReverse) : 0
+    const isDriftHeld = inputEnabled && (kbDrift || gp.drift || (touch.active && touch.drift))
     const isHandbrake = inputEnabled && gp.handbrake
 
     const kbSteer = kbLeft - kbRight
-    const rawSteer = inputEnabled ? (kbSteer !== 0 ? kbSteer : gp.steer) : 0
+    const rawSteer = inputEnabled
+      ? (kbSteer !== 0
+          ? kbSteer
+          : Math.abs(gp.steer) > 0.01
+            ? gp.steer
+            : (touch.active ? touch.steer : 0))
+      : 0
     const steerInput = Math.max(-1, Math.min(1, rawSteer))
 
     // --- Hop & Drift State Machine ---
@@ -366,15 +378,20 @@ export const useCarControls = () => {
     const isRight = Boolean(keys.value.ArrowRight || keys.value.KeyD)
     const kbSteer = (isLeft ? 1 : 0) - (isRight ? 1 : 0)
     if (kbSteer !== 0) return kbSteer
-    return pollDrivingGamepad().steer
+    const gpSteer = pollDrivingGamepad().steer
+    if (Math.abs(gpSteer) > 0.01) return gpSteer
+    const touch = pollTouchControls()
+    return touch.active ? touch.steer : 0
   }
 
-  /** Whether the Use Item / Boost button is pressed on keyboard or Xbox controller. */
+  /** Whether the Use Item / Boost button is pressed on keyboard, Xbox controller, or touch. */
   const isUseItemPressed = () => {
     if (keys.value.KeyE || keys.value.ShiftLeft || keys.value.ShiftRight) {
       return true
     }
-    return pollDrivingGamepad().useItem
+    if (pollDrivingGamepad().useItem) return true
+    const touch = pollTouchControls()
+    return touch.active && touch.useItem
   }
 
   return { keys, drive, getSteerInput, isUseItemPressed }

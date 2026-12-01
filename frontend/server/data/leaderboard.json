@@ -68,6 +68,15 @@
       "faceId": "david"
     },
     {
+      "username": "Other",
+      "races": 1,
+      "wins": 0,
+      "podiums": 0,
+      "points": 7,
+      "bestFinish": null,
+      "faceId": "david"
+    },
+    {
       "username": "Myself",
       "races": 1,
       "wins": 0,

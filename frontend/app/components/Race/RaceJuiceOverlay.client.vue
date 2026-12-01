@@ -10,6 +10,7 @@ const props = withDefaults(
     driftDir?: -1 | 0 | 1
     driftTier?: 0 | 1 | 2 | 3
     driftCharge?: number
+    touchActive?: boolean
   }>(),
   {
     speedRatio: 0,
@@ -18,7 +19,8 @@ const props = withDefaults(
     impactFlash: 0,
     driftDir: 0,
     driftTier: 0,
-    driftCharge: 0
+    driftCharge: 0,
+    touchActive: false
   }
 )
 
@@ -187,10 +189,11 @@ const impactVignetteOpacity = computed(() => {
       }"
     />
 
-    <!-- Drift Mini-Turbo Charge Indicator (bottom-center, visible while drifting) -->
+    <!-- Drift Mini-Turbo Charge Indicator (lifts above touch controls on mobile) -->
     <div
       v-if="driftDir !== 0"
-      class="absolute bottom-7 left-1/2 -translate-x-1/2"
+      class="absolute left-1/2 -translate-x-1/2"
+      :class="touchActive ? 'bottom-44 sm:bottom-36' : 'bottom-7'"
     >
       <div class="flex flex-col items-center gap-1 rounded border border-white/15 bg-[#0e1015]/85 px-4 py-2 backdrop-blur-sm">
         <div

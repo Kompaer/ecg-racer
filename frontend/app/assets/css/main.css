@@ -28,16 +28,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Living dark-asphalt racing backdrop with drifting diagonal grid */
 .racing-bg {
-  background-color: #0e1015;
+  background-color: #0d0f14;
   background-image:
-    radial-gradient(circle at 22% 18%, rgba(245, 183, 0, 0.06), transparent 44%),
+    radial-gradient(circle at 26% 24%, rgba(245, 183, 0, 0.085), transparent 46%),
+    radial-gradient(circle at 82% 80%, rgba(56, 189, 248, 0.05), transparent 42%),
     repeating-linear-gradient(
       -45deg,
-      rgba(255, 255, 255, 0.015) 0px,
-      rgba(255, 255, 255, 0.015) 2px,
+      rgba(255, 255, 255, 0.016) 0px,
+      rgba(255, 255, 255, 0.016) 2px,
       transparent 2px,
-      transparent 10px
+      transparent 12px
     );
 }
 
@@ -49,19 +51,128 @@
   background-size: 10px 10px;
 }
 
+@keyframes checkered-scroll {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 32px 0;
+  }
+}
+
 .checkered-accent {
   background-image: repeating-conic-gradient(
     #f5b700 0% 25%,
     #14161c 0% 50%
   );
   background-size: 8px 8px;
+  animation: checkered-scroll 3.6s linear infinite;
+}
+
+/* Primary arcade button animated light-sweep sheen */
+@keyframes sheen-sweep {
+  0% {
+    transform: translateX(-160%) skewX(-24deg);
+  }
+  42%, 100% {
+    transform: translateX(260%) skewX(-24deg);
+  }
+}
+
+.btn-arcade-cta {
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease, background-color 150ms ease;
+  box-shadow: 0 4px 0 #b88400, 0 10px 26px rgba(245, 183, 0, 0.24);
+}
+
+.btn-arcade-cta:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 6px 0 #b88400, 0 14px 30px rgba(245, 183, 0, 0.36);
+}
+
+.btn-arcade-cta:active:not(:disabled) {
+  transform: translateY(2px) scale(0.985);
+  box-shadow: 0 1px 0 #b88400, 0 4px 12px rgba(245, 183, 0, 0.2);
+}
+
+.btn-arcade-cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: sheen-sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Tactile game-style Character Portrait Tiles (icon-only, springy) */
+@keyframes roster-aura {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #f5b700, 0 0 18px rgba(245, 183, 0, 0.42);
+  }
+  50% {
+    box-shadow: 0 0 0 3px #fde047, 0 0 28px rgba(245, 183, 0, 0.68);
+  }
+}
+
+.roster-tile {
+  position: relative;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 160ms ease, filter 160ms ease;
+}
+
+.roster-tile:hover {
+  transform: translateY(-4px) scale(1.06);
+  filter: brightness(1.08);
+}
+
+.roster-tile:active {
+  transform: scale(0.95);
+}
+
+.roster-tile-active {
+  transform: translateY(-3px) scale(1.07);
+  animation: roster-aura 2.2s ease-in-out infinite;
+}
+
+/* Chunky icon-only diagonal racing suit color medallions */
+.suit-chip {
+  position: relative;
+  transition: transform 210ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease;
+}
+
+.suit-chip:hover {
+  transform: translateY(-3px) scale(1.13);
+}
+
+.suit-chip:active {
+  transform: scale(0.92);
+}
+
+.suit-chip-active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #0d0f14, 0 0 0 4px #f5b700, 0 0 16px rgba(245, 183, 0, 0.55);
+}
+
+/* Subtle idle float for live lobby badges and hero stage accents */
+@keyframes hud-pulse-glow {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.stage-glow-pulse {
+  animation: hud-pulse-glow 3.4s ease-in-out infinite;
 }
 
 /* Crisp console selection outline when navigating with an Xbox controller */
 html[data-input-mode='gamepad'] :focus {
   outline: 2px solid #f5b700 !important;
-  outline-offset: 2px !important;
-  box-shadow: 0 0 0 4px rgba(245, 183, 0, 0.22) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 5px rgba(245, 183, 0, 0.25) !important;
 }
 
 /* Tactile Xbox button glyphs */

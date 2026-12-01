@@ -20,6 +20,8 @@ import CourseEditorCanvas from '~/components/CourseEditor/EditorCanvas.client.vu
 import CourseEditorCoursePlaytest from '~/components/CourseEditor/CoursePlaytest.client.vue'
 import type { PlaytestHudState } from '~/components/CourseEditor/CoursePlaytest.client.vue'
 import RaceJuiceOverlay from '~/components/Race/RaceJuiceOverlay.client.vue'
+import TouchControlsOverlay from '~/components/Race/TouchControlsOverlay.client.vue'
+import { useTouchControls } from '~/composables/useTouchControls'
 
 interface CourseListSummary {
   id: string
@@ -41,6 +43,7 @@ const selectedCategory = ref<EditorCategory | null>('colliders')
 const selectedId = ref<string | null>('col_boost_pad_1')
 
 const isPlaytesting = ref(false)
+const { showTouchControls } = useTouchControls()
 const showTriggerWireframesInPlaytest = ref(true)
 const showJsonModal = ref(false)
 const showLoadModal = ref(false)
@@ -1138,6 +1141,14 @@ const formattedJson = computed(() => JSON.stringify(course.value, null, 2))
           :drift-dir="playtestHud.driftDir"
           :drift-tier="playtestHud.driftTier"
           :drift-charge="playtestHud.driftCharge"
+          :touch-active="showTouchControls"
+        />
+
+        <TouchControlsOverlay
+          v-if="isPlaytesting && showTouchControls"
+          :held-item="playtestHud.heldItem"
+          :drift-tier="playtestHud.driftTier"
+          :boost-active="playtestHud.boostActive"
         />
 
         <ClientOnly
