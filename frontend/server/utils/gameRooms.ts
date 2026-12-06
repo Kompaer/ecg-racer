@@ -21,6 +21,16 @@ import { createDefaultCourse } from '../../app/types/course'
 import type { CourseData } from '../../app/types/course'
 import { getStoredCourse } from './courseStorage'
 import { recordRaceOnLeaderboard, readLeaderboard } from './leaderboardStorage'
+import { isCookieHeaderUnlocked } from './authGate'
+
+function getPeerCookieHeader(peer: Peer): string | null {
+  const fromRequest = peer.request?.headers?.get?.('cookie')
+  if (fromRequest) return fromRequest
+  const nodeReq = (peer as unknown as {
+    ctx?: { node?: { req?: { headers?: { cookie?: string } } } }
+  }).ctx?.node?.req
+  return nodeReq?.headers?.cookie ?? null
+}
 
 export interface CarTransformState {
   x: number
@@ -610,6 +620,11 @@ async function startSessionRace(session: GameSession, overrideCourseId?: string)
 
 export const gameWebSocketHooks = {
   async open(peer: Peer) {
+    if (!isCookieHeaderUnlocked(getPeerCookieHeader(peer))) {
+      sendJson(peer, { type: 'session_error', message: 'Vault locked.' })
+      peer.close(4001, 'Vault locked')
+      return
+    }
     connectedPeers.set(peer.id, peer)
 
     const leaderboard = await readLeaderboard().catch(() => null)
@@ -622,6 +637,7 @@ export const gameWebSocketHooks = {
   },
 
   async message(peer: Peer, message: Message) {
+    if (!connectedPeers.has(peer.id)) return
     let data: { type?: string, payload?: Record<string, unknown> }
     try {
       data = message.json() as { type?: string, payload?: Record<string, unknown> }

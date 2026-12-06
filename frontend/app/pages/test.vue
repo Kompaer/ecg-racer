@@ -2,6 +2,7 @@
 import { ref, reactive, computed, watch, onMounted, nextTick } from "vue";
 import { TresCanvas } from "@tresjs/core";
 import { useMultiplayerSession } from "~/composables/useMultiplayerSession";
+import { useVaultAuth } from "~/composables/useVaultAuth";
 import { useFaceSounds } from "~/composables/useFaceSounds";
 import { useRaceAudio } from "~/composables/useRaceAudio";
 import { useGamepadMenuNav } from "~/composables/useGamepad";
@@ -117,6 +118,7 @@ const raceHud = ref<PlaytestHudState>({
   finished: false,
 });
 
+const { lockVault } = useVaultAuth();
 const { playFaceSound } = useFaceSounds();
 const {
   isMuted: isAudioMuted,
@@ -822,6 +824,15 @@ const rankAccentClass = (rank: number) => {
 
           <!-- Tools, Audio & Live Status -->
           <div class="flex items-center gap-2">
+            <button
+              type="button"
+              data-gp-item
+              class="cursor-pointer rounded border border-white/10 bg-white/4 p-1.5 text-stone-300 transition hover:border-amber-400/50 hover:text-amber-300"
+              title="Tresor schließen / Türchen-7-Intro erneut ansehen"
+              @click="lockVault"
+            >
+              <UIcon name="i-lucide-lock" class="size-4" />
+            </button>
             <button
               type="button"
               data-gp-item

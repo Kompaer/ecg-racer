@@ -44,10 +44,6 @@ export default defineNuxtConfig({
     port: 3700
   },
 
-  routeRules: {
-    '/': { prerender: true }
-  },
-
   compatibilityDate: '2026-06-30',
 
   eslint: {
