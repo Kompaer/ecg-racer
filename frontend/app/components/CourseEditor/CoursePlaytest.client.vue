@@ -259,6 +259,28 @@ let impactFlash = 0
 let impactJolt = 0
 let lastBoostIntensity = 0
 let lastActiveSurface: SurfaceType = 'road'
+let lastWallSoundAt = 0
+let lastPlayerCollisionAt = 0
+const peerCollisionCooldowns = new Map<string, number>()
+
+function findCollidingPeer(
+  localPos: { x: number, y: number, z: number },
+  extraMargin = 0.25
+): RemotePlayerEntry | null {
+  const localR = colliderRadius.value
+  for (const peer of activeRemoteRacers.value) {
+    const peerCar = props.carsById?.[peer.kartId]
+    const peerR = Math.max(0.45, ((peerCar?.meta.collider.size[1] || 1.3) * 0.45))
+    const dx = localPos.x - peer.state.x
+    const dy = localPos.y - peer.state.y
+    const dz = localPos.z - peer.state.z
+    const minDist = localR + peerR + extraMargin
+    if (Math.abs(dy) <= 1.8 && dx * dx + dz * dz <= minDist * minDist) {
+      return peer
+    }
+  }
+  return null
+}
 
 function addCameraTrauma(amount: number) {
   cameraTrauma = Math.min(1, cameraTrauma + amount)
@@ -536,7 +558,44 @@ onBeforeRender(({ delta }) => {
   } else if (telemetry.miniTurboTriggered === 3) {
     triggerBoostBurst(1.5, 16.5, 'ULTRA TURBO!', 1.35)
   }
-  if (telemetry.impactIntensity > 0) {
+  // Detect player-to-player collision vs wall/obstacle collision
+  const directHitPeer = props.canDrive && !raceFinished
+    ? findCollidingPeer(pos, 0.22)
+    : null
+  const impactPeer = telemetry.impactIntensity > 0
+    ? (directHitPeer ?? findCollidingPeer(pos, 0.65))
+    : null
+
+  if (impactPeer) {
+    const intensity = Math.max(0.45, telemetry.impactIntensity)
+    addCameraTrauma(0.32 + intensity * 0.48)
+    impactFlash = Math.min(1, Math.max(impactFlash, 0.4 + intensity * 0.5))
+    impactJolt = Math.min(1, Math.max(impactJolt, 0.45 + intensity * 0.5))
+    raceAudio.playPlayerBump(intensity)
+    triggerGamepadRumble(
+      Math.round(110 + intensity * 120),
+      0.4 + intensity * 0.45,
+      0.45 + intensity * 0.45
+    )
+    if (nowMs - lastPlayerCollisionAt > 900) {
+      triggerFaceSound('playerCollision')
+      lastPlayerCollisionAt = nowMs
+      peerCollisionCooldowns.set(impactPeer.id, nowMs + 1100)
+    }
+  } else if (directHitPeer) {
+    const peerCooldownUntil = peerCollisionCooldowns.get(directHitPeer.id) ?? 0
+    if (nowMs >= peerCooldownUntil) {
+      peerCollisionCooldowns.set(directHitPeer.id, nowMs + 1100)
+      addCameraTrauma(0.26)
+      impactJolt = Math.min(1, Math.max(impactJolt, 0.42))
+      raceAudio.playPlayerBump(0.55)
+      triggerGamepadRumble(110, 0.35, 0.32)
+      if (nowMs - lastPlayerCollisionAt > 900) {
+        triggerFaceSound('playerCollision')
+        lastPlayerCollisionAt = nowMs
+      }
+    }
+  } else if (telemetry.impactIntensity > 0) {
     addCameraTrauma(0.35 + telemetry.impactIntensity * 0.55)
     impactFlash = Math.min(1, Math.max(impactFlash, 0.45 + telemetry.impactIntensity * 0.55))
     impactJolt = Math.min(1, Math.max(impactJolt, 0.5 + telemetry.impactIntensity * 0.5))
@@ -546,6 +605,10 @@ onBeforeRender(({ delta }) => {
       0.35 + telemetry.impactIntensity * 0.5,
       0.5 + telemetry.impactIntensity * 0.5
     )
+    if (nowMs - lastWallSoundAt > 850) {
+      triggerFaceSound('wallCollision')
+      lastWallSoundAt = nowMs
+    }
   }
 
   // Decay flashes & update continuous kart motion + audio

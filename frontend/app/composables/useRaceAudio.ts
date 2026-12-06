@@ -261,6 +261,14 @@ export function useRaceAudio() {
     }
   }
 
+  const playPlayerBump = (intensity = 0.65) => {
+    if (isMuted.value) return
+    const k = Math.max(0.3, Math.min(1, intensity))
+    // Bouncy kart-on-kart bump tone
+    playTone(190, 95, 0.12, 'triangle', 0.24 * k, 0)
+    playTone(320, 150, 0.09, 'sine', 0.14 * k, 0.015)
+  }
+
   const playItemPickup = () => {
     playTone(587, 587, 0.08, 'sine', 0.14, 0)
     playTone(880, 920, 0.14, 'triangle', 0.15, 0.065)
@@ -339,6 +347,7 @@ export function useRaceAudio() {
     playDriftTierUp,
     playBoost,
     playImpact,
+    playPlayerBump,
     playItemPickup,
     playCountdown,
     playLap,

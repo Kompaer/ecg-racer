@@ -25,7 +25,7 @@ const isLoaded = shallowRef(false)
 
 let currentScene: THREE.Object3D | null = null
 let ownedMaterials: THREE.Material[] = []
-let materialsByName = new Map<string, THREE.MeshStandardMaterial>()
+let materialsByName = new Map<string, THREE.MeshStandardMaterial[]>()
 let loadToken = 0
 let faceToken = 0
 
@@ -42,25 +42,31 @@ const disposeCurrent = () => {
 
 const applySuitColors = () => {
   const combo = getSuitCombo(props.avatar.suitComboId)
-  materialsByName.get(AVATAR_MATERIALS.suit1)?.color.set(combo.suit1)
-  materialsByName.get(AVATAR_MATERIALS.suit2)?.color.set(combo.suit2)
+  for (const mat of materialsByName.get(AVATAR_MATERIALS.suit1) ?? []) {
+    mat.color.set(combo.suit1)
+  }
+  for (const mat of materialsByName.get(AVATAR_MATERIALS.suit2) ?? []) {
+    mat.color.set(combo.suit2)
+  }
 }
 
 const applyFace = async () => {
-  const faceMat = materialsByName.get(AVATAR_MATERIALS.face)
-  if (!faceMat) return
+  const faceMats = materialsByName.get(AVATAR_MATERIALS.face) ?? []
+  if (faceMats.length === 0) return
   const token = ++faceToken
   const face = getAvatarFace(props.avatar.faceId)
   try {
     const tex = await loadGltfTexture(face.texture)
     if (token !== faceToken) return
-    const previous = faceMat.map
-    if (previous) {
-      tex.wrapS = previous.wrapS
-      tex.wrapT = previous.wrapT
+    for (const faceMat of faceMats) {
+      const previous = faceMat.map
+      if (previous) {
+        tex.wrapS = previous.wrapS
+        tex.wrapT = previous.wrapT
+      }
+      faceMat.map = tex
+      faceMat.needsUpdate = true
     }
-    faceMat.map = tex
-    faceMat.needsUpdate = true
   } catch (error) {
     console.warn(`Could not load face texture "${face.texture}"`, error)
   }
@@ -90,7 +96,9 @@ const load = async (url: string) => {
           cloneMap.set(mat, copy)
           ownedMaterials.push(copy)
           if (copy instanceof THREE.MeshStandardMaterial && copy.name) {
-            materialsByName.set(copy.name, copy)
+            const list = materialsByName.get(copy.name) ?? []
+            list.push(copy)
+            materialsByName.set(copy.name, list)
           }
         }
         return copy

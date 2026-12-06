@@ -69,10 +69,10 @@
     },
     {
       "username": "Other",
-      "races": 1,
+      "races": 2,
       "wins": 0,
       "podiums": 0,
-      "points": 7,
+      "points": 14,
       "bestFinish": null,
       "faceId": "david"
     },

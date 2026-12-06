@@ -18,6 +18,8 @@ export type FaceSoundEvent =
   | "raceStart"
   | "itemPickup"
   | "boost"
+  | "wallCollision"
+  | "playerCollision"
   | "lap"
   | "finalLap"
   | "finish"
@@ -65,7 +67,14 @@ export const AVATAR_FACES: AvatarFace[] = [
     name: "David",
     texture: "/avatars/faces/david.png",
     sounds: {
-      select: ["/sounds/david/whaa.mp3"],
+      select: ["/sounds/david/whaa.mp3", "/sounds/david/proud.mp3"],
+      wallCollision: [
+        "/sounds/vera/yummy.mp3",
+        "/sounds/david/whaa.mp3",
+        "/sounds/david/insecure.mp3",
+        "/sounds/david/hit.mp3",
+        "/sounds/david/shame.mp3",
+      ],
       // e.g. raceStart: '/sounds/david/lets-go.mp3',
       //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
     },
@@ -80,9 +89,63 @@ export const AVATAR_FACES: AvatarFace[] = [
     },
   },
   {
-    id: "anastasia",
-    name: "Anastasia",
-    texture: "/avatars/faces/anastasia.png",
+    id: "marius",
+    name: "Marius",
+    texture: "/avatars/faces/marius.png",
+    sounds: {
+      select: [
+        "/sounds/marius/be_there.mp3",
+        "/sounds/marius/proud.mp3",
+        "/sounds/marius/fear.mp3",
+        "/sounds/marius/failure.mp3",
+      ],
+    },
+  },
+  {
+    id: "vera",
+    name: "Vera",
+    texture: "/avatars/faces/vera.png",
+    sounds: {
+      select: ["/sounds/vera/yummy.mp3", "/sounds/vera/can_do.mp3"],
+      wallCollision: [
+        "/sounds/vera/yummy.mp3",
+        "/sounds/vera/bla.mp3",
+        "/sounds/vera/hehe.mp3",
+        "/sounds/vera/bye.mp3",
+      ],
+    },
+  },
+  {
+    id: "sophia",
+    name: "Sophia",
+    texture: "/avatars/faces/sophia.png",
+    sounds: {
+      // e.g. raceStart: '/sounds/david/lets-go.mp3',
+      //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
+    },
+  },
+  {
+    id: "richard",
+    name: "Richard",
+    texture: "/avatars/faces/richard.png",
+    sounds: {
+      // e.g. raceStart: '/sounds/david/lets-go.mp3',
+      //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
+    },
+  },
+  {
+    id: "maic",
+    name: "Masuch",
+    texture: "/avatars/faces/maic.png",
+    sounds: {
+      // e.g. raceStart: '/sounds/david/lets-go.mp3',
+      //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
+    },
+  },
+  {
+    id: "julius",
+    name: "Julius",
+    texture: "/avatars/faces/julius.png",
     sounds: {
       // e.g. raceStart: '/sounds/david/lets-go.mp3',
       //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']

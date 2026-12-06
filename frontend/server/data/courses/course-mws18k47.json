@@ -9,7 +9,7 @@
       -9.81,
       0
     ],
-    "updatedAt": "2026-11-22T16:17:20.687Z"
+    "updatedAt": "2026-12-04T17:24:38.323Z"
   },
   "meshes": [
     {
@@ -20,8 +20,8 @@
       "color": "#334155",
       "transform": {
         "pos": [
-          0,
-          -0.1,
+          0.5,
+          -2.6,
           0
         ],
         "rot": [
@@ -39,15 +39,90 @@
     },
     {
       "id": "mesh_mws18wqt_xuj",
-      "name": "Custom GLB Mesh",
-      "file": "/models/le_test_MESH.glb",
+      "name": "3 Rooms",
+      "file": "/models/le_3Rooms_COMP.glb",
       "primitive": "box",
       "color": "#475569",
       "transform": {
         "pos": [
           0,
-          1,
-          13
+          -200,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "mes_mx8275ua_xd3",
+      "name": "1st Floor",
+      "file": "/models/le_1stFloor_COMP.glb",
+      "primitive": "box",
+      "color": "#475569",
+      "transform": {
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "mes_mx87i768_l9o",
+      "name": "LowerFloor",
+      "file": "/models/le_LowerFloor_COMP.glb",
+      "primitive": "box",
+      "color": "#475569",
+      "transform": {
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "mes_mx996sqe_y59",
+      "name": "LowerFloor (Copy)",
+      "file": "/models/le_backFloor_COMP.glb",
+      "primitive": "box",
+      "color": "#475569",
+      "transform": {
+        "pos": [
+          0,
+          0,
+          0
         ],
         "rot": [
           0,
@@ -115,7 +190,7 @@
       "transform": {
         "pos": [
           0,
-          -6,
+          -55,
           0
         ],
         "rot": [
@@ -152,14 +227,14 @@
       "id": "col_mws1a8d2_mrl",
       "name": "Wall Collider",
       "type": "mesh",
-      "file": "/models/le_test_COLL.glb",
+      "file": "/models/le_COLL.glb",
       "isSensor": false,
       "outOfBounds": false,
       "transform": {
         "pos": [
           0,
-          1,
-          13
+          0,
+          0
         ],
         "rot": [
           0,
