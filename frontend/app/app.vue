@@ -55,7 +55,7 @@ useHead({
   },
 });
 
-const title = "Super Marius Kart";
+const title = "Super Masuch Kart";
 const description = "Multiplayer arcade kart racing.";
 
 useSeoMeta({
@@ -76,22 +76,17 @@ useSeoMeta({
         />
         <template #fallback>
           <div
-            class="flex h-dvh w-screen flex-col items-center justify-center gap-3 bg-[#070b15] text-amber-200"
+            class="flex h-dvh w-screen flex-col items-center justify-center gap-2 bg-[#070b15] text-stone-200"
           >
             <div
-              class="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-[#121622]/85 px-4 py-1.5"
+              class="font-display text-5xl font-black tracking-tight text-[#e8bf63] italic"
             >
-              <span
-                class="inline-block h-2 w-2 animate-pulse rounded-full bg-amber-400 shadow-[0_0_10px_#f5b700]"
-              />
-              <span
-                class="font-mono text-xs font-bold tracking-[0.22em] uppercase"
-              >
-                ECG Adventskalender • Türchen 7
-              </span>
+              07
             </div>
-            <p class="font-display text-xl font-bold tracking-widest uppercase">
-              Tresor wird geladen...
+            <p
+              class="font-mono text-xs font-bold tracking-[0.3em] text-stone-400 uppercase"
+            >
+              ECG Adventskalender
             </p>
           </div>
         </template>
@@ -115,7 +110,7 @@ useSeoMeta({
             <span
               class="font-display text-xl font-extrabold tracking-wider uppercase italic"
             >
-              SUPER MARIUS <span class="text-[#f5b700]">KART</span>
+              SUPER MASUCH <span class="text-[#f5b700]">KART</span>
             </span>
           </NuxtLink>
 

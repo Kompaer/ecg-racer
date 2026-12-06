@@ -1,10 +1,9 @@
-import { getConfiguredPassword, isRequestUnlocked } from '../../utils/authGate'
+import { FIXED_PIN_LENGTH, isRequestUnlocked } from '../../utils/authGate'
 
 export default defineEventHandler((event) => {
   const unlocked = isRequestUnlocked(event)
-  const password = getConfiguredPassword()
   return {
     unlocked,
-    pinLength: Math.max(4, password.length)
+    pinLength: FIXED_PIN_LENGTH
   }
 })

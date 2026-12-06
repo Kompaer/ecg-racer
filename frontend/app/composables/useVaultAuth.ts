@@ -7,7 +7,7 @@ export interface AuthStatusResponse {
 
 export function useVaultAuth() {
   const unlocked = useState<boolean>('ecg_vault_unlocked', () => false)
-  const pinLength = useState<number>('ecg_vault_pin_length', () => 4)
+  const pinLength = useState<number>('ecg_vault_pin_length', () => 6)
   const initialized = useState<boolean>('ecg_vault_initialized', () => false)
 
   const fetchAuthStatus = async (): Promise<AuthStatusResponse> => {
@@ -15,7 +15,7 @@ export function useVaultAuth() {
       const reqFetch = useRequestFetch()
       const res = await reqFetch<AuthStatusResponse>('/api/auth/status')
       unlocked.value = Boolean(res?.unlocked)
-      pinLength.value = Math.max(1, Math.min(12, Number(res?.pinLength) || 4))
+      pinLength.value = 6
       initialized.value = true
       return { unlocked: unlocked.value, pinLength: pinLength.value }
     } catch {
