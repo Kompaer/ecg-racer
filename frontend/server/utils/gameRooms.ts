@@ -104,7 +104,7 @@ export interface SessionSummary {
   }>
 }
 
-const DEFAULT_KART_ID = 'turbo-office-chair'
+const DEFAULT_KART_ID = 'office-chair'
 const DEFAULT_COURSE_ID = 'mario-circuit-prototype'
 const COUNTDOWN_DURATION_MS = 3800
 const LOAD_TIMEOUT_MS = 8000

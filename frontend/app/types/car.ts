@@ -77,60 +77,38 @@ export interface CarData {
 
 export type CarEditorCategory = 'models' | 'avatar' | 'wheels' | 'stats'
 
+export const DEFAULT_KART_ID = 'office-chair'
+
 export function createDefaultOfficeChairCar(): CarData {
-  const starCount = 5
-  const starRadius = 0.65
-  const wheels: CarWheelEntry[] = []
-  const legModels: CarModelEntry[] = []
+  const wheelPositions: Vec3Tuple[] = [
+    [0, 0.12, 0.4],
+    [0.35, 0.12, 0.15],
+    [0.2, 0.12, -0.25],
+    [-0.2, 0.12, -0.3],
+    [-0.35, 0.12, 0.15]
+  ]
 
-  for (let i = 0; i < starCount; i++) {
-    const angle = (i / starCount) * Math.PI * 2
-    const wx = Math.round(Math.sin(angle) * starRadius * 1000) / 1000
-    const wz = Math.round(Math.cos(angle) * starRadius * 1000) / 1000
-
-    // Caster wheel at the tip of each chair leg
-    wheels.push({
-      id: `wheel_caster_${i + 1}`,
-      name: `Caster Wheel #${i + 1}`,
-      file: '',
-      style: 'caster',
-      radius: 0.12,
-      width: 0.08,
-      steerable: true,
-      powered: true,
-      maxSteerAngle: 40,
-      spinSpeedMultiplier: 1.0,
-      color: '#1e293b',
-      rimColor: '#94a3b8',
-      transform: createIdentityTransform([wx, 0.12, wz], [1, 1, 1])
-    })
-
-    // Star base spoke arm
-    const midX = Math.round((wx * 0.5) * 1000) / 1000
-    const midZ = Math.round((wz * 0.5) * 1000) / 1000
-    const halfYaw = angle * 0.5
-    const qY: QuatTuple = [
-      0,
-      Math.round(Math.sin(halfYaw) * 10000) / 10000,
-      0,
-      Math.round(Math.cos(halfYaw) * 10000) / 10000
-    ]
-
-    legModels.push({
-      id: `model_star_leg_${i + 1}`,
-      name: `Chair Star Spoke #${i + 1}`,
-      file: '',
-      primitive: 'box',
-      color: '#334155',
-      transform: createIdentityTransform([midX, 0.24, midZ], [0.09, 0.06, starRadius], qY)
-    })
-  }
+  const wheels: CarWheelEntry[] = wheelPositions.map((pos, i) => ({
+    id: `wheel_caster_${i + 1}`,
+    name: `Caster Wheel #${i + 1}`,
+    file: '',
+    style: 'caster',
+    radius: 0.12,
+    width: 0.08,
+    steerable: true,
+    powered: true,
+    maxSteerAngle: 40,
+    spinSpeedMultiplier: 1,
+    color: '#1e293b',
+    rimColor: '#94a3b8',
+    transform: createIdentityTransform(pos, [1, 1, 1])
+  }))
 
   return {
     version: 1,
     meta: {
-      id: 'turbo-office-chair',
-      name: 'Turbo Office Chair',
+      id: DEFAULT_KART_ID,
+      name: 'Office Chair',
       archetype: 'office_chair',
       stats: {
         maxSpeed: 24,
@@ -145,46 +123,13 @@ export function createDefaultOfficeChairCar(): CarData {
       updatedAt: new Date().toISOString()
     },
     models: [
-      ...legModels,
       {
-        id: 'model_gas_cylinder',
-        name: 'Pneumatic Gas Lift Cylinder',
-        file: '',
-        primitive: 'cylinder',
-        color: '#94a3b8',
-        transform: createIdentityTransform([0, 0.48, 0], [0.14, 0.5, 0.14])
-      },
-      {
-        id: 'model_seat_cushion',
-        name: 'Chair Seat Cushion',
-        file: '',
+        id: 'model_mx5adzb7_gwr',
+        name: 'Custom GLB Model #1',
+        file: '/models/office_chair.glb',
         primitive: 'box',
-        color: '#e63946',
-        transform: createIdentityTransform([0, 0.75, 0], [0.85, 0.14, 0.85])
-      },
-      {
-        id: 'model_backrest',
-        name: 'Ergonomic Backrest',
-        file: '',
-        primitive: 'box',
-        color: '#e63946',
-        transform: createIdentityTransform([0, 1.28, 0.38], [0.8, 0.95, 0.12])
-      },
-      {
-        id: 'model_armrest_left',
-        name: 'Left Armrest',
-        file: '',
-        primitive: 'box',
-        color: '#1e293b',
-        transform: createIdentityTransform([-0.48, 0.98, 0.05], [0.1, 0.08, 0.55])
-      },
-      {
-        id: 'model_armrest_right',
-        name: 'Right Armrest',
-        file: '',
-        primitive: 'box',
-        color: '#1e293b',
-        transform: createIdentityTransform([0.48, 0.98, 0.05], [0.1, 0.08, 0.55])
+        color: '#3b82f6',
+        transform: createIdentityTransform([0, 0.2, 0], [1.3, 1.3, 1.3])
       }
     ],
     avatar: {
@@ -192,7 +137,7 @@ export function createDefaultOfficeChairCar(): CarData {
       name: 'Player Avatar Spot',
       file: '/models/TestAvatar.glb',
       showPreview: true,
-      transform: createIdentityTransform([0, 0.82, -0.02], [1, 1, 1])
+      transform: createIdentityTransform([0, 0.15, -0.02], [1, 1, 1])
     },
     wheels
   }

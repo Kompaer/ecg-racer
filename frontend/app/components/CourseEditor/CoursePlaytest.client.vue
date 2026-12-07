@@ -262,6 +262,7 @@ let impactFlash = 0
 let impactJolt = 0
 let lastBoostIntensity = 0
 let lastActiveSurface: SurfaceType = 'road'
+let lastWallImpactAt = 0
 let lastWallSoundAt = 0
 let lastPlayerCollisionAt = 0
 const peerCollisionCooldowns = new Map<string, number>()
@@ -607,19 +608,22 @@ onBeforeRender(({ delta }) => {
       }
     }
   } else if (telemetry.impactIntensity > 0) {
-    addCameraTrauma(0.35 + telemetry.impactIntensity * 0.55)
-    impactFlash = Math.min(1, Math.max(impactFlash, 0.45 + telemetry.impactIntensity * 0.55))
-    impactJolt = Math.min(1, Math.max(impactJolt, 0.5 + telemetry.impactIntensity * 0.5))
-    raceAudio.playImpact(telemetry.impactIntensity)
-    gameMusic.triggerEvent('impact')
-    triggerGamepadRumble(
-      Math.round(120 + telemetry.impactIntensity * 140),
-      0.35 + telemetry.impactIntensity * 0.5,
-      0.5 + telemetry.impactIntensity * 0.5
-    )
-    if (nowMs - lastWallSoundAt > 850) {
-      triggerFaceSound('wallCollision')
-      lastWallSoundAt = nowMs
+    if (nowMs - lastWallImpactAt > 360) {
+      lastWallImpactAt = nowMs
+      addCameraTrauma(0.35 + telemetry.impactIntensity * 0.55)
+      impactFlash = Math.min(1, Math.max(impactFlash, 0.45 + telemetry.impactIntensity * 0.55))
+      impactJolt = Math.min(1, Math.max(impactJolt, 0.5 + telemetry.impactIntensity * 0.5))
+      raceAudio.playImpact(telemetry.impactIntensity)
+      gameMusic.triggerEvent('impact')
+      triggerGamepadRumble(
+        Math.round(120 + telemetry.impactIntensity * 140),
+        0.35 + telemetry.impactIntensity * 0.5,
+        0.5 + telemetry.impactIntensity * 0.5
+      )
+      if (nowMs - lastWallSoundAt > 1250) {
+        triggerFaceSound('wallCollision')
+        lastWallSoundAt = nowMs
+      }
     }
   }
 

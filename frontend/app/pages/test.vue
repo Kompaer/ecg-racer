@@ -45,8 +45,8 @@ import {
 } from "~/types/avatar";
 import type { AvatarSelection, FaceSoundEvent } from "~/types/avatar";
 import {
+  DEFAULT_KART_ID,
   createDefaultOfficeChairCar,
-  createRollingShelfCar,
 } from "~/types/car";
 import type { CarData } from "~/types/car";
 import { createDefaultCourse } from "~/types/course";
@@ -91,7 +91,7 @@ const positionBadgeRef = ref<HTMLElement | null>(null);
 const homeTab = ref<HomeTab>("play");
 const lastTabDir = ref<-1 | 1>(1);
 const playerName = ref("");
-const selectedKartId = ref("turbo-office-chair");
+const selectedKartId = ref(DEFAULT_KART_ID);
 const selectedAvatar = reactive<AvatarSelection>({
   faceId: DEFAULT_AVATAR.faceId,
   suitComboId: DEFAULT_AVATAR.suitComboId,
@@ -102,8 +102,7 @@ const selectedCourseId = ref("mario-circuit-prototype");
 const availableCourses = ref<CourseListSummary[]>([]);
 const availableCars = ref<CarListSummary[]>([]);
 const carsById = ref<Record<string, CarData>>({
-  "turbo-office-chair": createDefaultOfficeChairCar(),
-  "rolling-warehouse-shelf": createRollingShelfCar(),
+  [DEFAULT_KART_ID]: createDefaultOfficeChairCar(),
 });
 
 const loadedCourseData = ref<CourseData | null>(null);
@@ -435,20 +434,37 @@ const fetchAvailableCars = async () => {
   try {
     const res = await $fetch<{ cars: CarListSummary[] }>("/api/cars");
     availableCars.value = res.cars;
-    await Promise.all(res.cars.map((c) => ensureCarLoaded(c.id)));
+    // Always fetch fresh server JSON (so office-chair.json overrides any initial default)
+    await Promise.all(
+      res.cars.map(async (c) => {
+        try {
+          const detail = await $fetch<{ car: CarData }>(`/api/cars/${c.id}`);
+          if (detail?.car) {
+            carsById.value = { ...carsById.value, [c.id]: detail.car };
+          }
+        } catch {
+          await ensureCarLoaded(c.id);
+        }
+      }),
+    );
+
+    if (
+      res.cars.length > 0 &&
+      !res.cars.some((c) => c.id === selectedKartId.value)
+    ) {
+      const preferred =
+        res.cars.find((c) => c.id === DEFAULT_KART_ID) ?? res.cars[0]!;
+      selectedKartId.value = preferred.id;
+    }
   } catch {
     availableCars.value = [
       {
-        id: "turbo-office-chair",
-        name: "Turbo Office Chair",
+        id: DEFAULT_KART_ID,
+        name: "Office Chair",
         archetype: "office_chair",
       },
-      {
-        id: "rolling-warehouse-shelf",
-        name: "Heavy Rolling Shelf",
-        archetype: "shelf",
-      },
     ];
+    selectedKartId.value = DEFAULT_KART_ID;
   }
 };
 
@@ -478,7 +494,9 @@ onMounted(async () => {
         playerName.value = parsed.playerName.trim();
       }
       if (typeof parsed.kartId === "string" && parsed.kartId.trim()) {
-        selectedKartId.value = parsed.kartId.trim();
+        const storedKart = parsed.kartId.trim();
+        selectedKartId.value =
+          storedKart === "turbo-office-chair" ? DEFAULT_KART_ID : storedKart;
       }
       if (parsed.avatar) {
         const clean = sanitizeAvatarSelection(parsed.avatar);
@@ -784,7 +802,7 @@ const courseNameById = (courseId?: string | null) => {
 };
 
 const carNameById = (kartId?: string | null) => {
-  if (!kartId) return "Turbo Office Chair";
+  if (!kartId) return "Office Chair";
   const found = availableCars.value.find((c) => c.id === kartId);
   return found?.name || carsById.value[kartId]?.meta.name || kartId;
 };

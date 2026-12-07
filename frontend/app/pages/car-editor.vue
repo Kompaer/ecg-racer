@@ -450,9 +450,18 @@ const handleEditorKeyDown = (e: KeyboardEvent) => {
   }
 }
 
-onMounted(() => {
-  fetchCarsList()
+onMounted(async () => {
   window.addEventListener('keydown', handleEditorKeyDown)
+  await fetchCarsList()
+  try {
+    const res = await $fetch<{ car: CarData }>('/api/cars/office-chair')
+    if (res?.car) {
+      car.value = res.car
+      selectObject('avatar', res.car.avatar?.id || 'avatar_slot')
+    }
+  } catch {
+    // Keep default office-chair template if server file is not yet saved
+  }
 })
 
 onUnmounted(() => {

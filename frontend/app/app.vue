@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useAsyncData, useRoute } from "#imports";
+import { useAsyncData, useRequestURL, useRoute } from "#imports";
 import { useVaultAuth } from "~/composables/useVaultAuth";
 import AdventVaultLanding from "~/components/Landing/AdventVaultLanding.client.vue";
 
 const route = useRoute();
+const requestUrl = useRequestURL();
 const { unlocked, pinLength, fetchAuthStatus, markUnlocked } = useVaultAuth();
 
 await useAsyncData("ecg-vault-auth", () => fetchAuthStatus());
@@ -39,6 +40,10 @@ useHead({
       content:
         "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover",
     },
+    {
+      name: "robots",
+      content: "noindex, nofollow, noarchive, nosnippet",
+    },
   ],
   link: [
     { rel: "icon", href: "/favicon.ico" },
@@ -50,19 +55,33 @@ useHead({
     },
   ],
   htmlAttrs: {
-    lang: "en",
+    lang: "de",
     class: "dark",
   },
 });
 
-const title = "Super Masuch Kart";
-const description = "Multiplayer arcade kart racing.";
+const title = "ECG Adventskalender – Türchen 7";
+const description =
+  "Hinter Türchen 7 des ECG Adventskalenders wartet eine geheime Überraschung. Hast du den Code?";
+const ogImageUrl = computed(() => `${requestUrl.origin}/og.png`);
+const canonicalUrl = computed(() => `${requestUrl.origin}${route.fullPath}`);
 
 useSeoMeta({
   title,
   description,
+  robots: "noindex, nofollow, noarchive, nosnippet",
+  ogSiteName: "ECG Adventskalender",
+  ogType: "website",
+  ogLocale: "de_DE",
   ogTitle: title,
   ogDescription: description,
+  ogImage: ogImageUrl,
+  ogImageAlt: "ECG Adventskalender – Türchen 7",
+  ogUrl: canonicalUrl,
+  twitterCard: "summary_large_image",
+  twitterTitle: title,
+  twitterDescription: description,
+  twitterImage: ogImageUrl,
 });
 </script>
 

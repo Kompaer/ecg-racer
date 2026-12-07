@@ -15,6 +15,8 @@ export function useRaceAudio() {
   let driftFilter: BiquadFilterNode | null = null
   let driftGain: GainNode | null = null
   let noiseBuffer: AudioBuffer | null = null
+  let lastImpactAtMs = 0
+  let lastBumpAtMs = 0
 
   const ensureContext = (): AudioContext | null => {
     if (typeof window === 'undefined') return null
@@ -218,6 +220,10 @@ export function useRaceAudio() {
 
   const playImpact = (intensity = 0.6) => {
     if (isMuted.value) return
+    const nowMs = performance.now()
+    if (nowMs - lastImpactAtMs < 340) return
+    lastImpactAtMs = nowMs
+
     const audio = ensureContext()
     if (!audio || !masterGain) return
 
@@ -244,6 +250,10 @@ export function useRaceAudio() {
 
   const playPlayerBump = (intensity = 0.65) => {
     if (isMuted.value) return
+    const nowMs = performance.now()
+    if (nowMs - lastBumpAtMs < 260) return
+    lastBumpAtMs = nowMs
+
     const k = Math.max(0.3, Math.min(1, intensity))
     // Bouncy kart-on-kart bump tone
     playTone(190, 95, 0.12, 'triangle', 0.24 * k, 0)

@@ -11,6 +11,13 @@ import { useAudioSettings } from '~/composables/useAudioSettings'
  *   playFaceSound(player.avatar.faceId, 'win')
  */
 const audioCache = new Map<string, HTMLAudioElement>()
+const activeCollisionClips = new Map<FaceSoundEvent, HTMLAudioElement>()
+const lastEventPlayedAt = new Map<FaceSoundEvent, number>()
+
+const EVENT_COOLDOWN_MS: Partial<Record<FaceSoundEvent, number>> = {
+  wallCollision: 900,
+  playerCollision: 750
+}
 
 export function resolveFaceSound(faceId: string | null | undefined, event: FaceSoundEvent): string | null {
   const entry = getAvatarFace(faceId).sounds?.[event]
@@ -43,9 +50,22 @@ export const useFaceSounds = () => {
       audioCache.set(src, base)
     }
 
+    const nowMs = performance.now()
+    const cooldown = EVENT_COOLDOWN_MS[event]
+    if (cooldown) {
+      const prevAt = lastEventPlayedAt.get(event) ?? 0
+      if (nowMs - prevAt < cooldown) return null
+      const activeClip = activeCollisionClips.get(event)
+      if (activeClip && !activeClip.paused && !activeClip.ended) return null
+      lastEventPlayedAt.set(event, nowMs)
+    }
+
     // Clone so overlapping plays don't cut each other off
     const audio = base.cloneNode(true) as HTMLAudioElement
     audio.volume = Math.min(Math.max(volume * sfxGain, 0), 1)
+    if (cooldown) {
+      activeCollisionClips.set(event, audio)
+    }
     audio.play().catch(() => {
       // Autoplay restrictions / missing file - ignore
     })

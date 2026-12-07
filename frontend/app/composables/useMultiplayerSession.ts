@@ -162,7 +162,7 @@ export const useMultiplayerSession = () => {
         id: info.id,
         name: info.name,
         color: info.color,
-        kartId: info.kartId || 'turbo-office-chair',
+        kartId: info.kartId || 'office-chair',
         avatar: sanitizeAvatarSelection(info.avatar),
         status: info.status,
         race: info.race ? { ...info.race } : null,
@@ -205,7 +205,7 @@ export const useMultiplayerSession = () => {
           id: player.id,
           name: player.name,
           color: player.color,
-          kartId: player.kartId || 'turbo-office-chair',
+          kartId: player.kartId || 'office-chair',
           avatar: sanitizeAvatarSelection(player.avatar),
           status: player.status || 'lobby',
           race: player.race ?? null,
@@ -298,7 +298,7 @@ export const useMultiplayerSession = () => {
             id: p.id,
             name: p.name,
             color: p.color,
-            kartId: p.kartId || 'turbo-office-chair',
+            kartId: p.kartId || 'office-chair',
             avatar: sanitizeAvatarSelection(p.avatar),
             status: p.status || 'lobby',
             race: p.race ?? null,
@@ -392,7 +392,7 @@ export const useMultiplayerSession = () => {
               id: peerId,
               name: `Racer-${peerId.slice(0, 4)}`,
               color: '#3b82f6',
-              kartId: 'turbo-office-chair',
+              kartId: 'office-chair',
               avatar: { ...DEFAULT_AVATAR },
               status: 'racing',
               race: null,
@@ -423,7 +423,7 @@ export const useMultiplayerSession = () => {
     playerName: string,
     color: string,
     courseId = 'mario-circuit-prototype',
-    kartId = 'turbo-office-chair',
+    kartId = 'office-chair',
     avatar: AvatarSelection = DEFAULT_AVATAR
   ) => {
     if (ws?.readyState !== WebSocket.OPEN) {
@@ -450,7 +450,7 @@ export const useMultiplayerSession = () => {
     sessionId: string,
     playerName: string,
     color: string,
-    kartId = 'turbo-office-chair',
+    kartId = 'office-chair',
     avatar: AvatarSelection = DEFAULT_AVATAR
   ) => {
     if (ws?.readyState !== WebSocket.OPEN) {
