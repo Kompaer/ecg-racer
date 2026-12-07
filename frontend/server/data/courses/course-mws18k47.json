@@ -9,34 +9,9 @@
       -9.81,
       0
     ],
-    "updatedAt": "2026-12-04T17:24:38.323Z"
+    "updatedAt": "2026-12-07T00:05:50.729Z"
   },
   "meshes": [
-    {
-      "id": "mesh_base",
-      "name": "Road Surface Mesh",
-      "file": "",
-      "primitive": "box",
-      "color": "#334155",
-      "transform": {
-        "pos": [
-          0.5,
-          -2.6,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          100,
-          0.2,
-          100
-        ]
-      }
-    },
     {
       "id": "mesh_mws18wqt_xuj",
       "name": "3 Rooms",
@@ -136,19 +111,17 @@
           4
         ]
       }
-    }
-  ],
-  "colliders": [
+    },
     {
-      "id": "col_base",
-      "name": "Road Surface Collider",
-      "type": "cube",
-      "isSensor": false,
-      "outOfBounds": false,
+      "id": "mes_mxcha4bv_2s1",
+      "name": "LowerFloor (Copy) (Copy)",
+      "file": "/models/le_staircase_COMP.glb",
+      "primitive": "box",
+      "color": "#475569",
       "transform": {
         "pos": [
           0,
-          -0.1,
+          0,
           0
         ],
         "rot": [
@@ -158,29 +131,39 @@
           1
         ],
         "scale": [
-          100,
-          0.2,
-          100
+          4,
+          4,
+          4
         ]
-      },
-      "physics": {
-        "surface": "road",
-        "slippiness": 0,
-        "speedMultiplier": 1,
-        "restitution": 0
-      },
-      "boost": {
-        "enabled": false,
-        "direction": [
-          0,
-          0,
-          -1
-        ],
-        "strength": 0,
-        "duration": 0,
-        "useLocalForward": true
       }
     },
+    {
+      "id": "mes_mxci9q6o_ier",
+      "name": "LowerFloor (Copy) (Copy) (Copy)",
+      "file": "/models/le_droproom_COMP.glb",
+      "primitive": "box",
+      "color": "#475569",
+      "transform": {
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
+      }
+    }
+  ],
+  "colliders": [
     {
       "id": "col_oob",
       "name": "Out of Bounds Plane",
@@ -265,49 +248,6 @@
         "duration": 0,
         "useLocalForward": true
       }
-    },
-    {
-      "id": "col_mws1hq9l_aqe",
-      "name": "Wall Collider",
-      "type": "cube",
-      "file": "",
-      "isSensor": false,
-      "outOfBounds": false,
-      "transform": {
-        "pos": [
-          10.0002,
-          1,
-          -17.9987
-        ],
-        "rot": [
-          0,
-          0.7071,
-          0,
-          0.7071
-        ],
-        "scale": [
-          118.5,
-          26,
-          1.5
-        ]
-      },
-      "physics": {
-        "surface": "wall",
-        "slippiness": 0,
-        "speedMultiplier": 1,
-        "restitution": 0.4
-      },
-      "boost": {
-        "enabled": false,
-        "direction": [
-          0,
-          0,
-          -1
-        ],
-        "strength": 0,
-        "duration": 0,
-        "useLocalForward": true
-      }
     }
   ],
   "items": [],
@@ -321,7 +261,7 @@
         "pos": [
           3,
           2.5,
-          -62.5
+          -36
         ],
         "rot": [
           0,
@@ -335,6 +275,54 @@
           2
         ]
       }
+    },
+    {
+      "id": "cp_mxcicxjr_bm3",
+      "name": "Checkpoint 1",
+      "order": 1,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -57.4959,
+          6,
+          -39.9988
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          16,
+          14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "cp_mxcie0sx_r2d",
+      "name": "Checkpoint 2",
+      "order": 2,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -36,
+          -10.5,
+          -59.5
+        ],
+        "rot": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "scale": [
+          6.5,
+          8,
+          2
+        ]
+      }
     }
   ],
   "start_pos": [
@@ -344,9 +332,78 @@
       "gridIndex": 0,
       "transform": {
         "pos": [
-          4.5,
+          3.5,
+          0,
+          -25.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
           1,
-          0
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "start_mxc72zkx_9on",
+      "name": "Grid 2",
+      "gridIndex": 1,
+      "transform": {
+        "pos": [
+          6.5,
+          0,
+          -23
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sta_mxc73ch5_b7t",
+      "name": "Grid 1 (Copy)",
+      "gridIndex": 2,
+      "transform": {
+        "pos": [
+          3.5,
+          0,
+          -20.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "start_mxc73ff6_ws4",
+      "name": "Grid 4",
+      "gridIndex": 3,
+      "transform": {
+        "pos": [
+          6.5,
+          0,
+          -17.5
         ],
         "rot": [
           0,

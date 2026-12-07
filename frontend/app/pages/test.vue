@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onMounted, nextTick } from "vue";
+import {
+  ref,
+  reactive,
+  computed,
+  watch,
+  onMounted,
+  onUnmounted,
+  nextTick,
+} from "vue";
 import { TresCanvas } from "@tresjs/core";
 import { useMultiplayerSession } from "~/composables/useMultiplayerSession";
 import { useVaultAuth } from "~/composables/useVaultAuth";
 import { useFaceSounds } from "~/composables/useFaceSounds";
 import { useRaceAudio } from "~/composables/useRaceAudio";
+import { useGameMusic } from "~/composables/useGameMusic";
 import { useGamepadMenuNav } from "~/composables/useGamepad";
 import {
   addShowroomSwipeVelocity,
@@ -23,6 +32,7 @@ import type { PlaytestHudState } from "~/components/CourseEditor/CoursePlaytest.
 import KartPreview from "~/components/Kart/KartPreview.client.vue";
 import RaceJuiceOverlay from "~/components/Race/RaceJuiceOverlay.client.vue";
 import TouchControlsOverlay from "~/components/Race/TouchControlsOverlay.client.vue";
+import AudioSettingsPopover from "~/components/Audio/AudioSettingsPopover.client.vue";
 import {
   AVATAR_FACES,
   AVATAR_MODEL_URL,
@@ -119,16 +129,20 @@ const raceHud = ref<PlaytestHudState>({
 });
 
 const { lockVault } = useVaultAuth();
+const gameMusic = useGameMusic();
 const { playFaceSound } = useFaceSounds();
 const {
-  isMuted: isAudioMuted,
-  toggleMute: toggleAudioMute,
   playCountdown,
   playUiMove,
   playUiSelect,
   playUiTab,
   playUiBack,
 } = useRaceAudio();
+
+const handleLockVault = async () => {
+  gameMusic.stop();
+  await lockVault();
+};
 
 const recordAndPlayFaceSound = (faceId: string, event: FaceSoundEvent) => {
   playFaceSound(faceId, event);
@@ -210,6 +224,29 @@ const isInActiveRace = computed(() => {
     roomPhase.value === "racing" &&
     myRoomPlayer.value?.status !== "waiting"
   );
+});
+
+const desiredMusicMode = computed(() => {
+  if (!currentSessionId.value) return "menu" as const;
+  if (roomPhase.value === "lobby") return "lobby" as const;
+  if (isInActiveRace.value) {
+    if (raceHud.value.finished) return "finish" as const;
+    if ((countdownRemainingMs.value ?? 0) > 0) return "countdown" as const;
+    return "race" as const;
+  }
+  return "lobby" as const;
+});
+
+watch(
+  desiredMusicMode,
+  (mode) => {
+    gameMusic.setMode(mode);
+  },
+  { immediate: true },
+);
+
+onUnmounted(() => {
+  gameMusic.stop();
 });
 
 const statPercent = (val: number, max: number) => {
@@ -829,22 +866,13 @@ const rankAccentClass = (rank: number) => {
               data-gp-item
               class="cursor-pointer rounded border border-white/10 bg-white/4 p-1.5 text-stone-300 transition hover:border-amber-400/50 hover:text-amber-300"
               title="Tresor schließen / Türchen-7-Intro erneut ansehen"
-              @click="lockVault"
+              @click="handleLockVault"
             >
               <UIcon name="i-lucide-lock" class="size-4" />
             </button>
-            <button
-              type="button"
-              data-gp-item
-              class="cursor-pointer rounded border border-white/10 bg-white/4 p-1.5 text-stone-300 transition hover:border-white/25 hover:text-white"
-              :title="isAudioMuted ? 'Unmute audio' : 'Mute audio'"
-              @click="toggleAudioMute"
-            >
-              <UIcon
-                :name="isAudioMuted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'"
-                class="size-4"
-              />
-            </button>
+            <ClientOnly>
+              <AudioSettingsPopover />
+            </ClientOnly>
             <NuxtLink
               to="/editor"
               data-gp-item
@@ -1847,6 +1875,9 @@ const rankAccentClass = (rank: number) => {
           </div>
 
           <div class="flex items-center gap-2">
+            <ClientOnly>
+              <AudioSettingsPopover />
+            </ClientOnly>
             <button
               type="button"
               data-gp-item
@@ -2652,17 +2683,9 @@ const rankAccentClass = (rank: number) => {
             >
               <UIcon name="i-lucide-smartphone" class="size-3.5" />
             </button>
-            <button
-              type="button"
-              class="cursor-pointer rounded bg-white/8 px-2 py-1 text-stone-200 hover:bg-white/16"
-              :title="isAudioMuted ? 'Unmute race SFX' : 'Mute race SFX'"
-              @click="toggleAudioMute"
-            >
-              <UIcon
-                :name="isAudioMuted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'"
-                class="size-3.5"
-              />
-            </button>
+            <ClientOnly>
+              <AudioSettingsPopover compact />
+            </ClientOnly>
             <button
               v-if="isHost"
               type="button"

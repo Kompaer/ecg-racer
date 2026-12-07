@@ -6,8 +6,8 @@ WORKDIR /app
 # Enable pnpm via corepack matching frontend/package.json
 RUN corepack enable && corepack prepare pnpm@12.6.0 --activate
 
-COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml frontend/nuxt.config.ts ./
+RUN pnpm install --no-frozen-lockfile
 
 COPY frontend/ ./
 RUN pnpm build

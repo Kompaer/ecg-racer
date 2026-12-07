@@ -1,5 +1,6 @@
 import { getAvatarFace } from '~/types/avatar'
 import type { FaceSoundEvent } from '~/types/avatar'
+import { useAudioSettings } from '~/composables/useAudioSettings'
 
 /**
  * Plays face-specific sound effects. Configure sounds per face in
@@ -22,12 +23,16 @@ export function resolveFaceSound(faceId: string | null | undefined, event: FaceS
 }
 
 export const useFaceSounds = () => {
+  const { effectiveSfxGain } = useAudioSettings()
+
   const playFaceSound = (
     faceId: string | null | undefined,
     event: FaceSoundEvent,
     volume = 0.8
   ): HTMLAudioElement | null => {
     if (typeof window === 'undefined') return null
+    const sfxGain = effectiveSfxGain.value
+    if (sfxGain <= 0.001) return null
     const src = resolveFaceSound(faceId, event)
     if (!src) return null
 
@@ -40,7 +45,7 @@ export const useFaceSounds = () => {
 
     // Clone so overlapping plays don't cut each other off
     const audio = base.cloneNode(true) as HTMLAudioElement
-    audio.volume = Math.min(Math.max(volume, 0), 1)
+    audio.volume = Math.min(Math.max(volume * sfxGain, 0), 1)
     audio.play().catch(() => {
       // Autoplay restrictions / missing file - ignore
     })

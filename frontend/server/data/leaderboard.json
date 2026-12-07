@@ -46,6 +46,29 @@
           "date": "2026-11-03T17:41:11.724Z"
         }
       ]
+    },
+    "course-mws18k47": {
+      "courseName": "LE_Test",
+      "bestTimes": [
+        {
+          "username": "Racer-471",
+          "timeMs": 135340,
+          "bestLapMs": 39717,
+          "kartId": "office-chair",
+          "faceId": "david",
+          "date": "2026-12-07T00:08:21.221Z"
+        }
+      ],
+      "bestLaps": [
+        {
+          "username": "Racer-471",
+          "timeMs": 39717,
+          "bestLapMs": 39717,
+          "kartId": "office-chair",
+          "faceId": "david",
+          "date": "2026-12-07T00:08:21.221Z"
+        }
+      ]
     }
   },
   "overall": [
@@ -60,6 +83,15 @@
     },
     {
       "username": "Me",
+      "races": 1,
+      "wins": 1,
+      "podiums": 1,
+      "points": 15,
+      "bestFinish": 1,
+      "faceId": "david"
+    },
+    {
+      "username": "Racer-471",
       "races": 1,
       "wins": 1,
       "podiums": 1,

@@ -2,11 +2,12 @@
 import { shallowRef, ref, computed, watch } from 'vue'
 import * as THREE from 'three'
 import { useLoop } from '#imports'
-import { Physics, RigidBody } from '@tresjs/rapier'
+import { Physics, RigidBody, BallCollider } from '@tresjs/rapier'
 import type { ExposedRigidBody } from '@tresjs/rapier'
 import { useCarControls } from '~/composables/useCarControls'
 import { useFaceSounds } from '~/composables/useFaceSounds'
 import { useRaceAudio } from '~/composables/useRaceAudio'
+import { useGameMusic } from '~/composables/useGameMusic'
 import { triggerGamepadRumble } from '~/composables/useGamepad'
 import CourseEditorGltfModel from './GltfModel.client.vue'
 import CourseCollider from './CourseCollider.client.vue'
@@ -118,6 +119,7 @@ const physicsRef = shallowRef<Record<string, unknown> | null>(null)
 const { drive, getSteerInput, isUseItemPressed } = useCarControls()
 const { playFaceSound } = useFaceSounds()
 const raceAudio = useRaceAudio()
+const gameMusic = useGameMusic()
 const localMotion: KartMotion = {
   speed: 0,
   steer: 0,
@@ -190,6 +192,7 @@ watch(
       lapStartPerfMs = now
       showBanner('GO!', 1.4)
       raceAudio.playCountdown(true)
+      gameMusic.triggerEvent('raceGo')
       addCameraTrauma(0.28)
       triggerFaceSound('raceStart')
       triggerGamepadRumble(180, 0.45, 0.35)
@@ -293,6 +296,7 @@ function triggerBoostBurst(durationSec: number, bonusSpeed: number, banner: stri
   addCameraTrauma(Math.min(0.62, 0.34 + bonusSpeed * 0.015))
   showBanner(banner, Math.max(1.1, durationSec))
   raceAudio.playBoost(audioStrength)
+  gameMusic.triggerEvent('boost')
   triggerFaceSound('boost')
   triggerGamepadRumble(Math.round(180 + durationSec * 90), 0.65, 0.5)
 }
@@ -439,12 +443,14 @@ onBeforeRender(({ delta }) => {
                 : 0
               showBanner('FINISH!', 5.0)
               raceAudio.playFinish()
+              gameMusic.triggerEvent('finish')
               triggerFaceSound('finish')
               triggerGamepadRumble(320, 0.55, 0.45)
               emit('raceFinish', { timeMs: totalRaceMs, bestLapMs })
             } else {
               showBanner('FINISH!', 4.0)
               raceAudio.playFinish()
+              gameMusic.triggerEvent('finish')
               triggerFaceSound('finish')
               triggerGamepadRumble(280, 0.5, 0.4)
               currentLap = 1
@@ -454,10 +460,12 @@ onBeforeRender(({ delta }) => {
             if (currentLap === totalLaps) {
               showBanner(`FINAL LAP! (${currentLap} / ${totalLaps})`, 2.8)
               raceAudio.playLap(true)
+              gameMusic.triggerEvent('finalLap')
               triggerFaceSound('finalLap')
             } else {
               showBanner(`Lap ${currentLap} / ${totalLaps}`, 2.5)
               raceAudio.playLap(false)
+              gameMusic.triggerEvent('lap')
               triggerFaceSound('lap')
             }
             emit('lapProgress', {
@@ -506,6 +514,7 @@ onBeforeRender(({ delta }) => {
         heldItem = 'Mushroom Boost'
         showBanner('Got Mushroom! Press E / Shift / LB to Boost', 2.5)
         raceAudio.playItemPickup()
+        gameMusic.triggerEvent('item')
         triggerFaceSound('itemPickup')
         triggerGamepadRumble(110, 0.3, 0.15)
       }
@@ -572,6 +581,7 @@ onBeforeRender(({ delta }) => {
     impactFlash = Math.min(1, Math.max(impactFlash, 0.4 + intensity * 0.5))
     impactJolt = Math.min(1, Math.max(impactJolt, 0.45 + intensity * 0.5))
     raceAudio.playPlayerBump(intensity)
+    gameMusic.triggerEvent('bump')
     triggerGamepadRumble(
       Math.round(110 + intensity * 120),
       0.4 + intensity * 0.45,
@@ -589,6 +599,7 @@ onBeforeRender(({ delta }) => {
       addCameraTrauma(0.26)
       impactJolt = Math.min(1, Math.max(impactJolt, 0.42))
       raceAudio.playPlayerBump(0.55)
+      gameMusic.triggerEvent('bump')
       triggerGamepadRumble(110, 0.35, 0.32)
       if (nowMs - lastPlayerCollisionAt > 900) {
         triggerFaceSound('playerCollision')
@@ -600,6 +611,7 @@ onBeforeRender(({ delta }) => {
     impactFlash = Math.min(1, Math.max(impactFlash, 0.45 + telemetry.impactIntensity * 0.55))
     impactJolt = Math.min(1, Math.max(impactJolt, 0.5 + telemetry.impactIntensity * 0.5))
     raceAudio.playImpact(telemetry.impactIntensity)
+    gameMusic.triggerEvent('impact')
     triggerGamepadRumble(
       Math.round(120 + telemetry.impactIntensity * 140),
       0.35 + telemetry.impactIntensity * 0.5,
@@ -634,6 +646,14 @@ onBeforeRender(({ delta }) => {
     telemetry.driftTier,
     props.canDrive && !raceFinished
   )
+  gameMusic.updateGameplayState({
+    speedRatio: props.canDrive && !raceFinished ? speedRatio : 0,
+    isBoosting: boostRemaining > 0,
+    isDrifting: telemetry.driftDir !== 0,
+    driftTier: telemetry.driftTier,
+    isFinalLap: totalLaps > 1 && currentLap >= totalLaps,
+    offroad: activeSurface === 'offroad'
+  })
 
   if (nowMs - lastHudEmit > 40) {
     const speedKmh = Math.round(horizSpeed * 3.6)
@@ -941,16 +961,14 @@ const activeRemoteRacers = computed(() =>
       :angular-damping="2.5"
       :friction="0"
       :enabled-rotations="[false, true, false]"
-      collider="ball"
+      :collider="false"
     >
-      <!-- Smooth sphere collider so the kart climbs ramps & collider seams cleanly -->
-      <TresMesh
+      <!-- Explicit sphere collider whose bottom touches y = 0 (aligned flush with kart wheels) -->
+      <BallCollider
+        :args="[colliderRadius]"
         :position="[0, colliderRadius, 0]"
-        :visible="false"
-      >
-        <TresSphereGeometry :args="[colliderRadius, 16, 16]" />
-        <TresMeshBasicMaterial />
-      </TresMesh>
+        :friction="0"
+      />
 
       <KartModel
         :car="activeCar"

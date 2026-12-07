@@ -1,17 +1,10 @@
-import { ref, watch, onUnmounted } from 'vue'
-
-const MUTE_STORAGE_KEY = 'mk_race_audio_muted_v1'
-const isMuted = ref(false)
-
-if (typeof window !== 'undefined') {
-  try {
-    isMuted.value = localStorage.getItem(MUTE_STORAGE_KEY) === '1'
-  } catch {
-    // Ignore storage errors
-  }
-}
+import { computed, watch, onUnmounted } from 'vue'
+import { useAudioSettings } from '~/composables/useAudioSettings'
 
 export function useRaceAudio() {
+  const { effectiveSfxGain, toggleSfx } = useAudioSettings()
+  const isMuted = computed(() => effectiveSfxGain.value <= 0.001)
+
   let ctx: AudioContext | null = null
   let masterGain: GainNode | null = null
   let engineOsc1: OscillatorNode | null = null
@@ -32,7 +25,7 @@ export function useRaceAudio() {
       try {
         ctx = new AudioCtx()
         masterGain = ctx.createGain()
-        masterGain.gain.value = isMuted.value ? 0 : 0.75
+        masterGain.gain.value = effectiveSfxGain.value * 0.9
         masterGain.connect(ctx.destination)
 
         // Pre-build 1.5s white noise buffer for tire drift hiss & impact crunch
@@ -97,25 +90,13 @@ export function useRaceAudio() {
     return ctx
   }
 
-  const setMuted = (muted: boolean) => {
-    isMuted.value = muted
-    try {
-      localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0')
-    } catch {
-      // Ignore storage errors
-    }
-    if (masterGain && ctx) {
-      masterGain.gain.setTargetAtTime(muted ? 0 : 0.75, ctx.currentTime, 0.03)
-    }
-  }
-
   const toggleMute = () => {
-    setMuted(!isMuted.value)
+    toggleSfx()
   }
 
-  watch(isMuted, (muted) => {
+  watch(effectiveSfxGain, (gain) => {
     if (masterGain && ctx) {
-      masterGain.gain.setTargetAtTime(muted ? 0 : 0.75, ctx.currentTime, 0.03)
+      masterGain.gain.setTargetAtTime(gain * 0.9, ctx.currentTime, 0.03)
     }
   })
 

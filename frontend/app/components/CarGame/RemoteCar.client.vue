@@ -2,7 +2,7 @@
 import { shallowRef, computed } from 'vue'
 import * as THREE from 'three'
 import { useLoop } from '#imports'
-import { RigidBody } from '@tresjs/rapier'
+import { RigidBody, BallCollider } from '@tresjs/rapier'
 import type { ExposedRigidBody } from '@tresjs/rapier'
 import KartModel from '~/components/Kart/KartModel.client.vue'
 import type { KartMotion } from '~/components/Kart/KartModel.client.vue'
@@ -117,15 +117,13 @@ onBeforeRender(({ delta }) => {
     type="kinematic"
     :position="[player.state.x, player.state.y, player.state.z]"
     :friction="0"
-    collider="ball"
+    :collider="false"
   >
-    <TresMesh
+    <BallCollider
+      :args="[colliderRadius]"
       :position="[0, colliderRadius, 0]"
-      :visible="false"
-    >
-      <TresSphereGeometry :args="[colliderRadius, 12, 12]" />
-      <TresMeshBasicMaterial />
-    </TresMesh>
+      :friction="0"
+    />
 
     <KartModel
       :car="resolvedCar"
