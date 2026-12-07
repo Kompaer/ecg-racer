@@ -36,14 +36,59 @@ export interface GamepadMenuNavOptions {
   onY?: () => void
 }
 
+export interface ConnectedGamepadInfo {
+  /** Native navigator.getGamepads() index */
+  index: number
+  /** Friendly display label */
+  label: string
+}
+
 // Shared reactive singleton state across the app
 const isGamepadConnected = ref(false)
 const gamepadName = ref<string>('')
+const connectedGamepads = ref<ConnectedGamepadInfo[]>([])
 const activeInputMode = ref<'keyboard' | 'gamepad'>('keyboard')
 const rightStickPreviewX = ref(0)
 
 let preferredGamepadIndex: number | null = null
 let globalListenersAttached = false
+
+/** Scans navigator.getGamepads() and keeps `connectedGamepads` in sync (up to 4 pads). */
+export function refreshConnectedGamepads(): ConnectedGamepadInfo[] {
+  if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+    if (connectedGamepads.value.length > 0) connectedGamepads.value = []
+    return []
+  }
+  const pads = navigator.getGamepads()
+  const list: ConnectedGamepadInfo[] = []
+  if (pads) {
+    for (let i = 0; i < pads.length; i++) {
+      const pad = pads[i]
+      if (!pad || !pad.connected) continue
+      list.push({
+        index: pad.index,
+        label: formatGamepadLabel(pad.id)
+      })
+    }
+  }
+  const changed = list.length !== connectedGamepads.value.length
+    || list.some((item, idx) => {
+      const cur = connectedGamepads.value[idx]
+      return !cur || cur.index !== item.index || cur.label !== item.label
+    })
+  if (changed) {
+    connectedGamepads.value = list
+  }
+  if (list.length > 0) {
+    if (!isGamepadConnected.value) isGamepadConnected.value = true
+    if (!gamepadName.value) gamepadName.value = list[0]!.label
+  } else if (isGamepadConnected.value) {
+    isGamepadConnected.value = false
+    gamepadName.value = ''
+    preferredGamepadIndex = null
+  }
+  return list
+}
 
 function setInputMode(mode: 'keyboard' | 'gamepad') {
   if (activeInputMode.value === mode) return
@@ -141,41 +186,32 @@ export function getActiveGamepad(): Gamepad | null {
   return chosen
 }
 
-const drivingState: DrivingGamepadState = {
-  connected: false,
-  throttle: 0,
-  reverse: 0,
-  drift: false,
-  handbrake: false,
-  steer: 0,
-  useItem: false,
-  rightStickX: 0,
-  startPressed: false
+function createEmptyDrivingState(): DrivingGamepadState {
+  return {
+    connected: false,
+    throttle: 0,
+    reverse: 0,
+    drift: false,
+    handbrake: false,
+    steer: 0,
+    useItem: false,
+    rightStickX: 0,
+    startPressed: false
+  }
 }
 
-/**
- * Zero-allocation poll intended for 60-144fps physics/render loops.
- * Maps standard Xbox controller (Mario Kart / arcade layout):
- *  - RT (btn 7) or A (btn 0): Accelerate
- *  - LT (btn 6) or B (btn 1): Brake / Reverse
- *  - Left Stick X (axis 0) or D-Pad Left/Right (btn 14/15): Steer
- *  - RB (btn 5): Hop & Drift (release for Mini-Turbo!)
- *  - LB (btn 4) or X (btn 2): Use Item / Boost
- *  - Y (btn 3): Handbrake
- */
-export function pollDrivingGamepad(): DrivingGamepadState {
-  const gp = getActiveGamepad()
-  if (!gp) {
-    drivingState.connected = false
-    drivingState.throttle = 0
-    drivingState.reverse = 0
-    drivingState.drift = false
-    drivingState.handbrake = false
-    drivingState.steer = 0
-    drivingState.useItem = false
-    drivingState.rightStickX = 0
-    drivingState.startPressed = false
-    return drivingState
+function readGamepadIntoState(gp: Gamepad | null, target: DrivingGamepadState): DrivingGamepadState {
+  if (!gp || !gp.connected) {
+    target.connected = false
+    target.throttle = 0
+    target.reverse = 0
+    target.drift = false
+    target.handbrake = false
+    target.steer = 0
+    target.useItem = false
+    target.rightStickX = 0
+    target.startPressed = false
+    return target
   }
 
   const rt = getButtonValue(gp, 7)
@@ -191,9 +227,7 @@ export function pollDrivingGamepad(): DrivingGamepadState {
   const dpadRight = isButtonPressed(gp, 15)
 
   const rawStickX = applyDeadzone(gp.axes[0] ?? 0, 0.16)
-  // Smooth non-linear curve for better precision on thumbsticks
   const curvedStick = Math.sign(rawStickX) * Math.pow(Math.abs(rawStickX), 1.25)
-  // Note: Three.js positive yaw turns LEFT, while Xbox Left Stick X is negative for LEFT
   const dpadSteer = (dpadLeft ? 1 : 0) - (dpadRight ? 1 : 0)
   const steer = dpadSteer !== 0 ? dpadSteer : -curvedStick
 
@@ -205,17 +239,94 @@ export function pollDrivingGamepad(): DrivingGamepadState {
     setInputMode('gamepad')
   }
 
-  drivingState.connected = true
-  drivingState.throttle = throttle
-  drivingState.reverse = reverse
-  drivingState.drift = btnRB
-  drivingState.handbrake = btnY
-  drivingState.steer = steer
-  drivingState.useItem = btnX || btnLB
-  drivingState.rightStickX = rightStickX
-  drivingState.startPressed = btnStart
+  target.connected = true
+  target.throttle = throttle
+  target.reverse = reverse
+  target.drift = btnRB
+  target.handbrake = btnY
+  target.steer = steer
+  target.useItem = btnX || btnLB
+  target.rightStickX = rightStickX
+  target.startPressed = btnStart
+  return target
+}
 
-  return drivingState
+const drivingState: DrivingGamepadState = createEmptyDrivingState()
+const slotDrivingStates: DrivingGamepadState[] = [
+  createEmptyDrivingState(),
+  createEmptyDrivingState(),
+  createEmptyDrivingState(),
+  createEmptyDrivingState()
+]
+
+/**
+ * Zero-allocation poll intended for 60-144fps physics/render loops (single-player / any pad).
+ */
+export function pollDrivingGamepad(): DrivingGamepadState {
+  return readGamepadIntoState(getActiveGamepad(), drivingState)
+}
+
+/**
+ * Resolves the Nth connected gamepad (slot 0 = 1st connected pad, slot 1 = 2nd, etc.)
+ * so local multiplayer works seamlessly even if the browser assigns sparse indices.
+ */
+export function getGamepadBySlot(slot: number): Gamepad | null {
+  if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+    return null
+  }
+  const pads = navigator.getGamepads()
+  if (!pads) return null
+  let found = 0
+  for (let i = 0; i < pads.length; i++) {
+    const pad = pads[i]
+    if (!pad || !pad.connected) continue
+    if (found === slot) return pad
+    found += 1
+  }
+  return null
+}
+
+/** Zero-allocation per-slot gamepad poll for 2-4 player local splitscreen. */
+export function pollDrivingGamepadSlot(slot: number): DrivingGamepadState {
+  const safeSlot = Math.max(0, Math.min(3, slot))
+  const target = slotDrivingStates[safeSlot]!
+  return readGamepadIntoState(getGamepadBySlot(safeSlot), target)
+}
+
+/** Triggers dual-rumble on a specific connected gamepad slot (used in splitscreen). */
+export function triggerGamepadRumbleForSlot(
+  slot: number,
+  durationMs = 140,
+  weakMagnitude = 0.35,
+  strongMagnitude = 0.25
+): void {
+  const gp = getGamepadBySlot(slot)
+  if (!gp) return
+  try {
+    const actuator = (gp as Gamepad & {
+      vibrationActuator?: {
+        playEffect?: (
+          type: string,
+          params: {
+            startDelay?: number
+            duration: number
+            weakMagnitude: number
+            strongMagnitude: number
+          }
+        ) => Promise<void>
+      }
+    }).vibrationActuator
+    if (actuator?.playEffect) {
+      void actuator.playEffect('dual-rumble', {
+        startDelay: 0,
+        duration: durationMs,
+        weakMagnitude: Math.min(1, Math.max(0, weakMagnitude)),
+        strongMagnitude: Math.min(1, Math.max(0, strongMagnitude))
+      })
+    }
+  } catch {
+    // Ignore unsupported vibrationActuator
+  }
 }
 
 /**
@@ -276,11 +387,13 @@ function ensureGlobalGamepadListeners() {
     preferredGamepadIndex = e.gamepad.index
     isGamepadConnected.value = true
     gamepadName.value = formatGamepadLabel(e.gamepad.id)
+    refreshConnectedGamepads()
     setInputMode('gamepad')
   })
 
   window.addEventListener('gamepaddisconnected', () => {
     getActiveGamepad()
+    refreshConnectedGamepads()
   })
 
   window.addEventListener('pointerdown', () => {
@@ -298,11 +411,14 @@ export function useGamepadStatus() {
   onMounted(() => {
     ensureGlobalGamepadListeners()
     getActiveGamepad()
+    refreshConnectedGamepads()
   })
 
   return {
     isGamepadConnected,
     gamepadName,
+    connectedGamepads,
+    refreshConnectedGamepads,
     activeInputMode,
     rightStickPreviewX,
     triggerGamepadRumble

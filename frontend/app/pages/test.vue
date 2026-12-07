@@ -29,6 +29,17 @@ import {
 } from "~/utils/uiMotion";
 import CourseEditorCoursePlaytest from "~/components/CourseEditor/CoursePlaytest.client.vue";
 import type { PlaytestHudState } from "~/components/CourseEditor/CoursePlaytest.client.vue";
+import LocalSplitscreenPlaytest from "~/components/CourseEditor/LocalSplitscreenPlaytest.client.vue";
+import type {
+  LocalPlayerConfig,
+  LocalPlayerHudState,
+} from "~/components/CourseEditor/LocalSplitscreenPlaytest.client.vue";
+import LocalSplitscreenSetup from "~/components/Race/LocalSplitscreenSetup.client.vue";
+import type { LocalCupStanding } from "~/components/Race/LocalSplitscreenSetup.client.vue";
+import LocalSplitscreenHud from "~/components/Race/LocalSplitscreenHud.client.vue";
+import { LOCAL_CONTROL_BINDINGS } from "~/composables/useCarControls";
+import type { ControlBinding } from "~/composables/useCarControls";
+import { refreshConnectedGamepads } from "~/composables/useGamepad";
 import KartPreview from "~/components/Kart/KartPreview.client.vue";
 import RaceJuiceOverlay from "~/components/Race/RaceJuiceOverlay.client.vue";
 import TouchControlsOverlay from "~/components/Race/TouchControlsOverlay.client.vue";
@@ -64,13 +75,16 @@ interface CarListSummary {
   archetype: string;
 }
 
-type HomeTab = "play" | "garage" | "records";
+type HomeTab = "play" | "local" | "garage" | "records";
 
 const HOME_TABS: Array<{ id: HomeTab; label: string }> = [
-  { id: "play", label: "Play" },
+  { id: "play", label: "Online" },
+  { id: "local", label: "Local 2-4P" },
   { id: "garage", label: "Garage" },
   { id: "records", label: "Records" },
 ];
+
+const LOCAL_PLAYER_COLORS = ["#ffd60a", "#ff2e63", "#00e5ff", "#4ade80"];
 
 const STORAGE_KEY = "mk_player_profile_v1";
 
@@ -133,6 +147,345 @@ const leaderboardTab = ref<"overall" | "tracks">("overall");
 const leaderboardCourseFilter = ref("mario-circuit-prototype");
 const showLobbyCustomizer = ref(false);
 const ceremonyResults = ref<RaceResults | null>(null);
+
+// =========================================================================
+// LOCAL MULTIPLAYER (2-4 PLAYER SPLITSCREEN) STATE & CUP TRACKER
+// =========================================================================
+const localPlayers = ref<LocalPlayerConfig[]>([
+  {
+    id: "local-p1",
+    slotIndex: 0,
+    name: "Player 1",
+    kartId: DEFAULT_KART_ID,
+    avatar: { ...DEFAULT_AVATAR },
+    binding: "kb_wasd",
+    badgeColor: LOCAL_PLAYER_COLORS[0]!,
+  },
+  {
+    id: "local-p2",
+    slotIndex: 1,
+    name: "Player 2",
+    kartId: DEFAULT_KART_ID,
+    avatar: {
+      faceId: AVATAR_FACES[1]?.id ?? DEFAULT_AVATAR.faceId,
+      suitComboId: SUIT_COLOR_COMBOS[1]?.id ?? DEFAULT_AVATAR.suitComboId,
+    },
+    binding: "kb_arrows",
+    badgeColor: LOCAL_PLAYER_COLORS[1]!,
+  },
+]);
+const localSplitLayout2P = ref<"horizontal" | "vertical">("horizontal");
+const localRaceActive = ref(false);
+const localRaceId = ref("local-race-1");
+const localCanDrive = ref(false);
+const localCountdownLabel = ref<string | null>(null);
+const localFinishCountdownMs = ref<number | null>(null);
+const localRaceElapsedMs = ref(0);
+const localHuds = ref<LocalPlayerHudState[]>([]);
+const localCupStandings = ref<LocalCupStanding[]>([]);
+const lastLocalRaceResults = ref<RaceResults | null>(null);
+const localRaceTimeouts: number[] = [];
+let localClockInterval: number | null = null;
+let localRaceRunStartAt = 0;
+
+function clearLocalRaceTimers() {
+  for (const id of localRaceTimeouts) window.clearTimeout(id);
+  localRaceTimeouts.length = 0;
+  if (localClockInterval !== null) {
+    window.clearInterval(localClockInterval);
+    localClockInterval = null;
+  }
+}
+
+// Keep Local Player 1 synced with main Driver Pass until customized separately
+watch(
+  [
+    playerName,
+    selectedKartId,
+    () => selectedAvatar.faceId,
+    () => selectedAvatar.suitComboId,
+  ],
+  ([name, kartId, faceId, suitComboId]) => {
+    const p1 = localPlayers.value[0];
+    if (!p1) return;
+    if (name.trim()) p1.name = name.trim();
+    p1.kartId = kartId;
+    p1.avatar = { faceId, suitComboId };
+  },
+);
+
+const pickNextUnusedBinding = (): Exclude<ControlBinding, "all"> => {
+  const used = new Set(localPlayers.value.map((p) => p.binding));
+  const padsCount = refreshConnectedGamepads().length;
+  // Prefer connected gamepads after WASD + Arrows, or any unused slot
+  const preferredOrder: Array<Exclude<ControlBinding, "all">> =
+    padsCount >= 3
+      ? [
+          "gamepad_0",
+          "gamepad_1",
+          "gamepad_2",
+          "gamepad_3",
+          "kb_wasd",
+          "kb_arrows",
+        ]
+      : [
+          "kb_wasd",
+          "kb_arrows",
+          "gamepad_0",
+          "gamepad_1",
+          "gamepad_2",
+          "gamepad_3",
+        ];
+  for (const b of preferredOrder) {
+    if (!used.has(b)) return b;
+  }
+  return LOCAL_CONTROL_BINDINGS[localPlayers.value.length % LOCAL_CONTROL_BINDINGS.length]!.id;
+};
+
+const addLocalPlayer = () => {
+  if (localPlayers.value.length >= 4) return;
+  const idx = localPlayers.value.length;
+  const face = AVATAR_FACES[idx % AVATAR_FACES.length] ?? AVATAR_FACES[0]!;
+  const suit =
+    SUIT_COLOR_COMBOS[(idx * 2) % SUIT_COLOR_COMBOS.length] ??
+    SUIT_COLOR_COMBOS[0]!;
+  localPlayers.value.push({
+    id: `local-p${idx + 1}-${Date.now()}`,
+    slotIndex: idx,
+    name: `Player ${idx + 1}`,
+    kartId: DEFAULT_KART_ID,
+    avatar: { faceId: face.id, suitComboId: suit.id },
+    binding: pickNextUnusedBinding(),
+    badgeColor: LOCAL_PLAYER_COLORS[idx] ?? "#00e5ff",
+  });
+  playUiSelect();
+  recordAndPlayFaceSound(face.id, "select");
+};
+
+const removeLocalPlayer = (playerId: string) => {
+  if (localPlayers.value.length <= 2) return;
+  localPlayers.value = localPlayers.value
+    .filter((p) => p.id !== playerId)
+    .map((p, idx) => ({
+      ...p,
+      slotIndex: idx,
+      badgeColor: LOCAL_PLAYER_COLORS[idx] ?? "#00e5ff",
+    }));
+  playUiBack();
+};
+
+const updateLocalPlayer = (payload: {
+  playerId: string;
+  patch: Partial<LocalPlayerConfig>;
+}) => {
+  const target = localPlayers.value.find((p) => p.id === payload.playerId);
+  if (!target) return;
+  Object.assign(target, payload.patch);
+  if (payload.patch.binding || payload.patch.kartId || payload.patch.avatar) {
+    playUiSelect();
+  }
+};
+
+const rollLocalPlayerName = (playerId: string) => {
+  const target = localPlayers.value.find((p) => p.id === playerId);
+  if (!target) return;
+  const used = new Set(localPlayers.value.map((p) => p.name.toLowerCase()));
+  const pool = FUN_DRIVER_NAMES.filter((n) => !used.has(n.toLowerCase()));
+  target.name =
+    pool[Math.floor(Math.random() * pool.length)] ??
+    FUN_DRIVER_NAMES[Math.floor(Math.random() * FUN_DRIVER_NAMES.length)]!;
+  playUiSelect();
+};
+
+const selectLocalPlayerFace = (payload: {
+  playerId: string;
+  faceId: string;
+}) => {
+  const target = localPlayers.value.find((p) => p.id === payload.playerId);
+  if (!target) return;
+  target.avatar = { ...target.avatar, faceId: payload.faceId };
+  playUiSelect();
+  recordAndPlayFaceSound(payload.faceId, "select");
+};
+
+const autoAssignLocalInputs = () => {
+  const padsCount = refreshConnectedGamepads().length;
+  const count = localPlayers.value.length;
+  let plan: Array<Exclude<ControlBinding, "all">>;
+  if (padsCount >= count) {
+    plan = ["gamepad_0", "gamepad_1", "gamepad_2", "gamepad_3"];
+  } else if (count === 4 && padsCount === 2) {
+    plan = ["kb_wasd", "kb_arrows", "gamepad_0", "gamepad_1"];
+  } else if (count === 3 && padsCount === 1) {
+    plan = ["kb_wasd", "kb_arrows", "gamepad_0"];
+  } else {
+    plan = ["kb_wasd", "kb_arrows", "gamepad_0", "gamepad_1"];
+  }
+  localPlayers.value.forEach((p, idx) => {
+    p.binding = plan[idx] ?? "gamepad_0";
+  });
+  playUiSelect();
+};
+
+const launchLocalCountdown = () => {
+  clearLocalRaceTimers();
+  localCanDrive.value = false;
+  localFinishCountdownMs.value = null;
+  localRaceElapsedMs.value = 0;
+  localCountdownLabel.value = "3";
+  playCountdown(false);
+
+  localRaceTimeouts.push(
+    window.setTimeout(() => {
+      localCountdownLabel.value = "2";
+      playCountdown(false);
+    }, 1000),
+    window.setTimeout(() => {
+      localCountdownLabel.value = "1";
+      playCountdown(false);
+    }, 2000),
+    window.setTimeout(() => {
+      localCountdownLabel.value = "GO!";
+      localCanDrive.value = true;
+      localRaceRunStartAt = performance.now();
+      localClockInterval = window.setInterval(() => {
+        localRaceElapsedMs.value = Math.max(
+          0,
+          Math.round(performance.now() - localRaceRunStartAt),
+        );
+      }, 60);
+    }, 3000),
+    window.setTimeout(() => {
+      localCountdownLabel.value = null;
+    }, 3950),
+  );
+};
+
+const startLocalSplitscreenRace = async () => {
+  playUiSelect();
+  // Ensure every local player has a non-empty name
+  localPlayers.value.forEach((p, idx) => {
+    if (!p.name.trim()) p.name = `Player ${idx + 1}`;
+  });
+
+  localRaceActive.value = true;
+  localCanDrive.value = false;
+  localCountdownLabel.value = null;
+  localFinishCountdownMs.value = null;
+  localHuds.value = [];
+  isPreparingRaceAssets.value = true;
+  localRaceId.value = `local-race-${Date.now()}`;
+
+  try {
+    let course: CourseData | null = null;
+    try {
+      const res = await $fetch<{ course: CourseData }>(
+        `/api/courses/${selectedCourseId.value}`,
+      );
+      course = res.course;
+    } catch {
+      course = createDefaultCourse();
+    }
+
+    const kartIds = new Set(localPlayers.value.map((p) => p.kartId));
+    const loadedCars = await Promise.all(
+      Array.from(kartIds).map((id) => ensureCarLoaded(id)),
+    );
+
+    const modelUrls: string[] = [AVATAR_MODEL_URL];
+    for (const m of course.meshes) {
+      if (m.file && m.file.trim()) modelUrls.push(m.file.trim());
+    }
+    for (const col of course.colliders) {
+      if (col.type === "mesh" && col.file && col.file.trim()) {
+        modelUrls.push(col.file.trim());
+      }
+    }
+    for (const c of loadedCars) {
+      for (const m of c.models) {
+        if (m.file && m.file.trim()) modelUrls.push(m.file.trim());
+      }
+      for (const w of c.wheels) {
+        if (w.file && w.file.trim()) modelUrls.push(w.file.trim());
+      }
+    }
+
+    await preloadAssets(
+      modelUrls,
+      AVATAR_FACES.map((f) => f.texture),
+      (done, total) => {
+        assetLoadProgress.value = { done, total };
+      },
+    );
+
+    loadedCourseData.value = course;
+  } finally {
+    isPreparingRaceAssets.value = false;
+  }
+
+  if (localRaceActive.value) {
+    launchLocalCountdown();
+  }
+};
+
+const restartLocalSplitscreenRace = () => {
+  playUiSelect();
+  localRaceId.value = `local-race-${Date.now()}`;
+  localHuds.value = [];
+  launchLocalCountdown();
+};
+
+const exitLocalSplitscreenRace = () => {
+  clearLocalRaceTimers();
+  playUiBack();
+  localRaceActive.value = false;
+  localCanDrive.value = false;
+  localCountdownLabel.value = null;
+  localFinishCountdownMs.value = null;
+  homeTab.value = "local";
+};
+
+const handleLocalRaceComplete = (results: RaceResults) => {
+  clearLocalRaceTimers();
+  lastLocalRaceResults.value = results;
+
+  // Update Couch Grand Prix Cup Standings
+  const byId = new Map(localCupStandings.value.map((s) => [s.playerId, { ...s }]));
+  for (const entry of results.entries) {
+    const cfg = localPlayers.value.find((p) => p.id === entry.playerId);
+    const existing = byId.get(entry.playerId);
+    if (existing) {
+      existing.name = entry.name;
+      existing.faceId = entry.avatar.faceId;
+      existing.points += entry.points;
+      existing.races += 1;
+      if (entry.position === 1) existing.wins += 1;
+      byId.set(entry.playerId, existing);
+    } else {
+      byId.set(entry.playerId, {
+        playerId: entry.playerId,
+        name: entry.name,
+        faceId: entry.avatar.faceId,
+        badgeColor: cfg?.badgeColor ?? "#ffd60a",
+        points: entry.points,
+        wins: entry.position === 1 ? 1 : 0,
+        races: 1,
+      });
+    }
+  }
+  localCupStandings.value = Array.from(byId.values()).sort(
+    (a, b) => b.points - a.points || b.wins - a.wins,
+  );
+
+  ceremonyResults.value = results;
+};
+
+const handleCeremonyClose = () => {
+  ceremonyResults.value = null;
+  if (localRaceActive.value) {
+    exitLocalSplitscreenRace();
+  }
+};
 
 const raceHud = ref<PlaytestHudState>({
   lap: 1,
@@ -245,6 +598,10 @@ const isInActiveRace = computed(() => {
 
 const desiredMusicMode = computed(() => {
   if (ceremonyResults.value) return "finish" as const;
+  if (localRaceActive.value) {
+    if (!localCanDrive.value) return "countdown" as const;
+    return "race" as const;
+  }
   if (!currentSessionId.value) return "menu" as const;
   if (roomPhase.value === "lobby") return "lobby" as const;
   if (isInActiveRace.value) {
@@ -264,6 +621,7 @@ watch(
 );
 
 onUnmounted(() => {
+  clearLocalRaceTimers();
   gameMusic.stop();
 });
 
@@ -296,7 +654,10 @@ const cycleHomeTab = (delta: number) => {
 
 const { isGamepadConnected, gamepadName, activeInputMode } = useGamepadMenuNav({
   enabled: () =>
-    !isInActiveRace.value && !ceremonyResults.value && !showNameCheckIn.value,
+    !isInActiveRace.value &&
+    !localRaceActive.value &&
+    !ceremonyResults.value &&
+    !showNameCheckIn.value,
   containerRef: menuRootRef,
   onMove: () => {
     playUiMove();
@@ -709,9 +1070,10 @@ watch(
   },
 );
 
-// Auto-dismiss victory ceremony if a new race starts or the player leaves the room
-watch([isInActiveRace, currentSessionId], ([racing, sessionId]) => {
-  if (racing || !sessionId) {
+// Auto-dismiss victory ceremony if a new online race starts or the player leaves an online room
+watch([isInActiveRace, currentSessionId], ([racing, sessionId], [, prevSessionId]) => {
+  if (localRaceActive.value) return;
+  if (racing || (prevSessionId && !sessionId)) {
     ceremonyResults.value = null;
   }
 });
@@ -1089,9 +1451,69 @@ const rankAccentClass = (rank: number) => {
     </Transition>
 
     <!-- =================================================================== -->
+    <!-- 0B. ACTIVE LOCAL MULTIPLAYER (2-4P SPLITSCREEN) 3D RACE             -->
+    <!-- =================================================================== -->
+    <div
+      v-if="localRaceActive"
+      class="relative h-screen w-full overflow-hidden bg-[#0b0e1f]"
+    >
+      <div
+        v-if="isPreparingRaceAssets || !loadedCourseData"
+        class="flex h-full flex-col items-center justify-center gap-3 text-white"
+      >
+        <div class="party-rainbow-bar h-2 w-56" />
+        <p
+          class="font-display text-4xl font-black tracking-wider uppercase italic"
+        >
+          Loading {{ courseNameById(selectedCourseId) }}
+        </p>
+        <p class="font-mono text-xs font-extrabold text-[#00e5ff] uppercase">
+          {{ localPlayers.length }}-Player Splitscreen
+          <span v-if="assetLoadProgress.total > 0">
+            &bull; {{ assetLoadProgress.done }}/{{ assetLoadProgress.total }}
+            assets
+          </span>
+        </p>
+      </div>
+
+      <template v-else>
+        <LocalSplitscreenHud
+          :players="localPlayers"
+          :huds="localHuds"
+          :course-name="loadedCourseData.meta.name"
+          :total-laps="Math.max(1, loadedCourseData.meta.laps || 3)"
+          :split-layout2-p="localSplitLayout2P"
+          :countdown-label="localCountdownLabel"
+          :finish-countdown-ms="localFinishCountdownMs"
+          :race-elapsed-ms="localRaceElapsedMs"
+          @restart="restartLocalSplitscreenRace"
+          @exit="exitLocalSplitscreenRace"
+        />
+
+        <ClientOnly>
+          <TresCanvas :key="localRaceId" shadows window-size>
+            <Suspense>
+              <LocalSplitscreenPlaytest
+                :course="loadedCourseData"
+                :players="localPlayers"
+                :cars-by-id="carsById"
+                :can-drive="localCanDrive"
+                :split-layout2-p="localSplitLayout2P"
+                :race-id="localRaceId"
+                @huds-update="localHuds = $event"
+                @finish-countdown="localFinishCountdownMs = $event"
+                @race-complete="handleLocalRaceComplete"
+              />
+            </Suspense>
+          </TresCanvas>
+        </ClientOnly>
+      </template>
+    </div>
+
+    <!-- =================================================================== -->
     <!-- 1. MAIN MENU: Living 3D Showroom + Bold Neo-Arcade Party Dock       -->
     <!-- =================================================================== -->
-    <div v-if="!currentSessionId" class="flex min-h-screen flex-col">
+    <div v-else-if="!currentSessionId" class="flex min-h-screen flex-col">
       <!-- Top Neo-Arcade Party Bar -->
       <header class="border-b-2 border-[#2b3663] bg-[#0e1228]">
         <div class="party-rainbow-bar h-1.5 w-full" />
@@ -1132,9 +1554,11 @@ const rankAccentClass = (rank: number) => {
                 homeTab === tab.id
                   ? tab.id === 'play'
                     ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a] shadow-[4px_4px_0_#04060f] -translate-y-0.5'
-                    : tab.id === 'garage'
-                      ? 'border-[#04060f] bg-[#ff2e63] text-white shadow-[4px_4px_0_#04060f] -translate-y-0.5'
-                      : 'border-[#04060f] bg-[#00e5ff] text-[#090b1a] shadow-[4px_4px_0_#04060f] -translate-y-0.5'
+                    : tab.id === 'local'
+                      ? 'border-[#04060f] bg-[#4ade80] text-[#090b1a] shadow-[4px_4px_0_#04060f] -translate-y-0.5'
+                      : tab.id === 'garage'
+                        ? 'border-[#04060f] bg-[#ff2e63] text-white shadow-[4px_4px_0_#04060f] -translate-y-0.5'
+                        : 'border-[#04060f] bg-[#00e5ff] text-[#090b1a] shadow-[4px_4px_0_#04060f] -translate-y-0.5'
                   : 'border-[#2b3663] bg-[#161d3d] text-slate-200 shadow-[2px_2px_0_#04060f] hover:-translate-y-0.5 hover:border-white hover:text-white'
               "
               @click="switchHomeTab(tab.id)"
@@ -1731,6 +2155,17 @@ const rankAccentClass = (rank: number) => {
                     >
                     <span>Create Party Lobby</span>
                   </button>
+
+                  <!-- Quick Shortcut into 2-4P Local Splitscreen -->
+                  <button
+                    type="button"
+                    data-gp-item
+                    class="flex w-full cursor-pointer items-center justify-center gap-2 border-2 border-[#04060f] bg-[#4ade80] px-4 py-2 font-display text-lg font-black tracking-wider text-[#090b1a] uppercase italic shadow-[4px_4px_0_#04060f] transition hover:-translate-y-0.5 hover:bg-[#6ee7a0]"
+                    @click="switchHomeTab('local')"
+                  >
+                    <UIcon name="i-lucide-users" class="size-4" />
+                    <span>Play Local Splitscreen (2-4 Players)</span>
+                  </button>
                 </div>
               </form>
             </template>
@@ -1908,6 +2343,37 @@ const rankAccentClass = (rank: number) => {
             </template>
           </div>
         </div>
+
+        <!-- LOCAL 2-4P TAB: Couch Splitscreen Setup & Cup Standings -->
+        <section
+          v-else-if="homeTab === 'local'"
+          ref="panelAnimRef"
+          class="flex flex-1 flex-col"
+        >
+          <LocalSplitscreenSetup
+            :players="localPlayers"
+            :available-courses="availableCourses"
+            :available-cars="availableCars"
+            :selected-course-id="selectedCourseId"
+            :split-layout2-p="localSplitLayout2P"
+            :cup-standings="localCupStandings"
+            :last-race-exists="Boolean(lastLocalRaceResults)"
+            @add-player="addLocalPlayer"
+            @remove-player="removeLocalPlayer"
+            @update-player="updateLocalPlayer"
+            @roll-name="rollLocalPlayerName"
+            @select-face="selectLocalPlayerFace"
+            @select-course="handleHostSelectCourse($event)"
+            @update:split-layout2-p="localSplitLayout2P = $event"
+            @auto-assign-inputs="autoAssignLocalInputs"
+            @start-race="startLocalSplitscreenRace"
+            @replay-podium="ceremonyResults = lastLocalRaceResults"
+            @reset-cup="
+              localCupStandings = [];
+              lastLocalRaceResults = null;
+            "
+          />
+        </section>
 
         <!-- RECORDS TAB: Global Standings & Track Time Trials -->
         <section
@@ -3365,9 +3831,9 @@ const rankAccentClass = (rank: number) => {
           v-if="ceremonyResults"
           :key="ceremonyResults.raceId"
           :results="ceremonyResults"
-          :my-peer-id="myPeerId"
+          :my-peer-id="localRaceActive ? (localPlayers[0]?.id ?? null) : myPeerId"
           :car-name-by-id="carNameById"
-          @close="ceremonyResults = null"
+          @close="handleCeremonyClose"
         />
       </Transition>
     </ClientOnly>

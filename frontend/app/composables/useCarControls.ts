@@ -1,8 +1,100 @@
 // composables/useCarControls.ts
 import { ref, onMounted, onUnmounted } from 'vue'
 import type { ExposedRigidBody } from '@tresjs/rapier'
-import { pollDrivingGamepad } from '~/composables/useGamepad'
+import {
+  pollDrivingGamepad,
+  pollDrivingGamepadSlot,
+  triggerGamepadRumble,
+  triggerGamepadRumbleForSlot
+} from '~/composables/useGamepad'
 import { pollTouchControls } from '~/composables/useTouchControls'
+
+export type ControlBinding =
+  | 'all'
+  | 'kb_wasd'
+  | 'kb_arrows'
+  | 'gamepad_0'
+  | 'gamepad_1'
+  | 'gamepad_2'
+  | 'gamepad_3'
+
+export interface ControlBindingInfo {
+  id: Exclude<ControlBinding, 'all'>
+  label: string
+  shortLabel: string
+  driveHint: string
+  driftHint: string
+  itemHint: string
+  isGamepad: boolean
+  gamepadSlot: number | null
+}
+
+export const LOCAL_CONTROL_BINDINGS: ControlBindingInfo[] = [
+  {
+    id: 'kb_wasd',
+    label: 'Keyboard (WASD)',
+    shortLabel: 'WASD',
+    driveHint: 'W A S D',
+    driftHint: 'Space / L-Shift',
+    itemHint: 'E / Q',
+    isGamepad: false,
+    gamepadSlot: null
+  },
+  {
+    id: 'kb_arrows',
+    label: 'Keyboard (Arrows)',
+    shortLabel: 'ARROWS',
+    driveHint: '↑ ← ↓ →',
+    driftHint: 'R-Shift / R-Ctrl / Num0',
+    itemHint: 'Enter / /',
+    isGamepad: false,
+    gamepadSlot: null
+  },
+  {
+    id: 'gamepad_0',
+    label: 'Controller 1',
+    shortLabel: 'PAD 1',
+    driveHint: 'RT / A + Stick',
+    driftHint: 'RB',
+    itemHint: 'LB / X',
+    isGamepad: true,
+    gamepadSlot: 0
+  },
+  {
+    id: 'gamepad_1',
+    label: 'Controller 2',
+    shortLabel: 'PAD 2',
+    driveHint: 'RT / A + Stick',
+    driftHint: 'RB',
+    itemHint: 'LB / X',
+    isGamepad: true,
+    gamepadSlot: 1
+  },
+  {
+    id: 'gamepad_2',
+    label: 'Controller 3',
+    shortLabel: 'PAD 3',
+    driveHint: 'RT / A + Stick',
+    driftHint: 'RB',
+    itemHint: 'LB / X',
+    isGamepad: true,
+    gamepadSlot: 2
+  },
+  {
+    id: 'gamepad_3',
+    label: 'Controller 4',
+    shortLabel: 'PAD 4',
+    driveHint: 'RT / A + Stick',
+    driftHint: 'RB',
+    itemHint: 'LB / X',
+    isGamepad: true,
+    gamepadSlot: 3
+  }
+]
+
+export function getControlBindingInfo(binding: ControlBinding): ControlBindingInfo {
+  return LOCAL_CONTROL_BINDINGS.find(b => b.id === binding) ?? LOCAL_CONTROL_BINDINGS[0]!
+}
 
 const CONTROL_KEYS = new Set([
   'ArrowUp',
@@ -59,8 +151,42 @@ const DRIFT_TIER_2_SEC = 1.35
 const DRIFT_TIER_3_SEC = 2.3
 const HOP_DURATION_SEC = 0.22
 
-export const useCarControls = () => {
-  const keys = ref<Record<string, boolean>>({})
+export interface KartDriverController {
+  binding: ControlBinding
+  drive: (
+    body: ExposedRigidBody['instance'] | null | undefined,
+    delta?: number,
+    modifiers?: DriveModifiers
+  ) => DriveTelemetry
+  getSteerInput: () => number
+  isUseItemPressed: () => boolean
+  rumble: (durationMs?: number, weak?: number, strong?: number) => void
+  reset: () => void
+}
+
+function getGamepadSlotFromBinding(binding: ControlBinding): number | null {
+  switch (binding) {
+    case 'gamepad_0':
+      return 0
+    case 'gamepad_1':
+      return 1
+    case 'gamepad_2':
+      return 2
+    case 'gamepad_3':
+      return 3
+    default:
+      return null
+  }
+}
+
+/**
+ * Creates an independent arcade kart driving controller for a specific input source
+ * (WASD, Arrow Keys, Gamepad Slot 0..3, or combined 'all' for single-player).
+ */
+export function createKartDriverController(
+  binding: ControlBinding,
+  getKeys: () => Record<string, boolean>
+): KartDriverController {
   let steerVelocity = 0
 
   // Hop & drift state
@@ -93,38 +219,71 @@ export const useCarControls = () => {
     impactIntensity: 0
   }
 
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (
-      e.target instanceof HTMLInputElement
-      || e.target instanceof HTMLTextAreaElement
-    ) {
-      return
+  const gamepadSlot = getGamepadSlotFromBinding(binding)
+
+  const readInput = () => {
+    const k = getKeys()
+
+    if (binding === 'kb_wasd') {
+      const forward = k.KeyW ? 1 : 0
+      const reverse = k.KeyS ? 1 : 0
+      const steer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0)
+      const drift = Boolean(k.Space || k.ShiftLeft)
+      const useItem = Boolean(k.KeyE || k.KeyQ)
+      return { forward, reverse, steer, drift, handbrake: false, useItem }
     }
-    if (CONTROL_KEYS.has(e.code)) {
-      e.preventDefault()
+
+    if (binding === 'kb_arrows') {
+      const forward = k.ArrowUp ? 1 : 0
+      const reverse = k.ArrowDown ? 1 : 0
+      const steer = (k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)
+      const drift = Boolean(k.ShiftRight || k.ControlRight || k.Numpad0 || k.Period)
+      const useItem = Boolean(k.Enter || k.NumpadEnter || k.Slash || k.Backspace || k.Numpad1)
+      return { forward, reverse, steer, drift, handbrake: false, useItem }
     }
-    keys.value[e.code] = true
+
+    if (gamepadSlot !== null) {
+      const gp = pollDrivingGamepadSlot(gamepadSlot)
+      return {
+        forward: gp.throttle,
+        reverse: gp.reverse,
+        steer: gp.steer,
+        drift: gp.drift,
+        handbrake: gp.handbrake,
+        useItem: gp.useItem
+      }
+    }
+
+    // Default 'all' single-player binding: WASD + Arrows + Space + E/Shift + Any Gamepad + Touch
+    const gp = pollDrivingGamepad()
+    const touch = pollTouchControls()
+
+    const kbForward = (k.ArrowUp || k.KeyW) ? 1 : 0
+    const kbBackward = (k.ArrowDown || k.KeyS) ? 1 : 0
+    const kbLeft = (k.ArrowLeft || k.KeyA) ? 1 : 0
+    const kbRight = (k.ArrowRight || k.KeyD) ? 1 : 0
+    const kbDrift = Boolean(k.Space)
+
+    const touchAutoGas = touch.active && touch.autoAccelerate && touch.reverse <= 0.05 ? 1 : 0
+    const touchThrottle = touch.active ? Math.max(touch.throttle, touchAutoGas) : 0
+    const touchReverse = touch.active ? touch.reverse : 0
+
+    const kbSteer = kbLeft - kbRight
+    const rawSteer = kbSteer !== 0
+      ? kbSteer
+      : Math.abs(gp.steer) > 0.01
+        ? gp.steer
+        : (touch.active ? touch.steer : 0)
+
+    return {
+      forward: Math.max(kbForward, gp.throttle, touchThrottle),
+      reverse: Math.max(kbBackward, gp.reverse, touchReverse),
+      steer: rawSteer,
+      drift: kbDrift || gp.drift || (touch.active && touch.drift),
+      handbrake: gp.handbrake,
+      useItem: Boolean(k.KeyE || k.ShiftLeft || k.ShiftRight) || gp.useItem || (touch.active && touch.useItem)
+    }
   }
-
-  const handleKeyUp = (e: KeyboardEvent) => {
-    keys.value[e.code] = false
-  }
-
-  const handleBlur = () => {
-    keys.value = {}
-  }
-
-  onMounted(() => {
-    window.addEventListener('keydown', handleKeyDown, { passive: false })
-    window.addEventListener('keyup', handleKeyUp)
-    window.addEventListener('blur', handleBlur)
-  })
-
-  onUnmounted(() => {
-    window.removeEventListener('keydown', handleKeyDown)
-    window.removeEventListener('keyup', handleKeyUp)
-    window.removeEventListener('blur', handleBlur)
-  })
 
   const drive = (
     body: ExposedRigidBody['instance'] | null | undefined,
@@ -160,20 +319,17 @@ export const useCarControls = () => {
     const maxSteerSpeed = modifiers?.turnSpeed ?? 2.6
 
     const rot = body.rotation()
-    // Local forward vector (-Z in Three.js) projected onto the horizontal XZ plane
     let forwardX = -2 * (rot.x * rot.z + rot.w * rot.y)
     let forwardZ = -(1 - 2 * (rot.x * rot.x + rot.y * rot.y))
     const forwardLen = Math.hypot(forwardX, forwardZ) || 1
     forwardX /= forwardLen
     forwardZ /= forwardLen
 
-    // Local right vector (+X in Three.js) on the horizontal XZ plane
     const rightX = -forwardZ
     const rightZ = forwardX
 
     const vel = body.linvel()
 
-    // Detect sudden collision velocity changes caused by Rapier wall/kart impacts
     if (hasPrevVel && impactCooldown <= 0) {
       const prevSpeed = Math.hypot(prevTargetVx, prevTargetVz)
       const deltaVx = vel.x - prevTargetVx
@@ -188,33 +344,12 @@ export const useCarControls = () => {
     let forwardSpeed = vel.x * forwardX + vel.z * forwardZ
     let lateralSpeed = vel.x * rightX + vel.z * rightZ
 
-    const gp = pollDrivingGamepad()
-    const touch = pollTouchControls()
-
-    const kbForward = (keys.value.ArrowUp || keys.value.KeyW) ? 1 : 0
-    const kbBackward = (keys.value.ArrowDown || keys.value.KeyS) ? 1 : 0
-    const kbLeft = (keys.value.ArrowLeft || keys.value.KeyA) ? 1 : 0
-    const kbRight = (keys.value.ArrowRight || keys.value.KeyD) ? 1 : 0
-    const kbDrift = Boolean(keys.value.Space)
-
-    const touchAutoGas = touch.active && touch.autoAccelerate && touch.reverse <= 0.05 ? 1 : 0
-    const touchThrottle = touch.active ? Math.max(touch.throttle, touchAutoGas) : 0
-    const touchReverse = touch.active ? touch.reverse : 0
-
-    const throttleAmount = inputEnabled ? Math.max(kbForward, gp.throttle, touchThrottle) : 0
-    const reverseAmount = inputEnabled ? Math.max(kbBackward, gp.reverse, touchReverse) : 0
-    const isDriftHeld = inputEnabled && (kbDrift || gp.drift || (touch.active && touch.drift))
-    const isHandbrake = inputEnabled && gp.handbrake
-
-    const kbSteer = kbLeft - kbRight
-    const rawSteer = inputEnabled
-      ? (kbSteer !== 0
-          ? kbSteer
-          : Math.abs(gp.steer) > 0.01
-            ? gp.steer
-            : (touch.active ? touch.steer : 0))
-      : 0
-    const steerInput = Math.max(-1, Math.min(1, rawSteer))
+    const input = readInput()
+    const throttleAmount = inputEnabled ? input.forward : 0
+    const reverseAmount = inputEnabled ? input.reverse : 0
+    const isDriftHeld = inputEnabled && input.drift
+    const isHandbrake = inputEnabled && input.handbrake
+    const steerInput = inputEnabled ? Math.max(-1, Math.min(1, input.steer)) : 0
 
     // --- Hop & Drift State Machine ---
     const driftJustPressed = isDriftHeld && !wasDriftPressed
@@ -244,12 +379,10 @@ export const useCarControls = () => {
         driftDir = steerInput > 0 ? 1 : -1
         driftTime = 0
         driftTier = 0
-        // Slight outward kick so entering a drift feels immediate and playful
         lateralSpeed += driftDir * 2.2
       }
 
       if (driftDir !== 0) {
-        // Steering tighter into the corner charges mini-turbo faster!
         const intoCorner = steerInput * driftDir
         const chargeRate = intoCorner > 0.2 ? 1.38 : intoCorner < -0.2 ? 0.55 : 0.95
         driftTime += dt * chargeRate
@@ -290,7 +423,6 @@ export const useCarControls = () => {
       accelFactor = -0.9
     } else if (throttleAmount > 0.05 && reverseAmount <= 0.05) {
       const targetSpeed = driftSpeedCap * (0.28 + 0.72 * throttleAmount)
-      // Extra low-end torque so launch feels snappy instead of sluggish
       const lowEndPunch = forwardSpeed < maxForwardSpeed * 0.45 ? 1.3 : 1.0
       const rate = forwardSpeed < 0
         ? brakeDeceleration
@@ -322,7 +454,6 @@ export const useCarControls = () => {
     const lateralGrip = baseLateralGrip * (1 - slip * 0.85)
     lateralSpeed *= Math.exp(-lateralGrip * dt)
 
-    // Keep a gentle outward slip while drifting so karts carve curves cleanly
     if (isDrifting) {
       const targetSlide = driftDir * Math.min(4.8, Math.abs(forwardSpeed) * 0.19)
       lateralSpeed += (targetSlide - lateralSpeed) * Math.min(1, dt * 4.5)
@@ -334,9 +465,8 @@ export const useCarControls = () => {
 
     let effectiveSteer = steerInput
     if (isDrifting) {
-      // Classic Mario Kart drift control: steer in to tighten apex, counter-steer to widen arc
       const intoCorner = steerInput * driftDir
-      const driftTurnStrength = 0.76 + intoCorner * 0.58 // ranges ~0.18 (wide) to ~1.34 (tight)
+      const driftTurnStrength = 0.76 + intoCorner * 0.58
       effectiveSteer = driftDir * driftTurnStrength
     }
 
@@ -350,8 +480,6 @@ export const useCarControls = () => {
 
     const newVx = forwardX * forwardSpeed + rightX * lateralSpeed
     const newVz = forwardZ * forwardSpeed + rightZ * lateralSpeed
-
-    // Keep slight physical hop pop when grounded
     const newVy = telemetry.hopTriggered && Math.abs(vel.y) < 1.2 ? Math.max(vel.y, 2.4) : vel.y
 
     body.setLinvel({ x: newVx, y: newVy, z: newVz }, true)
@@ -372,27 +500,96 @@ export const useCarControls = () => {
     return telemetry
   }
 
-  /** Current steering input (-1 right .. +1 left), useful for wheel visuals. */
   const getSteerInput = () => {
-    const isLeft = Boolean(keys.value.ArrowLeft || keys.value.KeyA)
-    const isRight = Boolean(keys.value.ArrowRight || keys.value.KeyD)
-    const kbSteer = (isLeft ? 1 : 0) - (isRight ? 1 : 0)
-    if (kbSteer !== 0) return kbSteer
-    const gpSteer = pollDrivingGamepad().steer
-    if (Math.abs(gpSteer) > 0.01) return gpSteer
-    const touch = pollTouchControls()
-    return touch.active ? touch.steer : 0
+    const raw = readInput().steer
+    return Math.max(-1, Math.min(1, raw))
   }
 
-  /** Whether the Use Item / Boost button is pressed on keyboard, Xbox controller, or touch. */
   const isUseItemPressed = () => {
-    if (keys.value.KeyE || keys.value.ShiftLeft || keys.value.ShiftRight) {
-      return true
-    }
-    if (pollDrivingGamepad().useItem) return true
-    const touch = pollTouchControls()
-    return touch.active && touch.useItem
+    return readInput().useItem
   }
 
-  return { keys, drive, getSteerInput, isUseItemPressed }
+  const rumble = (durationMs = 140, weak = 0.35, strong = 0.25) => {
+    if (gamepadSlot !== null) {
+      triggerGamepadRumbleForSlot(gamepadSlot, durationMs, weak, strong)
+    } else if (binding === 'all') {
+      triggerGamepadRumble(durationMs, weak, strong)
+    }
+  }
+
+  const reset = () => {
+    steerVelocity = 0
+    wasDriftPressed = false
+    driftDir = 0
+    driftTime = 0
+    driftTier = 0
+    hopTimer = 0
+    hopWasActive = false
+    prevTargetVx = 0
+    prevTargetVz = 0
+    hasPrevVel = false
+    impactCooldown = 0
+  }
+
+  return {
+    binding,
+    drive,
+    getSteerInput,
+    isUseItemPressed,
+    rumble,
+    reset
+  }
+}
+
+/** Shared keyboard listener composable for single-player OR multi-player splitscreen. */
+export const useSharedKeyboardState = () => {
+  const keys = ref<Record<string, boolean>>({})
+
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (
+      e.target instanceof HTMLInputElement
+      || e.target instanceof HTMLTextAreaElement
+    ) {
+      return
+    }
+    if (CONTROL_KEYS.has(e.code)) {
+      e.preventDefault()
+    }
+    keys.value[e.code] = true
+  }
+
+  const handleKeyUp = (e: KeyboardEvent) => {
+    keys.value[e.code] = false
+  }
+
+  const handleBlur = () => {
+    keys.value = {}
+  }
+
+  onMounted(() => {
+    window.addEventListener('keydown', handleKeyDown, { passive: false })
+    window.addEventListener('keyup', handleKeyUp)
+    window.addEventListener('blur', handleBlur)
+  })
+
+  onUnmounted(() => {
+    window.removeEventListener('keydown', handleKeyDown)
+    window.removeEventListener('keyup', handleKeyUp)
+    window.removeEventListener('blur', handleBlur)
+  })
+
+  return { keys }
+}
+
+/** Backwards-compatible single-player car controls composable. */
+export const useCarControls = () => {
+  const { keys } = useSharedKeyboardState()
+  const controller = createKartDriverController('all', () => keys.value)
+
+  return {
+    keys,
+    drive: controller.drive,
+    getSteerInput: controller.getSteerInput,
+    isUseItemPressed: controller.isUseItemPressed
+  }
 }

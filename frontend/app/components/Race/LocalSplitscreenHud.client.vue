@@ -1,0 +1,309 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
+import type {
+  LocalPlayerConfig,
+  LocalPlayerHudState
+} from '~/components/CourseEditor/LocalSplitscreenPlaytest.client.vue'
+import { getControlBindingInfo } from '~/composables/useCarControls'
+import { getAvatarFace } from '~/types/avatar'
+import { formatRaceTime, ordinal } from '~/types/race'
+
+const props = defineProps<{
+  players: LocalPlayerConfig[]
+  huds: LocalPlayerHudState[]
+  courseName: string
+  totalLaps: number
+  splitLayout2P: 'horizontal' | 'vertical'
+  countdownLabel: string | null
+  finishCountdownMs: number | null
+  raceElapsedMs: number
+}>()
+
+const emit = defineEmits<{
+  restart: []
+  exit: []
+}>()
+
+const hudByPlayerId = computed(() => {
+  const map = new Map<string, LocalPlayerHudState>()
+  for (const h of props.huds) {
+    map.set(h.playerId, h)
+  }
+  return map
+})
+
+const liveStandings = computed(() => {
+  return [...props.players].sort((a, b) => {
+    const ha = hudByPlayerId.value.get(a.id)
+    const hb = hudByPlayerId.value.get(b.id)
+    return (ha?.position ?? 9) - (hb?.position ?? 9)
+  })
+})
+
+const gridClass = computed(() => {
+  if (props.players.length === 2) {
+    return props.splitLayout2P === 'vertical'
+      ? 'grid-cols-2 grid-rows-1'
+      : 'grid-cols-1 grid-rows-2'
+  }
+  return 'grid-cols-2 grid-rows-2'
+})
+
+function driftColor(tier?: number): string {
+  if (tier === 3) return '#ff2e63'
+  if (tier === 2) return '#ffd60a'
+  if (tier === 1) return '#00e5ff'
+  return '#94a3b8'
+}
+
+function posBadgeClass(pos: number): string {
+  if (pos === 1) return 'bg-[#ffd60a] text-[#090b1a]'
+  if (pos === 2) return 'bg-[#00e5ff] text-[#090b1a]'
+  if (pos === 3) return 'bg-[#ff2e63] text-white'
+  return 'bg-[#1a2244] text-white'
+}
+</script>
+
+<template>
+  <div class="pointer-events-none fixed inset-0 z-40">
+    <!-- Matching Splitscreen Grid Overlay (exact 1:1 alignment with WebGL scissor rects) -->
+    <div
+      class="grid h-full w-full"
+      :class="gridClass"
+    >
+      <div
+        v-for="p in players"
+        :key="`hud-${p.id}`"
+        class="relative overflow-hidden border-2 border-[#04060f]"
+      >
+        <!-- Subtle per-quadrant boost glow & impact flash edge -->
+        <div
+          v-if="(hudByPlayerId.get(p.id)?.boostIntensity ?? 0) > 0.05"
+          class="pointer-events-none absolute inset-0"
+          :style="{
+            opacity: Math.min(0.6, (hudByPlayerId.get(p.id)?.boostIntensity ?? 0) * 0.5),
+            boxShadow: 'inset 0 0 42px 8px rgba(255, 214, 10, 0.75)'
+          }"
+        />
+        <div
+          v-if="(hudByPlayerId.get(p.id)?.impactFlash ?? 0) > 0.05"
+          class="pointer-events-none absolute inset-0"
+          :style="{
+            opacity: Math.min(0.65, (hudByPlayerId.get(p.id)?.impactFlash ?? 0) * 0.65),
+            boxShadow: 'inset 0 0 46px 10px rgba(255, 46, 99, 0.85)'
+          }"
+        />
+
+        <!-- Top-Left: Player Tag + Face + Control Badge -->
+        <div class="absolute top-2.5 left-2.5 flex items-center gap-2 border-2 border-[#04060f] bg-[#0e1228]/92 px-2 py-1 shadow-[3px_3px_0_#04060f]">
+          <span
+            class="px-1.5 py-0.5 font-display text-sm leading-none font-black text-[#090b1a] italic"
+            :style="{ backgroundColor: p.badgeColor }"
+          >
+            P{{ p.slotIndex + 1 }}
+          </span>
+          <img
+            :src="getAvatarFace(p.avatar.faceId).texture"
+            :alt="p.name"
+            class="size-6 border border-[#04060f] object-cover"
+          >
+          <div class="leading-none">
+            <div class="max-w-28 truncate font-display text-base font-black tracking-wide text-white uppercase italic">
+              {{ p.name }}
+            </div>
+            <div class="font-mono text-[9px] font-bold text-[#00e5ff] uppercase">
+              {{ getControlBindingInfo(p.binding).shortLabel }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-Right: Position & Lap Telemetry -->
+        <div class="absolute top-2.5 right-2.5 flex items-stretch overflow-hidden border-2 border-[#04060f] bg-[#0e1228]/92 shadow-[3px_3px_0_#04060f]">
+          <div
+            class="flex flex-col items-center justify-center border-r-2 border-[#04060f] px-2.5 py-1"
+            :class="posBadgeClass(hudByPlayerId.get(p.id)?.position ?? 1)"
+          >
+            <span class="font-display text-xl leading-none font-black italic">
+              {{ ordinal(hudByPlayerId.get(p.id)?.position ?? 1) }}
+            </span>
+          </div>
+          <div class="flex items-center px-2.5 py-1">
+            <div>
+              <span class="block font-mono text-[8px] font-extrabold tracking-widest text-[#00e5ff] uppercase">Lap</span>
+              <span class="font-display text-lg leading-none font-black text-white">
+                {{ hudByPlayerId.get(p.id)?.lap ?? 1 }}<span class="text-slate-500">/{{ totalLaps }}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center-Top Status Banner (BOOST PAD!, FINAL LAP!, FINISH!) -->
+        <div
+          v-if="hudByPlayerId.get(p.id)?.statusBanner && !countdownLabel"
+          class="absolute top-14 left-1/2 -translate-x-1/2"
+        >
+          <div
+            class="font-display -skew-x-10 border-2 border-[#04060f] px-4 py-0.5 text-base font-black tracking-wider uppercase italic shadow-[4px_4px_0_#04060f] sm:text-lg"
+            :class="
+              hudByPlayerId.get(p.id)?.finished
+                ? 'bg-[#ffd60a] text-[#090b1a]'
+                : 'bg-[#00e5ff] text-[#090b1a]'
+            "
+          >
+            <span class="inline-block skew-x-10">{{ hudByPlayerId.get(p.id)?.statusBanner }}</span>
+          </div>
+        </div>
+
+        <!-- Bottom-Center: Compact Drift Charge Meter -->
+        <div
+          v-if="(hudByPlayerId.get(p.id)?.driftDir ?? 0) !== 0"
+          class="absolute bottom-3 left-1/2 -translate-x-1/2 border-2 border-[#04060f] bg-[#0e1228]/92 px-2.5 py-1 shadow-[3px_3px_0_#04060f]"
+        >
+          <div class="h-1.5 w-28 overflow-hidden bg-[#1b2244]">
+            <div
+              class="h-full transition-all duration-75"
+              :style="{
+                width: `${Math.min(100, Math.round((hudByPlayerId.get(p.id)?.driftCharge ?? 0) * 100))}%`,
+                backgroundColor: driftColor(hudByPlayerId.get(p.id)?.driftTier)
+              }"
+            />
+          </div>
+        </div>
+
+        <!-- Bottom-Right: Held Item + Speedometer -->
+        <div class="absolute right-2.5 bottom-2.5 flex items-end gap-1.5">
+          <div
+            v-if="hudByPlayerId.get(p.id)?.heldItem"
+            class="border-2 border-[#04060f] bg-[#ff2e63] px-2 py-1 text-center text-white shadow-[3px_3px_0_#04060f]"
+          >
+            <div class="font-mono text-[8px] font-black uppercase">
+              {{ getControlBindingInfo(p.binding).itemHint }}
+            </div>
+            <div class="font-display text-xs leading-tight font-black uppercase italic">
+              Boost
+            </div>
+          </div>
+
+          <div
+            class="border-2 px-2.5 py-1 text-right shadow-[3px_3px_0_#04060f]"
+            :class="
+              hudByPlayerId.get(p.id)?.boostActive
+                ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a]'
+                : 'border-[#2b3663] bg-[#0e1228]/92 text-white'
+            "
+          >
+            <div class="font-display text-2xl leading-none font-black italic">
+              {{ hudByPlayerId.get(p.id)?.speedKmh ?? 0 }}
+            </div>
+            <div
+              class="font-mono text-[8px] font-black tracking-widest uppercase"
+              :class="hudByPlayerId.get(p.id)?.boostActive ? 'text-[#090b1a]' : 'text-[#00e5ff]'"
+            >
+              KM/H
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3-PLAYER BONUS QUADRANT: Live Race Monitor & Standings -->
+      <div
+        v-if="players.length === 3"
+        class="relative flex flex-col justify-between border-2 border-[#04060f] bg-[#0b0e1f] p-4"
+      >
+        <div class="flex items-center justify-between border-b-2 border-[#2b3663] pb-2">
+          <div>
+            <div class="font-mono text-[10px] font-black tracking-widest text-[#00e5ff] uppercase">
+              {{ courseName }}
+            </div>
+            <div class="font-display text-2xl leading-none font-black text-white uppercase italic">
+              Live Standings
+            </div>
+          </div>
+          <div class="border-2 border-[#04060f] bg-[#ffd60a] px-3 py-1 font-mono-num text-base font-black text-[#090b1a] shadow-[3px_3px_0_#04060f]">
+            {{ formatRaceTime(raceElapsedMs) }}
+          </div>
+        </div>
+
+        <div class="my-auto space-y-2 py-2">
+          <div
+            v-for="p in liveStandings"
+            :key="`monitor-${p.id}`"
+            class="flex items-center justify-between border-2 border-[#232d54] bg-[#131832] px-3 py-2"
+          >
+            <div class="flex items-center gap-2.5">
+              <span
+                class="font-display inline-flex w-8 justify-center border border-[#04060f] py-0.5 text-xs font-black"
+                :class="posBadgeClass(hudByPlayerId.get(p.id)?.position ?? 1)"
+              >
+                {{ ordinal(hudByPlayerId.get(p.id)?.position ?? 1) }}
+              </span>
+              <img
+                :src="getAvatarFace(p.avatar.faceId).texture"
+                :alt="p.name"
+                class="size-7 border-2 object-cover"
+                :style="{ borderColor: p.badgeColor }"
+              >
+              <span class="font-display text-lg font-black text-white uppercase italic">{{ p.name }}</span>
+            </div>
+            <span class="font-mono-num text-xs font-black text-[#00e5ff]">
+              {{
+                hudByPlayerId.get(p.id)?.finished
+                  ? formatRaceTime(hudByPlayerId.get(p.id)?.finishTimeMs ?? null)
+                  : `LAP ${hudByPlayerId.get(p.id)?.lap ?? 1}/${totalLaps}`
+              }}
+            </span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#2b3663] pt-2 font-mono text-[10px] font-bold text-slate-400">
+          <span>3-PLAYER SPLITSCREEN</span>
+          <span class="text-[#ffd60a]">SUPER MARIUS KART</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Center Floating Compact Match Controls Strip -->
+    <div class="pointer-events-auto fixed top-2 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#04060f] bg-[#0e1228]/95 px-2.5 py-1 shadow-[4px_4px_0_#04060f]">
+      <span class="hidden font-mono-num text-xs font-black text-[#ffd60a] sm:inline">
+        {{ formatRaceTime(raceElapsedMs) }}
+      </span>
+      <span class="hidden h-4 w-0.5 bg-[#2b3663] sm:inline-block" />
+      <ClientOnly>
+        <AudioSettingsPopover compact />
+      </ClientOnly>
+      <button
+        type="button"
+        class="cursor-pointer border-2 border-[#04060f] bg-[#00e5ff] px-2 py-1 font-mono text-[10px] font-black text-[#090b1a] uppercase hover:bg-[#5ceeff]"
+        @click="emit('restart')"
+      >
+        Restart
+      </button>
+      <button
+        type="button"
+        class="cursor-pointer border-2 border-[#04060f] bg-[#ff2e63] px-2 py-1 font-mono text-[10px] font-black text-white uppercase hover:bg-[#ff4778]"
+        @click="emit('exit')"
+      >
+        Exit
+      </button>
+    </div>
+
+    <!-- Finishing Countdown Alert (when 1st player has crossed the finish line) -->
+    <div
+      v-if="finishCountdownMs !== null && finishCountdownMs > 0"
+      class="pointer-events-none fixed top-14 left-1/2 z-50 -translate-x-1/2 border-2 border-[#04060f] bg-[#ff2e63] px-4 py-1 font-mono text-xs font-black tracking-wider text-white uppercase shadow-[4px_4px_0_#04060f]"
+    >
+      Race ends in {{ Math.ceil(finishCountdownMs / 1000) }}s!
+    </div>
+
+    <!-- Shared 3 - 2 - 1 - GO! Countdown Slam -->
+    <div
+      v-if="countdownLabel"
+      class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center"
+    >
+      <div class="font-display -skew-x-10 border-4 border-[#04060f] bg-[#ffd60a] px-14 py-5 text-center text-8xl font-black tracking-wider text-[#090b1a] uppercase italic shadow-[10px_10px_0_#ff2e63]">
+        <span class="inline-block skew-x-10">{{ countdownLabel }}</span>
+      </div>
+    </div>
+  </div>
+</template>
