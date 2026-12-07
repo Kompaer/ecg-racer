@@ -28,25 +28,51 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Living dark-asphalt racing backdrop with drifting diagonal grid */
+/* Bold Neo-Arcade Party Backdrop: Midnight Indigo + Graphic Halftone & Racing Slashes */
 .racing-bg {
-  background-color: #0d0f14;
+  background-color: #0b0e1f;
   background-image:
-    radial-gradient(circle at 26% 24%, rgba(245, 183, 0, 0.085), transparent 46%),
-    radial-gradient(circle at 82% 80%, rgba(56, 189, 248, 0.05), transparent 42%),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.016) 0px,
-      rgba(255, 255, 255, 0.016) 2px,
-      transparent 2px,
-      transparent 12px
-    );
+    radial-gradient(circle at 14% 16%, rgba(0, 83, 155, 0.34) 0%, transparent 44%),
+    radial-gradient(circle at 86% 18%, rgba(255, 46, 99, 0.2) 0%, transparent 40%),
+    radial-gradient(circle at 74% 88%, rgba(0, 229, 255, 0.14) 0%, transparent 42%),
+    radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 18px 18px;
+}
+
+/* Solid Neo-Arcade Party Panel (crisp border + hard graphic offset shadow, zero generic glassmorphism) */
+.party-card {
+  background-color: #131832;
+  border: 2px solid #2b3663;
+  box-shadow: 5px 5px 0 #04060f;
+}
+
+.party-card-yellow {
+  background-color: #131832;
+  border: 2px solid #ffd60a;
+  box-shadow: 5px 5px 0 #04060f;
+}
+
+.party-card-magenta {
+  background-color: #131832;
+  border: 2px solid #ff2e63;
+  box-shadow: 5px 5px 0 #04060f;
+}
+
+.party-card-cyan {
+  background-color: #131832;
+  border: 2px solid #00e5ff;
+  box-shadow: 5px 5px 0 #04060f;
+}
+
+.party-subcard {
+  background-color: #0c1024;
+  border: 2px solid #232d54;
 }
 
 .checkered-bar {
   background-image: repeating-conic-gradient(
-    #f4f4f5 0% 25%,
-    #181b22 0% 50%
+    #ffffff 0% 25%,
+    #0b0e1f 0% 50%
   );
   background-size: 10px 10px;
 }
@@ -62,14 +88,19 @@
 
 .checkered-accent {
   background-image: repeating-conic-gradient(
-    #f5b700 0% 25%,
-    #14161c 0% 50%
+    #ffd60a 0% 25%,
+    #0b0e1f 0% 50%
   );
-  background-size: 8px 8px;
-  animation: checkered-scroll 3.6s linear infinite;
+  background-size: 10px 10px;
+  animation: checkered-scroll 3.2s linear infinite;
 }
 
-/* Primary arcade button animated light-sweep sheen */
+/* Tri-Color Party Speed Stripe */
+.party-rainbow-bar {
+  background: linear-gradient(90deg, #ffd60a 0% 33.3%, #ff2e63 33.3% 66.6%, #00e5ff 66.6% 100%);
+}
+
+/* Primary Chunky Arcade CTA Button */
 @keyframes sheen-sweep {
   0% {
     transform: translateX(-160%) skewX(-24deg);
@@ -82,67 +113,94 @@
 .btn-arcade-cta {
   position: relative;
   overflow: hidden;
-  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease, background-color 150ms ease;
-  box-shadow: 0 4px 0 #b88400, 0 10px 26px rgba(245, 183, 0, 0.24);
+  border: 3px solid #04060f;
+  background-color: #ffd60a;
+  color: #090b1a;
+  transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 140ms ease, background-color 140ms ease;
+  box-shadow: 5px 5px 0 #ff2e63, 8px 8px 0 #04060f;
 }
 
 .btn-arcade-cta:hover:not(:disabled) {
-  transform: translateY(-2px) scale(1.015);
-  box-shadow: 0 6px 0 #b88400, 0 14px 30px rgba(245, 183, 0, 0.36);
+  background-color: #ffe247;
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 #00e5ff, 10px 10px 0 #04060f;
 }
 
 .btn-arcade-cta:active:not(:disabled) {
-  transform: translateY(2px) scale(0.985);
-  box-shadow: 0 1px 0 #b88400, 0 4px 12px rgba(245, 183, 0, 0.2);
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 #ff2e63, 3px 3px 0 #04060f;
 }
 
 .btn-arcade-cta::after {
   content: '';
   position: absolute;
   inset: 0;
-  width: 38%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.52), transparent);
   animation: sheen-sweep 3.2s ease-in-out infinite;
   pointer-events: none;
 }
 
-/* Tactile game-style Character Portrait Tiles (icon-only, springy) */
+/* Punchy Hard-Shadow Arcade Utility/Secondary Buttons */
+.btn-party-chip {
+  border: 2px solid #2b3663;
+  background-color: #161d3d;
+  color: #f8fafc;
+  box-shadow: 3px 3px 0 #04060f;
+  transition: transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 140ms ease, background-color 140ms ease, box-shadow 120ms ease;
+}
+
+.btn-party-chip:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  border-color: #ffd60a;
+  background-color: #1d2650;
+  box-shadow: 4px 4px 0 #04060f;
+}
+
+.btn-party-chip:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #04060f;
+}
+
+/* Tactile Party Character Portrait Tiles */
 @keyframes roster-aura {
   0%, 100% {
-    box-shadow: 0 0 0 2px #f5b700, 0 0 18px rgba(245, 183, 0, 0.42);
+    box-shadow: 4px 4px 0 #ff2e63, 0 0 0 2px #ffd60a;
   }
   50% {
-    box-shadow: 0 0 0 3px #fde047, 0 0 28px rgba(245, 183, 0, 0.68);
+    box-shadow: 4px 4px 0 #00e5ff, 0 0 0 3px #ffd60a;
   }
 }
 
 .roster-tile {
   position: relative;
-  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 160ms ease, filter 160ms ease;
+  box-shadow: 3px 3px 0 #04060f;
+  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 150ms ease, filter 150ms ease;
 }
 
 .roster-tile:hover {
-  transform: translateY(-4px) scale(1.06);
+  transform: translateY(-4px) rotate(-2deg) scale(1.07);
   filter: brightness(1.08);
 }
 
 .roster-tile:active {
-  transform: scale(0.95);
+  transform: scale(0.94);
 }
 
 .roster-tile-active {
   transform: translateY(-3px) scale(1.07);
-  animation: roster-aura 2.2s ease-in-out infinite;
+  animation: roster-aura 2.0s ease-in-out infinite;
 }
 
-/* Chunky icon-only diagonal racing suit color medallions */
+/* Chunky Diagonal Racing Suit Color Medallions */
 .suit-chip {
   position: relative;
-  transition: transform 210ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease;
+  box-shadow: 2px 2px 0 #04060f;
+  transition: transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 160ms ease;
 }
 
 .suit-chip:hover {
-  transform: translateY(-3px) scale(1.13);
+  transform: translateY(-3px) scale(1.15);
 }
 
 .suit-chip:active {
@@ -150,11 +208,24 @@
 }
 
 .suit-chip-active {
-  transform: scale(1.16);
-  box-shadow: 0 0 0 2px #0d0f14, 0 0 0 4px #f5b700, 0 0 16px rgba(245, 183, 0, 0.55);
+  transform: scale(1.18);
+  box-shadow: 0 0 0 2px #0b0e1f, 0 0 0 4px #ffd60a, 4px 4px 0 #04060f;
 }
 
-/* Subtle idle float for live lobby badges and hero stage accents */
+/* Friendly Name Validation Shake */
+@keyframes name-nudge {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(4px); }
+}
+
+.name-nudge-shake {
+  animation: name-nudge 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Subtle idle float for hero stage accents */
 @keyframes hud-pulse-glow {
   0%, 100% {
     opacity: 0.45;
@@ -170,9 +241,9 @@
 
 /* Crisp console selection outline when navigating with an Xbox controller */
 html[data-input-mode='gamepad'] :focus {
-  outline: 2px solid #f5b700 !important;
+  outline: 3px solid #ffd60a !important;
   outline-offset: 3px !important;
-  box-shadow: 0 0 0 5px rgba(245, 183, 0, 0.25) !important;
+  box-shadow: 0 0 0 6px rgba(255, 214, 10, 0.25) !important;
 }
 
 /* Tactile Xbox button glyphs */
@@ -200,24 +271,24 @@ html[data-input-mode='gamepad'] :focus {
 }
 
 .gp-b {
-  background-color: #ef4444;
+  background-color: #ff2e63;
   color: #ffffff;
 }
 
 .gp-x {
-  background-color: #3b82f6;
-  color: #ffffff;
+  background-color: #00e5ff;
+  color: #090b1a;
 }
 
 .gp-y {
-  background-color: #f5b700;
+  background-color: #ffd60a;
 }
 
 .gp-bumper {
   padding: 0.14rem 0.42rem;
-  border-radius: 0.25rem;
+  border-radius: 0.2rem;
   font-size: 0.68rem;
-  background-color: #242934;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #f4f4f5;
+  background-color: #1c2447;
+  border: 2px solid #3c4b85;
+  color: #f8fafc;
 }

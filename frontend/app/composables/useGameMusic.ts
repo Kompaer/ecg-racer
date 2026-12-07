@@ -53,10 +53,10 @@ function midiToHz(midi: number, transposeSemitones = 0): number {
 // 5 DISTINCT ADAPTIVE ARCADE SOUNDTRACKS
 // ---------------------------------------------------------------------------
 export const GAME_SOUNDTRACKS: SoundtrackDefinition[] = [
-  // 1. MASUCH GRAND PRIX — Heroic D Major Mario-Kart / OutRun Brass Anthem
+  // 1. MARIUS GRAND PRIX — Heroic D Major Mario-Kart / OutRun Brass Anthem
   {
     id: 'grand-prix',
-    name: 'Masuch Grand Prix',
+    name: 'Marius Grand Prix',
     subtitle: 'Heroic Brass Anthem',
     menuBpm: 116,
     raceBpm: 136,
@@ -96,11 +96,11 @@ export const GAME_SOUNDTRACKS: SoundtrackDefinition[] = [
     ]
   },
 
-  // 2. TÜRCHEN 7 TURBO — Festive Winter Speedway with Sparkling Bells & Snow-Alpine Lead (F Major / Dm)
+  // 2. CAMPUS DUISBURG TURBO — High-Energy Ruhrgebiet Speedway with Sparkling Synth Lead (F Major / Dm)
   {
     id: 'winter-drift',
-    name: 'Türchen 7 Turbo',
-    subtitle: 'Festive Winter Speedway',
+    name: 'Campus Duisburg Turbo',
+    subtitle: 'UDE Speedway Synth',
     menuBpm: 118,
     raceBpm: 140,
     leadWave: 'triangle',

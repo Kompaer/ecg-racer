@@ -63,9 +63,9 @@ export const AVATAR_MATERIALS = {
 
 export const AVATAR_FACES: AvatarFace[] = [
   {
-    id: "maic",
-    name: "Masuch",
-    texture: "/avatars/faces/maic.png",
+    id: "anastasia",
+    name: "Anastasia",
+    texture: "/avatars/faces/anastasia.png",
     sounds: {
       select: [
         "/sounds/maic/milk.wav",

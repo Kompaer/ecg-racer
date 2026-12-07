@@ -1,8 +1,8 @@
 import { ref, onUnmounted } from 'vue'
 
 /**
- * Procedural cinematic Web Audio synthesizer for the Advent Calendar Türchen 7
- * overture, Armored Vault, and Hyperspace Racing Tunnel sequence.
+ * Procedural cinematic Web Audio synthesizer for the Universität Duisburg-Essen
+ * Campus R12 overture, Armored Vault, and Hyperspace Racing Tunnel sequence.
  */
 export function useVaultAudio() {
   const isMuted = ref(false)
@@ -143,78 +143,77 @@ export function useVaultAudio() {
   }
 
   /**
-   * Wild 4.3-second blockbuster winter-arcade intro overture synced to the
-   * chalet rooftop flyover -> spotlight lock-on -> Door 7 rattle -> Armored Safe reveal!
+   * Epic 4.3-second Ruhrgebiet synthwave-industrial campus intro overture synced to the
+   * UDE Tower flyover -> searchlight lock-on -> R12 blast-door hydraulic slide -> Armored Safe reveal!
    */
   const playIntroOverture = () => {
     stopAllActive()
     const audio = ensureCtx()
     if (!audio) return
 
-    // 0.00s - 1.35s: Swirling winter night wind + mysterious orchestral pad (Dm -> Bb)
-    noiseBurst(1.5, 0.09, 0.0, 260, 920, 'bandpass', 1.4)
-    // Rich warm string/brass pad chord 1 (D minor: D2, A2, D3, F3, A3)
-    ;[73.42, 110.0, 146.83, 174.61, 220.0].forEach((f, i) => {
-      tone(f, f * 1.002, 1.35, i < 2 ? 'sawtooth' : 'triangle', i < 2 ? 0.075 : 0.06, 0.02, 680 + i * 160, 0.35)
+    // 0.00s - 1.25s: Electric night-campus skyline whoosh + wide synth-brass power chord (Dm9)
+    noiseBurst(1.4, 0.085, 0.0, 220, 1150, 'bandpass', 1.3)
+    ;[73.42, 110.0, 146.83, 174.61, 220.0, 329.63].forEach((f, i) => {
+      tone(f, f * 1.002, 1.3, i < 2 ? 'sawtooth' : 'triangle', i < 2 ? 0.08 : 0.055, 0.02, 820 + i * 210, 0.28)
     })
 
-    // Festive crystalline celesta / music-box holiday motif floating over the snowy roof!
-    const celestaNotes: Array<[number, number]> = [
-      [587.33, 0.14], // D5
-      [880.0, 0.34], // A5
-      [698.46, 0.52], // F5
-      [783.99, 0.7], // G5
-      [659.25, 0.88], // E5
-      [880.0, 1.05], // A5
-      [1174.66, 1.22] // D6 sparkle
+    // Energetic neon campus synth-arp pulsing over the brutalist UDE towers!
+    const campusArp: Array<[number, number]> = [
+      [293.66, 0.12], // D4
+      [440.0, 0.26], // A4
+      [523.25, 0.4], // C5
+      [587.33, 0.54], // D5
+      [659.25, 0.68], // E5
+      [880.0, 0.82], // A5
+      [1046.5, 0.96], // C6
+      [1174.66, 1.08] // D6
     ]
-    celestaNotes.forEach(([f, t]) => {
-      tone(f, f * 1.003, 0.55, 'sine', 0.095, t, 5800, 0.008)
-      tone(f * 2, f * 2, 0.22, 'triangle', 0.032, t, 6800, 0.006)
+    campusArp.forEach(([f, t]) => {
+      tone(f, f * 1.004, 0.24, 'sawtooth', 0.068, t, 3200, 0.008)
+      tone(f * 0.5, f * 0.5, 0.18, 'triangle', 0.05, t, 1800, 0.006)
     })
 
-    // 1.18s: Theatrical searchlights SNAP onto Türchen 7! (Whoosh + dramatic bass hit + bell shimmer)
-    noiseBurst(0.45, 0.15, 1.15, 420, 2800, 'bandpass', 1.8)
-    tone(110, 42, 0.42, 'sine', 0.26, 1.2, 320, 0.008)
-    // Rising suspense chord 2 (Bb -> C -> A7sus4 into Door 7 dive)
+    // 1.18s: Stadium searchlights SNAP & TARGET-LOCK onto Gebäude R12 // Sektor 07!
+    noiseBurst(0.42, 0.16, 1.16, 460, 3200, 'bandpass', 1.8)
+    tone(118, 38, 0.45, 'sine', 0.28, 1.18, 340, 0.006)
+    // Electronic lock-on double ping
+    tone(1320, 1760, 0.09, 'square', 0.065, 1.19, 3600, 0.004)
+    tone(1760, 2349.3, 0.14, 'triangle', 0.08, 1.29, 4400, 0.005)
+    // Rising stadium brass chord into the dive
     ;[58.27, 116.54, 174.61, 233.08, 293.66].forEach((f, i) => {
-      tone(f, f * 1.015, 1.25, i < 2 ? 'sawtooth' : 'triangle', i < 2 ? 0.09 : 0.065, 1.22, 850 + i * 240, 0.24)
+      tone(f, f * 1.016, 1.25, i < 2 ? 'sawtooth' : 'triangle', i < 2 ? 0.095 : 0.065, 1.22, 920 + i * 260, 0.22)
     })
 
-    // 1.38s - 2.50s: Accelerating cinematic timpani / taiko drum roll building HYPE into Door 7!
+    // 1.38s - 2.50s: Accelerating industrial snare + sub-tom roll building HYPE into the blast doors!
     const drumTimes = [1.38, 1.62, 1.82, 1.99, 2.13, 2.25, 2.35, 2.43, 2.5]
     drumTimes.forEach((t, i) => {
-      const intensity = 0.14 + (i / drumTimes.length) * 0.16
-      tone(105 + i * 6, 44, 0.16, 'sine', intensity, t, 340, 0.005)
-      noiseBurst(0.08, 0.05 + i * 0.012, t, 380 + i * 90, 180, 'lowpass', 1.2)
+      const intensity = 0.15 + (i / drumTimes.length) * 0.17
+      tone(110 + i * 7, 42, 0.16, 'sine', intensity, t, 360, 0.005)
+      noiseBurst(0.08, 0.06 + i * 0.014, t, 780 + i * 140, 260, 'bandpass', 1.4)
     })
-    // Rising swoop wind + high-tension synth riser during dive toward Door 7
-    tone(146.83, 440, 1.28, 'sawtooth', 0.085, 1.25, 1250, 0.28)
-    noiseBurst(1.25, 0.11, 1.28, 300, 2200, 'bandpass', 1.5)
+    // Rising turbo synth sweep during dive
+    tone(146.83, 466.16, 1.28, 'sawtooth', 0.09, 1.25, 1550, 0.26)
+    noiseBurst(1.25, 0.11, 1.28, 320, 2500, 'bandpass', 1.5)
 
-    // 2.55s - 2.86s: Door 7 frantic anticipation rattle & wooden latch straining
+    // 2.55s - 2.86s: Heavy hydraulic blast-door clamps disengaging + pressure build
     ;[2.55, 2.63, 2.71, 2.78, 2.84].forEach((t, i) => {
-      tone(190 + i * 18, 82, 0.055, 'triangle', 0.17, t, 1100, 0.004)
-      noiseBurst(0.04, 0.09, t, 750 + i * 110, 320, 'bandpass', 2.4)
+      tone(175 + i * 22, 74, 0.06, 'square', 0.14, t, 1200, 0.004)
+      noiseBurst(0.05, 0.11, t, 1400 + i * 180, 480, 'bandpass', 2.2)
     })
 
-    // 2.88s: DOOR 7 FLINGS WIDE OPEN! Wood crack + sparkling magic cascade + MASSIVE SAFE REVEAL BWAAAM!
-    tone(145, 36, 0.58, 'sine', 0.34, 2.88, 300, 0.006)
-    noiseBurst(0.38, 0.19, 2.88, 1800, 420, 'bandpass', 1.4)
+    // 2.88s: PNEUMATIC BLAST! Twin steel blast doors slide wide apart with pressurized steam hiss!
+    tone(132, 32, 0.64, 'sine', 0.36, 2.88, 300, 0.006)
+    noiseBurst(0.75, 0.22, 2.88, 2600, 520, 'bandpass', 1.1) // Pneumatic steam hiss
+    tone(95, 58, 0.82, 'sawtooth', 0.12, 2.94, 420, 0.04) // Heavy steel rail slide rumble
 
-    // Sparkling holiday shimmer burst as dust motes billow out
-    ;[587.33, 739.99, 880, 1174.66, 1479.98, 1760].forEach((f, idx) => {
-      tone(f, f * 1.003, 0.65, 'sine', 0.085, 2.94 + idx * 0.055, 6500, 0.008)
-    })
-
-    // Deep cinema brass BWAAAM as the heavy armored vault gleams inside!
+    // Deep cinema synth-brass BWAAAM as the Armored Vault gleams inside R12!
     ;[55.0, 73.42, 110.0, 146.83, 220.0].forEach((f, idx) => {
-      tone(f, f * 0.995, 1.28, idx < 3 ? 'sawtooth' : 'triangle', idx < 2 ? 0.12 : 0.08, 3.04 + idx * 0.015, 620 + idx * 240, 0.14)
+      tone(f, f * 0.996, 1.28, idx < 3 ? 'sawtooth' : 'triangle', idx < 2 ? 0.125 : 0.085, 3.04 + idx * 0.015, 720 + idx * 260, 0.14)
     })
 
-    // Vault electronic LED power-on boot sequence (3.72s & 3.88s)
-    tone(660, 880, 0.09, 'triangle', 0.09, 3.72, 3200, 0.006)
-    tone(880, 1174.66, 0.14, 'triangle', 0.11, 3.86, 3600, 0.006)
+    // Vault electronic LED power-on boot chirps (3.72s & 3.86s)
+    tone(660, 880, 0.09, 'triangle', 0.095, 3.72, 3200, 0.006)
+    tone(880, 1174.66, 0.14, 'triangle', 0.115, 3.86, 3600, 0.006)
   }
 
   /** Heavy mechanical steel key detent + warm vintage analog keypad tone. */

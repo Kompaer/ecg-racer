@@ -79,13 +79,13 @@ const speedLines: SpeedLine[] = []
 
 function initSpeedLines() {
   speedLines.length = 0
-  const colors = ['#fff5cc', '#f5b700', '#ff9e22', '#38bdf8']
-  for (let i = 0; i < 90; i++) {
+  const colors = ['#ffd60a', '#00e5ff', '#ff2e63', '#ffffff']
+  for (let i = 0; i < 96; i++) {
     speedLines.push({
       angle: Math.random() * Math.PI * 2,
       dist: 0.12 + Math.random() * 0.9,
       speed: 1.4 + Math.random() * 2.4,
-      width: 1.2 + Math.random() * 2.6,
+      width: 1.4 + Math.random() * 2.8,
       len: 0.14 + Math.random() * 0.34,
       color: colors[i % colors.length]!
     })
@@ -461,14 +461,14 @@ onUnmounted(() => {
 
 <template>
   <div
-    class="relative h-dvh w-screen overflow-hidden bg-[#070b15] text-stone-100 select-none"
+    class="relative h-dvh w-screen overflow-hidden bg-[#090b1a] text-white select-none"
     @pointerdown="handlePointerUnlock"
   >
-    <!-- Full-viewport 3D Advent Calendar, Armored Safe & 70-Unit Hyperspace Tunnel -->
+    <!-- Full-viewport 3D Universität Duisburg-Essen Campus, Armored Safe & 132-Unit Hyperspace Tunnel -->
     <div class="absolute inset-0">
       <TresCanvas
         shadows
-        clear-color="#070b15"
+        clear-color="#090b1a"
         :dpr="[1, 2]"
       >
         <AdventCalendarScene
@@ -488,42 +488,42 @@ onUnmounted(() => {
     <!-- Subtle optical lens vignette -->
     <div
       class="pointer-events-none absolute inset-0 z-10"
-      style="background: radial-gradient(circle at 46% 48%, transparent 38%, rgba(3, 5, 10, 0.72) 100%);"
+      style="background: radial-gradient(circle at 50% 48%, transparent 40%, rgba(5, 7, 18, 0.72) 100%);"
     />
 
     <!-- Widescreen Cinema Letterbox Bars (frame the intro sweep & hyperspace tunnel run) -->
     <div
-      class="pointer-events-none fixed inset-x-0 top-0 z-30 bg-[#040508] transition-[height] duration-500 ease-out"
+      class="pointer-events-none fixed inset-x-0 top-0 z-30 bg-[#04050c] transition-[height] duration-500 ease-out"
       :style="{ height: letterboxActive ? '7.5vh' : '0px' }"
     />
     <div
-      class="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-[#040508] transition-[height] duration-500 ease-out"
+      class="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-[#04050c] transition-[height] duration-500 ease-out"
       :style="{ height: letterboxActive ? '7.5vh' : '0px' }"
     />
 
-    <!-- Minimal Diegetic Corner Stamp & Utility Controls (zero glassmorphic pills) -->
+    <!-- Bold Diegetic Corner Stamp & Utility Controls -->
     <header class="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-5 py-4 sm:px-7 sm:py-5">
       <Transition name="fade-fast">
         <div
           v-if="phase === 'pinEntry'"
           class="pointer-events-auto flex items-center gap-3.5"
         >
-          <div class="border-r border-[#c89a3e]/50 pr-3.5 font-display text-3xl leading-none font-black tracking-tight text-[#e8bf63] italic">
-            07
+          <div class="bg-[#ffd60a] px-3 py-1 font-display -skew-x-10 text-2xl leading-none font-black tracking-tight text-[#090b1a] italic shadow-[4px_4px_0_#00539b]">
+            <span class="inline-block skew-x-10">LF</span>
           </div>
           <div class="leading-tight">
-            <div class="font-mono text-[10px] font-bold tracking-[0.26em] text-stone-400 uppercase">
-              ECG Adventskalender
+            <div class="font-mono text-[10px] font-bold tracking-[0.26em] text-[#00e5ff] uppercase">
+              Uni Duisburg-Essen
             </div>
-            <div class="font-display text-lg font-extrabold tracking-[0.14em] text-stone-100 uppercase">
-              Tresor-Verriegelung
+            <div class="font-display text-lg font-extrabold tracking-[0.14em] text-white uppercase">
+              Campus Duisburg
             </div>
           </div>
         </div>
       </Transition>
 
       <div
-        class="pointer-events-auto ml-auto flex items-center gap-1.5"
+        class="pointer-events-auto ml-auto flex items-center gap-2"
         @pointerdown.stop
       >
         <button
@@ -553,45 +553,52 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <!-- Start Screen Overlay over Live 3D Snowy Chalet (guarantees unlocked Web Audio on click/tap/Enter) -->
+    <!-- Start Screen Overlay over Live 3D UDE Campus Essen (guarantees unlocked Web Audio on click/tap/Enter) -->
     <Transition name="start-exit">
       <div
         v-if="phase === 'ready'"
         ref="startContainerRef"
-        class="absolute inset-0 z-20 flex flex-col items-center justify-end bg-gradient-to-t from-[#05070e]/92 via-[#05070e]/28 to-transparent px-6 pb-12 sm:pb-16"
+        class="absolute inset-0 z-20 flex flex-col items-center justify-end bg-gradient-to-t from-[#060816]/94 via-[#060816]/25 to-transparent px-6 pb-12 sm:pb-16"
       >
         <div class="flex flex-col items-center text-center">
-          <p class="font-mono text-[11px] font-bold tracking-[0.42em] text-[#e8bf63] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] sm:text-xs">
-            ECG Adventskalender
-          </p>
-          <h1 class="mt-1 font-display -skew-x-8 text-5xl leading-none font-black tracking-wider text-white uppercase italic drop-shadow-[0_10px_28px_rgba(0,0,0,0.95)] sm:text-7xl">
-            Türchen <span class="text-[#f5b700]">07</span>
+          <div class="mb-2 inline-flex items-center gap-2 border-2 border-[#00e5ff] bg-[#00539b] px-3.5 py-1 shadow-[4px_4px_0_#04060e]">
+            <span class="size-2 animate-pulse rounded-full bg-[#ffd60a]" />
+            <span class="font-mono text-[10px] font-extrabold tracking-[0.28em] text-white uppercase sm:text-xs">
+              Universität Duisburg-Essen • Campus Duisburg
+            </span>
+          </div>
+
+          <h1 class="mt-1 font-display -skew-x-8 text-5xl leading-none font-black tracking-wider text-white uppercase italic drop-shadow-[6px_6px_0_#04060e] sm:text-7xl">
+            GEBÄUDE <span class="text-[#ffd60a]">LF</span>
           </h1>
+          <p class="mt-1.5 font-mono text-[11px] font-bold tracking-[0.34em] text-[#00e5ff] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] sm:text-xs">
+            OFFEN IM DENKEN // LOTHARSTRASSE
+          </p>
 
           <button
             type="button"
             data-gp-item
             data-gp-default="true"
-            class="brass-start-btn mt-6 flex items-center gap-3 px-8 py-3.5 touch-manipulation sm:px-10 sm:py-4"
+            class="arcade-start-btn mt-6 flex items-center gap-3 px-8 py-3.5 touch-manipulation sm:px-10 sm:py-4"
             @click="handleStartExperience"
           >
             <UIcon
-              name="i-lucide-volume-2"
-              class="h-5 w-5 text-[#2a1a05]"
+              name="i-lucide-zap"
+              class="h-5 w-5 text-[#090b1a]"
             />
-            <span class="font-display text-xl font-black tracking-[0.16em] text-[#1a1004] uppercase italic sm:text-2xl">
-              Türchen 7 öffnen
+            <span class="font-display text-xl font-black tracking-[0.14em] text-[#090b1a] uppercase italic sm:text-2xl">
+              Campus-Tresor öffnen
             </span>
           </button>
 
-          <p class="mt-3.5 font-mono text-[10px] font-bold tracking-[0.28em] text-stone-400 uppercase">
+          <p class="mt-3.5 font-mono text-[10px] font-bold tracking-[0.28em] text-slate-300 uppercase">
             Mit Sound • Klick oder Enter
           </p>
         </div>
       </div>
     </Transition>
 
-    <!-- Physical Cast-Iron & Engraved Brass Safe Pin-Pad (bolted industrial hardware, zero AI glassmorphism) -->
+    <!-- Physical Bolted Steel Safe Pin-Pad (industrial hardware, zero AI glassmorphism) -->
     <Transition name="pad-engage">
       <div
         v-if="showKeypad"
@@ -608,12 +615,12 @@ onUnmounted(() => {
           <span class="brass-screw bottom-2.5 left-2.5 rotate-65" />
           <span class="brass-screw bottom-2.5 right-2.5 -rotate-15" />
 
-          <!-- Riveted Brushed Brass Nameplate -->
-          <div class="brass-plate mb-3.5 flex items-center justify-between px-3 py-1.5">
-            <span class="font-display text-sm font-black tracking-[0.22em] text-[#1c1306] uppercase">
-              TÜRCHEN 07
+          <!-- Riveted UDE Industrial Nameplate -->
+          <div class="ude-plate mb-3.5 flex items-center justify-between px-3 py-1.5">
+            <span class="font-display text-sm font-black tracking-[0.2em] text-[#090b1a] uppercase">
+              CAMPUS DU • LF
             </span>
-            <span class="font-mono text-[10px] font-bold tracking-[0.18em] text-[#3a260a] uppercase">
+            <span class="font-mono text-[10px] font-extrabold tracking-[0.16em] text-[#090b1a]/80 uppercase">
               ZAHLENSCHLOSS
             </span>
           </div>
@@ -623,14 +630,14 @@ onUnmounted(() => {
             <div class="mb-1.5 flex items-center justify-between font-mono text-[10px] font-bold tracking-[0.18em] uppercase">
               <span
                 :class="{
-                  'text-[#d89e36]': statusMode === 'locked' || statusMode === 'checking',
-                  'text-[#ff4545]': statusMode === 'error',
-                  'text-[#3ae078]': statusMode === 'accepted'
+                  'text-[#ffd60a]': statusMode === 'locked' || statusMode === 'checking',
+                  'text-[#ff2e63]': statusMode === 'error',
+                  'text-[#00e5ff]': statusMode === 'accepted'
                 }"
               >
                 {{ displayMsg || 'CODE EINGEBEN' }}
               </span>
-              <span class="text-stone-500">
+              <span class="text-slate-400">
                 {{ enteredPin.length }}/{{ effectivePinLength }}
               </span>
             </div>
@@ -709,7 +716,7 @@ onUnmounted(() => {
       </div>
     </Transition>
 
-    <!-- Raw Cinema Title Beats During Intro Sweep & Hyperspace Tunnel -->
+    <!-- Raw Cinema Title Beats During UDE Intro Sweep & Hyperspace Tunnel -->
     <div class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden px-6">
       <Transition
         name="slam-cut"
@@ -720,8 +727,8 @@ onUnmounted(() => {
           key="chalet"
           class="mt-[44vh] text-center"
         >
-          <p class="font-mono text-[11px] font-bold tracking-[0.46em] text-[#e8bf63] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-xs">
-            ECG ADVENTSKALENDER
+          <p class="font-mono text-xs font-extrabold tracking-[0.42em] text-[#00e5ff] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-sm">
+            UNIVERSITÄT DUISBURG-ESSEN
           </p>
         </div>
 
@@ -730,8 +737,8 @@ onUnmounted(() => {
           key="lock07"
           class="mt-[44vh] text-center"
         >
-          <p class="font-display -skew-x-10 text-3xl font-black tracking-[0.22em] text-[#ffe28a] uppercase italic drop-shadow-[0_6px_22px_rgba(0,0,0,0.95)] sm:text-5xl">
-            TÜRCHEN 07
+          <p class="font-display -skew-x-10 text-3xl font-black tracking-[0.18em] text-[#ffd60a] uppercase italic drop-shadow-[4px_4px_0_#04060e] sm:text-5xl">
+            CAMPUS DUISBURG // GEBÄUDE LF
           </p>
         </div>
 
@@ -740,8 +747,8 @@ onUnmounted(() => {
           key="bolts"
           class="text-center"
         >
-          <p class="font-mono text-xs font-bold tracking-[0.42em] text-[#f5b700] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-sm">
-            VERRIEGELUNG WIRD GELÖST
+          <p class="font-mono text-xs font-extrabold tracking-[0.42em] text-[#ffd60a] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-sm">
+            TRESOR WIRD ENTSICHERT
           </p>
         </div>
 
@@ -750,11 +757,11 @@ onUnmounted(() => {
           key="door07"
           class="tunnel-callout text-center"
         >
-          <div class="font-mono text-xs font-bold tracking-[0.5em] text-[#ffe599] uppercase sm:text-sm">
-            ECG ADVENTSKALENDER
+          <div class="font-mono text-xs font-extrabold tracking-[0.48em] text-[#00e5ff] uppercase sm:text-sm">
+            UNI DUISBURG-ESSEN
           </div>
-          <div class="font-display -skew-x-10 text-6xl font-black tracking-wider text-white uppercase italic drop-shadow-[0_10px_30px_rgba(0,0,0,0.9)] sm:text-8xl">
-            TÜRCHEN <span class="text-[#f5b700]">07</span>
+          <div class="font-display -skew-x-10 text-6xl font-black tracking-wider text-white uppercase italic drop-shadow-[6px_6px_0_#04060e] sm:text-8xl">
+            CAMPUS <span class="text-[#ffd60a]">DUISBURG</span>
           </div>
         </div>
 
@@ -763,7 +770,7 @@ onUnmounted(() => {
           key="vollgas"
           class="tunnel-callout text-center"
         >
-          <div class="font-display -skew-x-12 text-6xl font-black tracking-[0.08em] text-[#38bdf8] uppercase italic drop-shadow-[0_0_32px_rgba(56,189,248,0.65)] sm:text-8xl">
+          <div class="font-display -skew-x-12 text-6xl font-black tracking-[0.08em] text-[#00e5ff] uppercase italic drop-shadow-[6px_6px_0_#ff2e63] sm:text-8xl">
             VOLLGAS!
           </div>
         </div>
@@ -773,7 +780,7 @@ onUnmounted(() => {
           key="title"
           class="hero-title-stage relative flex w-full max-w-5xl flex-col items-center text-center"
         >
-          <!-- Dual expanding shockwave rings (gold + plasma cyan) + mid-hold second burst -->
+          <!-- Dual expanding shockwave rings (electric yellow + turbo cyan) + mid-hold encore burst -->
           <span class="title-shockwave" />
           <span class="title-shockwave-cyan" />
           <span class="title-shockwave-encore" />
@@ -783,11 +790,11 @@ onUnmounted(() => {
 
           <!-- Top Motorsport Eyebrow -->
           <div class="hero-eyebrow mb-3 flex items-center gap-3">
-            <span class="checkered-bar h-2 w-12 -skew-x-12 sm:w-24" />
-            <span class="font-mono text-[11px] font-bold tracking-[0.42em] text-[#ffe599] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] sm:text-xs">
-              TÜRCHEN 07 • GRAND PRIX
+            <span class="checkered-bar h-2.5 w-12 -skew-x-12 sm:w-24" />
+            <span class="font-mono text-[11px] font-extrabold tracking-[0.38em] text-[#00e5ff] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] sm:text-xs">
+              UDE CAMPUS GRAND PRIX
             </span>
-            <span class="checkered-bar h-2 w-12 -skew-x-12 sm:w-24" />
+            <span class="checkered-bar h-2.5 w-12 -skew-x-12 sm:w-24" />
           </div>
 
           <!-- Staggered 3-Tier Championship Arcade Logo -->
@@ -796,8 +803,8 @@ onUnmounted(() => {
               SUPER
             </span>
 
-            <span class="hero-word-masuch font-display -skew-x-10 text-6xl leading-[0.86] font-black tracking-wide italic sm:text-8xl md:text-[8.5rem]">
-              MASUCH
+            <span class="hero-word-marius font-display -skew-x-10 text-6xl leading-[0.86] font-black tracking-wide italic sm:text-8xl md:text-[8.5rem]">
+              MARIUS
             </span>
 
             <span class="hero-word-kart mt-2 inline-flex items-center gap-3 sm:mt-3 sm:gap-5">
@@ -823,7 +830,7 @@ onUnmounted(() => {
       class="pointer-events-none absolute inset-0 z-40 transition-opacity duration-600 ease-in"
       :style="{
         opacity: whiteoutOpacity,
-        background: 'radial-gradient(circle at center, #ffffff 0%, #fff4c2 45%, #f5b700 100%)'
+        background: 'radial-gradient(circle at center, #ffffff 0%, #fff4c2 45%, #ffd60a 100%)'
       }"
     />
   </div>
@@ -832,54 +839,52 @@ onUnmounted(() => {
 <style scoped>
 .utility-btn {
   display: flex;
-  height: 36px;
-  width: 36px;
+  height: 38px;
+  width: 38px;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(12, 14, 20, 0.72);
-  color: #d6d3d1;
-  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+  border: 2px solid #2e3b5c;
+  background: #0d1226;
+  color: #e2e8f0;
+  box-shadow: 3px 3px 0 #04060e;
+  transition: transform 100ms ease, border-color 140ms ease, color 140ms ease, background 140ms ease;
   cursor: pointer;
 }
 .utility-btn:hover {
-  border-color: #d9a441;
-  color: #f7d279;
-  background: rgba(20, 22, 30, 0.92);
+  transform: translate(-1px, -1px);
+  border-color: #ffd60a;
+  color: #ffd60a;
+  background: #141c38;
 }
 
-/* Heavy Engraved Brushed-Brass Start Button */
-.brass-start-btn {
-  border: 2px solid #6b4b13;
-  border-top-color: #ffe8a3;
-  border-radius: 3px;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.04) 0px,
-      rgba(255, 255, 255, 0.04) 1px,
-      transparent 1px,
-      transparent 4px
-    ),
-    linear-gradient(180deg, #f3ce72 0%, #d49d35 58%, #ab761a 100%);
+/* Chunky Bold Neo-Arcade Start Button */
+.arcade-start-btn {
+  border: 3px solid #04060e;
+  background: #ffd60a;
   box-shadow:
-    0 5px 0 #3f2907,
-    0 14px 32px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 250, 220, 0.8);
-  transition: transform 70ms ease, box-shadow 70ms ease, filter 140ms ease;
+    6px 6px 0 #ff2e63,
+    10px 10px 0 #04060e;
+  transform: skewX(-8deg);
+  transition: transform 90ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 90ms ease, background-color 120ms ease;
   cursor: pointer;
 }
-.brass-start-btn:hover,
-.brass-start-btn:focus-visible {
-  filter: brightness(1.08);
+.arcade-start-btn > * {
+  transform: skewX(8deg);
+}
+.arcade-start-btn:hover,
+.arcade-start-btn:focus-visible {
+  background: #ffe14d;
+  transform: skewX(-8deg) translate(-2px, -3px);
+  box-shadow:
+    8px 8px 0 #00e5ff,
+    13px 13px 0 #04060e;
   outline: none;
 }
-.brass-start-btn:active {
-  transform: translateY(4px);
+.arcade-start-btn:active {
+  transform: skewX(-8deg) translate(3px, 4px);
   box-shadow:
-    0 1px 0 #3f2907,
-    0 4px 12px rgba(0, 0, 0, 0.65),
-    inset 0 2px 5px rgba(40, 24, 4, 0.45);
+    2px 2px 0 #ff2e63,
+    4px 4px 0 #04060e;
 }
 
 .start-exit-leave-active {
@@ -929,14 +934,10 @@ onUnmounted(() => {
   background: #2f1f06;
 }
 
-.brass-plate {
-  border: 1px solid #6b4b13;
-  border-radius: 2px;
-  background:
-    linear-gradient(180deg, #e7c067 0%, #c69435 52%, #a2721e 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 198, 0.65),
-    0 2px 4px rgba(0, 0, 0, 0.55);
+.ude-plate {
+  border: 2px solid #04060e;
+  background: #ffd60a;
+  box-shadow: 0 3px 0 #04060e;
 }
 
 .nixie-window {
@@ -1147,37 +1148,37 @@ onUnmounted(() => {
   }
 }
 
-.hero-word-masuch {
+.hero-word-marius {
   background: linear-gradient(
     112deg,
     #fff7d1 0%,
-    #f5b700 22%,
-    #ffdf6b 38%,
-    #ffffff 47%,
-    #f59e0b 56%,
-    #ffd75e 78%,
-    #fff3b8 100%
+    #ffd60a 24%,
+    #ffef99 38%,
+    #ffffff 48%,
+    #ffd60a 58%,
+    #ffb703 80%,
+    #fff5c2 100%
   );
   background-size: 240% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter:
-    drop-shadow(0 5px 0 #3f2200)
-    drop-shadow(0 12px 26px rgba(0, 0, 0, 0.96))
-    drop-shadow(0 0 38px rgba(245, 183, 0, 0.65));
+    drop-shadow(0 6px 0 #04060e)
+    drop-shadow(6px 6px 0 #00539b)
+    drop-shadow(0 0 36px rgba(255, 214, 10, 0.62));
   animation:
-    masuch-detonate 620ms cubic-bezier(0.12, 0.94, 0.2, 1.06) both,
+    marius-detonate 620ms cubic-bezier(0.12, 0.94, 0.2, 1.06) both,
     gold-sheen-sweep 2.35s ease-in-out 0.35s infinite;
 }
-@keyframes masuch-detonate {
+@keyframes marius-detonate {
   0% {
     opacity: 0;
     transform: skewX(-10deg) scale(1.85);
     filter:
       drop-shadow(0 0 65px rgba(255, 240, 170, 1))
-      drop-shadow(-10px 0 0 rgba(56, 189, 248, 0.8))
-      drop-shadow(10px 0 0 rgba(239, 68, 68, 0.8));
+      drop-shadow(-10px 0 0 rgba(0, 229, 255, 0.9))
+      drop-shadow(10px 0 0 rgba(255, 46, 99, 0.9));
   }
   65% {
     opacity: 1;
@@ -1187,9 +1188,9 @@ onUnmounted(() => {
     opacity: 1;
     transform: skewX(-10deg) scale(1);
     filter:
-      drop-shadow(0 5px 0 #3f2200)
-      drop-shadow(0 12px 26px rgba(0, 0, 0, 0.96))
-      drop-shadow(0 0 38px rgba(245, 183, 0, 0.65));
+      drop-shadow(0 6px 0 #04060e)
+      drop-shadow(6px 6px 0 #00539b)
+      drop-shadow(0 0 36px rgba(255, 214, 10, 0.62));
   }
 }
 @keyframes gold-sheen-sweep {
@@ -1213,13 +1214,12 @@ onUnmounted(() => {
 }
 
 .kart-badge {
-  border: 2px solid #ffd86b;
-  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  border: 3px solid #ffd60a;
+  background: #ff2e63;
   box-shadow:
-    0 5px 0 #3f0909,
-    0 12px 32px rgba(0, 0, 0, 0.88),
-    0 0 28px rgba(239, 68, 68, 0.55);
-  text-shadow: 0 3px 0 #3f0909;
+    6px 6px 0 #04060e,
+    0 0 32px rgba(255, 46, 99, 0.65);
+  text-shadow: 3px 3px 0 #04060e;
 }
 
 .title-anamorphic-flare {

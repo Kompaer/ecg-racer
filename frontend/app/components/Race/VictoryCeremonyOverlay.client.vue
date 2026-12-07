@@ -531,7 +531,7 @@ onUnmounted(() => {
 <template>
   <div
     ref="rootRef"
-    class="victory-overlay fixed inset-0 z-[75] flex flex-col overflow-hidden bg-[#070911]/94 text-stone-100 backdrop-blur-md select-none"
+    class="victory-overlay fixed inset-0 z-[75] flex flex-col overflow-hidden bg-[#080a1c]/95 text-white select-none"
   >
     <!-- Diagonal Scrolling Participating-Player Face Ticker Backdrop -->
     <div class="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.14]">
@@ -608,10 +608,10 @@ onUnmounted(() => {
         class="relative z-20 flex flex-1 flex-col items-center justify-center px-6 text-center"
       >
         <div class="finish-ribbon mb-4 h-4 w-[120vw] -rotate-3" />
-        <h1 class="finish-slam font-display -skew-x-12 text-7xl leading-none font-black tracking-wider text-white uppercase italic drop-shadow-[0_14px_40px_rgba(0,0,0,0.95)] sm:text-9xl">
-          FINISH<span class="text-[#f5b700]">!</span>
+        <h1 class="finish-slam font-display -skew-x-12 text-7xl leading-none font-black tracking-wider text-white uppercase italic drop-shadow-[8px_8px_0_#ff2e63] sm:text-9xl">
+          FINISH<span class="text-[#ffd60a]">!</span>
         </h1>
-        <p class="mt-3 font-mono text-xs font-bold tracking-[0.38em] text-amber-200 uppercase sm:text-sm">
+        <p class="mt-3 font-mono text-xs font-extrabold tracking-[0.38em] text-[#00e5ff] uppercase sm:text-sm">
           {{ results.courseName }} &bull; {{ results.laps }} LAPS
         </p>
         <div class="finish-ribbon mt-4 h-4 w-[120vw] -rotate-3" />

@@ -60,8 +60,8 @@ useHead({
   },
 });
 
-const title = "ECG Adventskalender – Türchen 7";
-const description = "Was mag sich hier wohl verbergen?! 👀";
+const title = "Super Marius Kart";
+const description = "Arcade Multiplayer Kart Racing – Universität Duisburg-Essen, Campus Duisburg";
 const ogImageUrl = computed(() => `${requestUrl.origin}/og.png`);
 const canonicalUrl = computed(() => `${requestUrl.origin}${route.fullPath}`);
 
@@ -69,13 +69,13 @@ useSeoMeta({
   title,
   description,
   robots: "noindex, nofollow, noarchive, nosnippet",
-  ogSiteName: "ECG Adventskalender",
+  ogSiteName: "Super Marius Kart",
   ogType: "website",
   ogLocale: "de_DE",
   ogTitle: title,
   ogDescription: description,
   ogImage: ogImageUrl,
-  ogImageAlt: "ECG Adventskalender – Türchen 7",
+  ogImageAlt: "Super Marius Kart – Campus Duisburg",
   ogUrl: canonicalUrl,
   twitterCard: "summary_large_image",
   twitterTitle: title,
@@ -94,17 +94,17 @@ useSeoMeta({
         />
         <template #fallback>
           <div
-            class="flex h-dvh w-screen flex-col items-center justify-center gap-2 bg-[#070b15] text-stone-200"
+            class="flex h-dvh w-screen flex-col items-center justify-center gap-2 bg-[#090b1a] text-white"
           >
             <div
-              class="font-display text-5xl font-black tracking-tight text-[#e8bf63] italic"
+              class="bg-[#ffd60a] px-4 py-1 font-display -skew-x-10 text-5xl font-black tracking-tight text-[#090b1a] italic shadow-[6px_6px_0_#00539b]"
             >
-              07
+              <span class="inline-block skew-x-10">LF</span>
             </div>
             <p
-              class="font-mono text-xs font-bold tracking-[0.3em] text-stone-400 uppercase"
+              class="mt-2 font-mono text-xs font-extrabold tracking-[0.3em] text-[#00e5ff] uppercase"
             >
-              ECG Adventskalender
+              Campus Duisburg • UDE
             </p>
           </div>
         </template>
@@ -112,56 +112,60 @@ useSeoMeta({
     </template>
 
     <template v-else>
-      <div v-if="isGameRoute" class="min-h-screen bg-[#0e1015] text-stone-100">
+      <div v-if="isGameRoute" class="min-h-screen bg-[#0b0e1f] text-white">
         <NuxtPage />
       </div>
 
-      <div v-else class="min-h-screen bg-[#0e1015] text-stone-100">
+      <div v-else class="min-h-screen bg-[#0b0e1f] text-white">
         <header
-          class="sticky top-0 z-50 flex h-12 items-center justify-between border-b border-white/10 bg-[#12151c]/95 px-4 backdrop-blur"
+          class="sticky top-0 z-50 border-b-2 border-[#2b3663] bg-[#0e1228]"
         >
-          <NuxtLink
-            to="/"
-            class="flex items-center gap-2.5 text-sm font-bold tracking-wide text-stone-100 hover:text-[#f5b700]"
-          >
-            <span class="checkered-accent inline-block h-4 w-4 rounded-xs" />
-            <span
-              class="font-display text-xl font-extrabold tracking-wider uppercase italic"
-            >
-              SUPER MASUCH <span class="text-[#f5b700]">KART</span>
-            </span>
-          </NuxtLink>
-
-          <nav class="flex items-center gap-1.5">
+          <div class="party-rainbow-bar h-1 w-full" />
+          <div class="flex h-12 items-center justify-between px-4">
             <NuxtLink
               to="/"
-              class="rounded px-3 py-1 text-xs font-semibold tracking-wide text-stone-300 uppercase transition hover:bg-white/10 hover:text-white"
+              class="flex items-center gap-2.5 text-sm font-bold tracking-wide text-white hover:text-[#ffd60a]"
             >
-              Back to Race
+              <span class="checkered-accent inline-block h-4 w-4 border border-[#04060f]" />
+              <span
+                class="font-display text-xl font-black tracking-wider uppercase italic"
+              >
+                SUPER <span class="text-[#ffd60a]">MARIUS</span>
+                <span class="ml-1 bg-[#ff2e63] px-1.5 py-0.5 text-base text-white">KART</span>
+              </span>
             </NuxtLink>
-            <NuxtLink
-              to="/editor"
-              class="rounded px-3 py-1 text-xs font-semibold tracking-wide uppercase transition"
-              :class="
-                route.path === '/editor'
-                  ? 'bg-[#f5b700] text-zinc-950'
-                  : 'text-stone-300 hover:bg-white/10 hover:text-white'
-              "
-            >
-              Track Editor
-            </NuxtLink>
-            <NuxtLink
-              to="/car-editor"
-              class="rounded px-3 py-1 text-xs font-semibold tracking-wide uppercase transition"
-              :class="
-                route.path === '/car-editor'
-                  ? 'bg-[#f5b700] text-zinc-950'
-                  : 'text-stone-300 hover:bg-white/10 hover:text-white'
-              "
-            >
-              Kart Editor
-            </NuxtLink>
-          </nav>
+
+            <nav class="flex items-center gap-1.5">
+              <NuxtLink
+                to="/"
+                class="border-2 border-transparent px-3 py-1 text-xs font-extrabold tracking-wide text-slate-200 uppercase transition hover:border-[#00e5ff] hover:bg-[#172042] hover:text-white"
+              >
+                Back to Race
+              </NuxtLink>
+              <NuxtLink
+                to="/editor"
+                class="border-2 px-3 py-1 text-xs font-extrabold tracking-wide uppercase transition"
+                :class="
+                  route.path === '/editor'
+                    ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a] shadow-[3px_3px_0_#04060f]'
+                    : 'border-transparent text-slate-200 hover:border-[#ffd60a] hover:bg-[#172042] hover:text-white'
+                "
+              >
+                Track Editor
+              </NuxtLink>
+              <NuxtLink
+                to="/car-editor"
+                class="border-2 px-3 py-1 text-xs font-extrabold tracking-wide uppercase transition"
+                :class="
+                  route.path === '/car-editor'
+                    ? 'border-[#04060f] bg-[#ff2e63] text-white shadow-[3px_3px_0_#04060f]'
+                    : 'border-transparent text-slate-200 hover:border-[#ff2e63] hover:bg-[#172042] hover:text-white'
+                "
+              >
+                Kart Editor
+              </NuxtLink>
+            </nav>
+          </div>
         </header>
 
         <main>

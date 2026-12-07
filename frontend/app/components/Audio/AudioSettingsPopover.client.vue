@@ -78,17 +78,17 @@ function onSfxSliderChange() {
   <UPopover
     :content="{ align: 'end', sideOffset: 8 }"
     :ui="{
-      content: 'z-[80] w-80 rounded-md border border-white/15 bg-[#12151d]/96 p-0 shadow-[0_18px_50px_rgba(0,0,0,0.85)] backdrop-blur-md'
+      content: 'z-[80] w-80 border-2 border-[#ffd60a] bg-[#131832] p-0 shadow-[6px_6px_0_#04060f]'
     }"
   >
     <button
       type="button"
       data-gp-item
-      class="flex cursor-pointer items-center gap-1.5 rounded border transition"
+      class="flex cursor-pointer items-center gap-1.5 border-2 transition"
       :class="
         props.compact
-          ? 'border-white/10 bg-white/8 px-2 py-1 text-stone-200 hover:border-white/25 hover:bg-white/16'
-          : 'border-white/10 bg-white/4 px-2 py-1.5 text-stone-300 hover:border-white/25 hover:text-white'
+          ? 'border-[#2b3663] bg-[#131832] px-2 py-1 text-white shadow-[2px_2px_0_#04060f] hover:border-[#ffd60a]'
+          : 'border-[#2b3663] bg-[#161d3d] px-2.5 py-1.5 text-white shadow-[3px_3px_0_#04060f] hover:-translate-y-0.5 hover:border-[#ffd60a]'
       "
       title="Audio settings (Music & Sounds)"
     >
