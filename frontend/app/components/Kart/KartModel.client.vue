@@ -302,7 +302,7 @@ onBeforeRender(({ delta }) => {
     <!-- 1. Kart body models -->
     <TresGroup
       v-for="model in car.models"
-      :key="model.id"
+      :key="`${car.meta.id}-${model.id}`"
       :position="model.transform.pos"
       :quaternion="model.transform.rot"
       :scale="model.transform.scale"
@@ -349,7 +349,7 @@ onBeforeRender(({ delta }) => {
     <!-- 3. Wheels -->
     <TresGroup
       v-for="(wheel, idx) in car.wheels"
-      :key="wheel.id"
+      :key="`${car.meta.id}-${wheel.id}`"
       :position="wheel.transform.pos"
       :quaternion="wheel.transform.rot"
       :scale="wheel.transform.scale"

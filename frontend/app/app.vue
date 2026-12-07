@@ -61,8 +61,7 @@ useHead({
 });
 
 const title = "ECG Adventskalender – Türchen 7";
-const description =
-  "Hinter Türchen 7 des ECG Adventskalenders wartet eine geheime Überraschung. Hast du den Code?";
+const description = "Was mag sich hier wohl verbergen?! 👀";
 const ogImageUrl = computed(() => `${requestUrl.origin}/og.png`);
 const canonicalUrl = computed(() => `${requestUrl.origin}${route.fullPath}`);
 

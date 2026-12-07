@@ -145,7 +145,11 @@ export const AVATAR_FACES: AvatarFace[] = [
         "/sounds/sophia/sidekick.wav",
         "/sounds/sophia/look.wav",
       ],
-      wallCollision: ["/sounds/sophia/unstoppable.wav"],
+      wallCollision: [
+        "/sounds/sophia/unstoppable.wav",
+        "/sounds/sophia/kill.wav",
+        "/sounds/sophia/rampage.wav",
+      ],
     },
   },
   {

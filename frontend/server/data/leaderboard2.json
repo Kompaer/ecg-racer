@@ -1,0 +1,139 @@
+{
+  "tracks": {
+    "mario-circuit-prototype": {
+      "courseName": "Mario Circuit Prototype",
+      "bestTimes": [
+        {
+          "username": "Lars",
+          "timeMs": 30036,
+          "bestLapMs": 8467,
+          "kartId": "turbo-office-chair",
+          "faceId": "anastasia",
+          "date": "2026-11-03T18:01:42.221Z"
+        },
+        {
+          "username": "Me",
+          "timeMs": 46684,
+          "bestLapMs": 9801,
+          "kartId": "turbo-office-chair",
+          "faceId": "david",
+          "date": "2026-11-03T17:41:11.724Z"
+        }
+      ],
+      "bestLaps": [
+        {
+          "username": "Lars",
+          "timeMs": 7751,
+          "bestLapMs": 7751,
+          "kartId": "turbo-office-chair",
+          "faceId": "lars",
+          "date": "2026-11-03T17:57:45.656Z"
+        },
+        {
+          "username": "Myself",
+          "timeMs": 8101,
+          "bestLapMs": 8101,
+          "kartId": "rolling-warehouse-shelf",
+          "faceId": "david",
+          "date": "2026-11-03T17:41:11.724Z"
+        },
+        {
+          "username": "Me",
+          "timeMs": 9801,
+          "bestLapMs": 9801,
+          "kartId": "turbo-office-chair",
+          "faceId": "david",
+          "date": "2026-11-03T17:41:11.724Z"
+        }
+      ]
+    },
+    "course-mws18k47": {
+      "courseName": "LE_Test",
+      "bestTimes": [
+        {
+          "username": "Racer-471",
+          "timeMs": 44213,
+          "bestLapMs": 44213,
+          "kartId": "office-chair",
+          "faceId": "richard",
+          "date": "2026-12-07T01:05:42.905Z"
+        }
+      ],
+      "bestLaps": [
+        {
+          "username": "Racer-471",
+          "timeMs": 39717,
+          "bestLapMs": 39717,
+          "kartId": "office-chair",
+          "faceId": "david",
+          "date": "2026-12-07T00:08:21.221Z"
+        }
+      ]
+    }
+  },
+  "overall": [
+    {
+      "username": "Racer-471",
+      "races": 3,
+      "wins": 3,
+      "podiums": 3,
+      "points": 45,
+      "bestFinish": 1,
+      "faceId": "richard"
+    },
+    {
+      "username": "Lars",
+      "races": 2,
+      "wins": 2,
+      "podiums": 2,
+      "points": 30,
+      "bestFinish": 1,
+      "faceId": "anastasia"
+    },
+    {
+      "username": "Me",
+      "races": 1,
+      "wins": 1,
+      "podiums": 1,
+      "points": 15,
+      "bestFinish": 1,
+      "faceId": "david"
+    },
+    {
+      "username": "Other",
+      "races": 2,
+      "wins": 0,
+      "podiums": 0,
+      "points": 14,
+      "bestFinish": null,
+      "faceId": "david"
+    },
+    {
+      "username": "Myself",
+      "races": 1,
+      "wins": 0,
+      "podiums": 0,
+      "points": 6,
+      "bestFinish": null,
+      "faceId": "david"
+    },
+    {
+      "username": "Racer-690",
+      "races": 1,
+      "wins": 0,
+      "podiums": 0,
+      "points": 6,
+      "bestFinish": null,
+      "faceId": "sophia"
+    },
+    {
+      "username": "Racer-581",
+      "races": 1,
+      "wins": 0,
+      "podiums": 0,
+      "points": 6,
+      "bestFinish": null,
+      "faceId": "david"
+    }
+  ]
+}

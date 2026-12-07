@@ -3,7 +3,7 @@
   "meta": {
     "id": "course-mws18k47",
     "name": "Nachtschicht im LE",
-    "laps": 1,
+    "laps": 3,
     "gravity": [0, -9.81, 0],
     "updatedAt": "2026-12-07T01:03:01.279Z"
   },

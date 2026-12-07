@@ -44,10 +44,7 @@ import {
   sanitizeAvatarSelection,
 } from "~/types/avatar";
 import type { AvatarSelection, FaceSoundEvent } from "~/types/avatar";
-import {
-  DEFAULT_KART_ID,
-  createDefaultOfficeChairCar,
-} from "~/types/car";
+import { DEFAULT_KART_ID, createDefaultOfficeChairCar } from "~/types/car";
 import type { CarData } from "~/types/car";
 import { createDefaultCourse } from "~/types/course";
 import type { CourseData } from "~/types/course";
@@ -133,13 +130,8 @@ const raceHud = ref<PlaytestHudState>({
 const { lockVault } = useVaultAuth();
 const gameMusic = useGameMusic();
 const { playFaceSound } = useFaceSounds();
-const {
-  playCountdown,
-  playUiMove,
-  playUiSelect,
-  playUiTab,
-  playUiBack,
-} = useRaceAudio();
+const { playCountdown, playUiMove, playUiSelect, playUiTab, playUiBack } =
+  useRaceAudio();
 
 const handleLockVault = async () => {
   gameMusic.stop();
@@ -596,14 +588,11 @@ watch(
 );
 
 // Auto-dismiss victory ceremony if a new race starts or the player leaves the room
-watch(
-  [isInActiveRace, currentSessionId],
-  ([racing, sessionId]) => {
-    if (racing || !sessionId) {
-      ceremonyResults.value = null;
-    }
-  },
-);
+watch([isInActiveRace, currentSessionId], ([racing, sessionId]) => {
+  if (racing || !sessionId) {
+    ceremonyResults.value = null;
+  }
+});
 
 // Prepare course & all players' karts whenever a race starts
 watch(
@@ -901,20 +890,6 @@ const rankAccentClass = (rank: number) => {
             <ClientOnly>
               <AudioSettingsPopover />
             </ClientOnly>
-            <NuxtLink
-              to="/editor"
-              data-gp-item
-              class="rounded border border-white/10 bg-white/4 px-3 py-1.5 text-xs font-semibold tracking-wide text-stone-300 uppercase transition hover:border-white/25 hover:text-white"
-            >
-              Tracks
-            </NuxtLink>
-            <NuxtLink
-              to="/car-editor"
-              data-gp-item
-              class="rounded border border-white/10 bg-white/4 px-3 py-1.5 text-xs font-semibold tracking-wide text-stone-300 uppercase transition hover:border-white/25 hover:text-white"
-            >
-              Karts
-            </NuxtLink>
 
             <div
               v-if="isGamepadConnected"

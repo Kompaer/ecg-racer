@@ -82,13 +82,30 @@ export async function listStoredCars(): Promise<CarListSummary[]> {
 export async function getStoredCar(id: string): Promise<CarData | null> {
   await ensureCarsDir()
   const safeId = sanitizeId(id)
-  const filePath = path.join(CARS_DIR, `${safeId}.json`)
+  const directPath = path.join(CARS_DIR, `${safeId}.json`)
   try {
-    const raw = await fs.readFile(filePath, 'utf-8')
+    const raw = await fs.readFile(directPath, 'utf-8')
     return JSON.parse(raw) as CarData
   } catch {
-    return null
+    // Fallback: match by `meta.id` inside any .json file (e.g. shelf.json with meta.id "office-shelf")
   }
+
+  const entries = await fs.readdir(CARS_DIR)
+  for (const entry of entries) {
+    if (!entry.endsWith('.json')) continue
+    try {
+      const raw = await fs.readFile(path.join(CARS_DIR, entry), 'utf-8')
+      const data = JSON.parse(raw) as CarData
+      const fileStem = sanitizeId(entry.replace(/\.json$/, ''))
+      const metaId = data.meta?.id ? sanitizeId(data.meta.id) : ''
+      if (metaId === safeId || fileStem === safeId) {
+        return data
+      }
+    } catch {
+      // Skip malformed JSON files
+    }
+  }
+  return null
 }
 
 export async function saveStoredCar(car: CarData): Promise<CarData> {
@@ -129,6 +146,23 @@ export async function deleteStoredCar(id: string): Promise<boolean> {
     await fs.unlink(filePath)
     return true
   } catch {
-    return false
+    // Fallback: find file whose meta.id matches safeId
   }
+
+  const entries = await fs.readdir(CARS_DIR)
+  for (const entry of entries) {
+    if (!entry.endsWith('.json')) continue
+    try {
+      const fullPath = path.join(CARS_DIR, entry)
+      const raw = await fs.readFile(fullPath, 'utf-8')
+      const data = JSON.parse(raw) as CarData
+      if (data.meta?.id && sanitizeId(data.meta.id) === safeId) {
+        await fs.unlink(fullPath)
+        return true
+      }
+    } catch {
+      // Skip malformed JSON files
+    }
+  }
+  return false
 }

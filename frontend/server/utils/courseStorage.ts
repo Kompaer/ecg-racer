@@ -81,8 +81,25 @@ export async function getStoredCourse(id: string): Promise<CourseData | null> {
     const raw = await fs.readFile(filePath, 'utf-8')
     return JSON.parse(raw) as CourseData
   } catch {
-    return null
+    // Fallback: match by `meta.id` inside any .json file
   }
+
+  const entries = await fs.readdir(COURSES_DIR)
+  for (const entry of entries) {
+    if (!entry.endsWith('.json')) continue
+    try {
+      const raw = await fs.readFile(path.join(COURSES_DIR, entry), 'utf-8')
+      const data = JSON.parse(raw) as CourseData
+      const fileStem = sanitizeId(entry.replace(/\.json$/, ''))
+      const metaId = data.meta?.id ? sanitizeId(data.meta.id) : ''
+      if (metaId === safeId || fileStem === safeId) {
+        return data
+      }
+    } catch {
+      // Skip malformed JSON files
+    }
+  }
+  return null
 }
 
 export async function saveStoredCourse(course: CourseData): Promise<CourseData> {
