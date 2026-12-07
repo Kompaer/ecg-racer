@@ -2,14 +2,10 @@
   "version": 1,
   "meta": {
     "id": "course-mws18k47",
-    "name": "LE_Test",
-    "laps": 3,
-    "gravity": [
-      0,
-      -9.81,
-      0
-    ],
-    "updatedAt": "2026-12-07T00:05:50.729Z"
+    "name": "Nachtschicht im LE",
+    "laps": 1,
+    "gravity": [0, -9.81, 0],
+    "updatedAt": "2026-12-07T01:03:01.279Z"
   },
   "meshes": [
     {
@@ -19,22 +15,9 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [
-          0,
-          -200,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          4,
-          4,
-          4
-        ]
+        "pos": [0, -200, 0],
+        "rot": [0, 0, 0, 1],
+        "scale": [4, 4, 4]
       }
     },
     {
@@ -44,22 +27,9 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [
-          0,
-          0,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          4,
-          4,
-          4
-        ]
+        "pos": [0, 0, 0],
+        "rot": [0, 0, 0, 1],
+        "scale": [4, 4, 4]
       }
     },
     {
@@ -69,22 +39,9 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [
-          0,
-          0,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          4,
-          4,
-          4
-        ]
+        "pos": [0, 0, 0],
+        "rot": [0, 0, 0, 1],
+        "scale": [4, 4, 4]
       }
     },
     {
@@ -94,22 +51,9 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [
-          0,
-          0,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          4,
-          4,
-          4
-        ]
+        "pos": [0, 0, 0],
+        "rot": [0, 0, 0, 1],
+        "scale": [4, 4, 4]
       }
     },
     {
@@ -119,22 +63,9 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [
-          0,
-          0,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          4,
-          4,
-          4
-        ]
+        "pos": [0, 0, 0],
+        "rot": [0, 0, 0, 1],
+        "scale": [4, 4, 4]
       }
     },
     {
@@ -144,22 +75,21 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [
-          0,
-          0,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          4,
-          4,
-          4
-        ]
+        "pos": [0, 0, 0],
+        "rot": [0, 0, 0, 1],
+        "scale": [4, 4, 4]
+      }
+    },
+    {
+      "id": "mes_mxckfrvu_qhi",
+      "name": "LowerFloor (Copy) (Copy) (Copy) (Copy)",
+      "file": "/models/le_random_COMP.glb",
+      "primitive": "box",
+      "color": "#475569",
+      "transform": {
+        "pos": [0, 0, 0],
+        "rot": [0, 0, 0, 1],
+        "scale": [4, 4, 4]
       }
     }
   ],
@@ -171,22 +101,9 @@
       "isSensor": true,
       "outOfBounds": true,
       "transform": {
-        "pos": [
-          0,
-          -55,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          300,
-          2,
-          300
-        ]
+        "pos": [0, -55, 0],
+        "rot": [0, 0, 0, 1],
+        "scale": [300, 2, 300]
       },
       "physics": {
         "surface": "out_of_bounds",
@@ -196,11 +113,7 @@
       },
       "boost": {
         "enabled": false,
-        "direction": [
-          0,
-          0,
-          -1
-        ],
+        "direction": [0, 0, -1],
         "strength": 0,
         "duration": 0,
         "useLocalForward": true
@@ -214,22 +127,9 @@
       "isSensor": false,
       "outOfBounds": false,
       "transform": {
-        "pos": [
-          0,
-          0,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          4,
-          4,
-          4
-        ]
+        "pos": [0, 0, 0],
+        "rot": [0, 0, 0, 1],
+        "scale": [4, 4, 4]
       },
       "physics": {
         "surface": "wall",
@@ -239,11 +139,7 @@
       },
       "boost": {
         "enabled": false,
-        "direction": [
-          0,
-          0,
-          -1
-        ],
+        "direction": [0, 0, -1],
         "strength": 0,
         "duration": 0,
         "useLocalForward": true
@@ -258,22 +154,9 @@
       "order": 0,
       "isFinishLine": true,
       "transform": {
-        "pos": [
-          3,
-          2.5,
-          -36
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          16,
-          5,
-          2
-        ]
+        "pos": [3, 2.5, -36],
+        "rot": [0, 0, 0, 1],
+        "scale": [16, 5, 2]
       }
     },
     {
@@ -282,22 +165,9 @@
       "order": 1,
       "isFinishLine": false,
       "transform": {
-        "pos": [
-          -57.4959,
-          6,
-          -39.9988
-        ],
-        "rot": [
-          0,
-          0.7071,
-          0,
-          0.7071
-        ],
-        "scale": [
-          16,
-          14,
-          2
-        ]
+        "pos": [-57.4959, 6, -39.9988],
+        "rot": [0, 0.7071, 0, 0.7071],
+        "scale": [16, 14, 2]
       }
     },
     {
@@ -306,22 +176,9 @@
       "order": 2,
       "isFinishLine": false,
       "transform": {
-        "pos": [
-          -36,
-          -10.5,
-          -59.5
-        ],
-        "rot": [
-          0,
-          1,
-          0,
-          0
-        ],
-        "scale": [
-          6.5,
-          8,
-          2
-        ]
+        "pos": [-36, -10.5, -59.5],
+        "rot": [0, 1, 0, 0],
+        "scale": [6.5, 8, 2]
       }
     }
   ],
@@ -331,22 +188,9 @@
       "name": "Grid 1",
       "gridIndex": 0,
       "transform": {
-        "pos": [
-          3.5,
-          0,
-          -25.5
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
+        "pos": [3.5, 0, -25.5],
+        "rot": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
       }
     },
     {
@@ -354,22 +198,9 @@
       "name": "Grid 2",
       "gridIndex": 1,
       "transform": {
-        "pos": [
-          6.5,
-          0,
-          -23
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
+        "pos": [6.5, 0, -23],
+        "rot": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
       }
     },
     {
@@ -377,22 +208,9 @@
       "name": "Grid 1 (Copy)",
       "gridIndex": 2,
       "transform": {
-        "pos": [
-          3.5,
-          0,
-          -20.5
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
+        "pos": [3.5, 0, -20.5],
+        "rot": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
       }
     },
     {
@@ -400,22 +218,9 @@
       "name": "Grid 4",
       "gridIndex": 3,
       "transform": {
-        "pos": [
-          6.5,
-          0,
-          -17.5
-        ],
-        "rot": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
+        "pos": [6.5, 0, -17.5],
+        "rot": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
       }
     }
   ]

@@ -296,6 +296,55 @@ export function useRaceAudio() {
     playTone(420, 260, 0.075, 'triangle', 0.085)
   }
 
+  /** Ceremonial podium reveal slam & brass fanfare (3rd -> 2nd -> 1st Champion!). */
+  const playPodiumStep = (rank: 1 | 2 | 3) => {
+    if (isMuted.value) return
+    if (rank === 3) {
+      playTone(130, 58, 0.16, 'sine', 0.24, 0)
+      ;[392, 493.88, 587.33].forEach((f, i) => {
+        playTone(f, f * 1.005, 0.22, 'triangle', 0.12, 0.04 + i * 0.05)
+      })
+      return
+    }
+    if (rank === 2) {
+      playTone(145, 55, 0.2, 'sine', 0.28, 0)
+      ;[440, 554.37, 659.25, 880].forEach((f, i) => {
+        playTone(f, f * 1.005, 0.26, 'triangle', 0.13, 0.04 + i * 0.045)
+      })
+      return
+    }
+    // 1ST PLACE CHAMPION DETONATION!
+    playTone(135, 36, 0.45, 'sine', 0.36, 0)
+    playTone(293.66, 293.66, 0.85, 'sawtooth', 0.11, 0.02)
+    ;[587.33, 739.99, 880, 1174.66, 1479.98, 1760].forEach((f, i) => {
+      playTone(f, f * 1.004, 0.72, i < 3 ? 'sawtooth' : 'triangle', i < 3 ? 0.11 : 0.12, 0.04 + i * 0.045)
+    })
+  }
+
+  /** Crisp celebratory firework / confetti cannon pop. */
+  const playFireworkPop = () => {
+    if (isMuted.value) return
+    const audio = ensureContext()
+    if (!audio || !masterGain || !noiseBuffer) return
+    const now = audio.currentTime
+    playTone(220, 75, 0.09, 'sine', 0.14, 0)
+    const src = audio.createBufferSource()
+    src.buffer = noiseBuffer
+    const filter = audio.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(1900 + Math.random() * 1400, now)
+    filter.Q.value = 1.4
+    const gain = audio.createGain()
+    gain.gain.setValueAtTime(0.001, now)
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24)
+    src.connect(filter)
+    filter.connect(gain)
+    gain.connect(masterGain)
+    src.start(now)
+    src.stop(now + 0.26)
+  }
+
   const dispose = () => {
     try {
       engineOsc1?.stop()
@@ -336,6 +385,8 @@ export function useRaceAudio() {
     playUiMove,
     playUiSelect,
     playUiTab,
-    playUiBack
+    playUiBack,
+    playPodiumStep,
+    playFireworkPop
   }
 }

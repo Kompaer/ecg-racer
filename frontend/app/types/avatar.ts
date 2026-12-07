@@ -63,31 +63,24 @@ export const AVATAR_MATERIALS = {
 
 export const AVATAR_FACES: AvatarFace[] = [
   {
-    id: "david",
-    name: "David",
-    texture: "/avatars/faces/david.png",
+    id: "maic",
+    name: "Masuch",
+    texture: "/avatars/faces/maic.png",
     sounds: {
-      select: ["/sounds/david/whaa.mp3", "/sounds/david/proud.mp3"],
-      wallCollision: [
-        "/sounds/vera/yummy.mp3",
-        "/sounds/david/whaa.mp3",
-        "/sounds/david/insecure.mp3",
-        "/sounds/david/hit.mp3",
-        "/sounds/david/shame.mp3",
+      select: [
+        "/sounds/maic/milk.wav",
+        "/sounds/maic/hanging.wav",
+        "/sounds/maic/sheriff.wav",
+        "/sounds/maic/pony.wav",
       ],
-      // e.g. raceStart: '/sounds/david/lets-go.mp3',
-      //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
+      wallCollision: [
+        "/sounds/maic/fire.wav",
+        "/sounds/maic/suiii.wav",
+        "/sounds/maic/hyaa.wav",
+      ],
     },
   },
-  {
-    id: "lars",
-    name: "Lars",
-    texture: "/avatars/faces/lars.png",
-    sounds: {
-      // e.g. raceStart: '/sounds/david/lets-go.mp3',
-      //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
-    },
-  },
+
   {
     id: "marius",
     name: "Marius",
@@ -98,6 +91,27 @@ export const AVATAR_FACES: AvatarFace[] = [
         "/sounds/marius/proud.mp3",
         "/sounds/marius/fear.mp3",
         "/sounds/marius/failure.mp3",
+        "/sounds/marius/adoption.mp3",
+      ],
+      wallCollision: [
+        "/sounds/marius/shame.mp3",
+        "/sounds/marius/too_much.mp3",
+        "/sounds/marius/too_much_2.mp3",
+        "/sounds/marius/eww.mp3",
+        "/sounds/marius/bye.mp3",
+      ],
+    },
+  },
+  {
+    id: "julius",
+    name: "Julius",
+    texture: "/avatars/faces/julius.png",
+    sounds: {
+      select: ["/sounds/julius/yes.wav", "/sounds/julius/weapons.wav"],
+      wallCollision: [
+        "/sounds/julius/death.wav",
+        "/sounds/julius/come.wav",
+        "/sounds/julius/who.wav",
       ],
     },
   },
@@ -106,12 +120,18 @@ export const AVATAR_FACES: AvatarFace[] = [
     name: "Vera",
     texture: "/avatars/faces/vera.png",
     sounds: {
-      select: ["/sounds/vera/yummy.mp3", "/sounds/vera/can_do.mp3"],
+      select: [
+        "/sounds/vera/yummy.mp3",
+        "/sounds/vera/can_do.mp3",
+        "/sounds/vera/bla2.mp3",
+        "/sounds/vera/cannot.mp3",
+      ],
       wallCollision: [
         "/sounds/vera/yummy.mp3",
         "/sounds/vera/bla.mp3",
         "/sounds/vera/hehe.mp3",
         "/sounds/vera/bye.mp3",
+        "/sounds/vera/eww.mp3",
       ],
     },
   },
@@ -120,8 +140,12 @@ export const AVATAR_FACES: AvatarFace[] = [
     name: "Sophia",
     texture: "/avatars/faces/sophia.png",
     sounds: {
-      // e.g. raceStart: '/sounds/david/lets-go.mp3',
-      //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
+      select: [
+        "/sounds/sophia/bastards.wav",
+        "/sounds/sophia/sidekick.wav",
+        "/sounds/sophia/look.wav",
+      ],
+      wallCollision: ["/sounds/sophia/unstoppable.wav"],
     },
   },
   {
@@ -129,24 +153,36 @@ export const AVATAR_FACES: AvatarFace[] = [
     name: "Richard",
     texture: "/avatars/faces/richard.png",
     sounds: {
-      // e.g. raceStart: '/sounds/david/lets-go.mp3',
-      //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
+      select: ["/sounds/richard/grade_20.mp3", "/sounds/richard/baloon.mp3"],
+      wallCollision: ["/sounds/richard/steer.mp3"],
     },
   },
   {
-    id: "maic",
-    name: "Masuch",
-    texture: "/avatars/faces/maic.png",
+    id: "lars",
+    name: "Lars",
+    texture: "/avatars/faces/lars.png",
     sounds: {
-      // e.g. raceStart: '/sounds/david/lets-go.mp3',
-      //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
+      select: ["/sounds/lars/67.mp3", "/sounds/lars/mayo.mp3"],
+      wallCollision: ["/sounds/lars/bye.mp3", "/sounds/lars/knock.mp3"],
     },
   },
   {
-    id: "julius",
-    name: "Julius",
-    texture: "/avatars/faces/julius.png",
+    id: "david",
+    name: "David",
+    texture: "/avatars/faces/david.png",
     sounds: {
+      select: [
+        "/sounds/david/proud.mp3",
+        "/sounds/david/insecure2.mp3",
+        "/sounds/david/cola.mp3",
+      ],
+      wallCollision: [
+        "/sounds/david/whaa.mp3",
+        "/sounds/david/insecure.mp3",
+        "/sounds/david/hit.mp3",
+        "/sounds/david/child.mp3",
+        "/sounds/david/shame.mp3",
+      ],
       // e.g. raceStart: '/sounds/david/lets-go.mp3',
       //      win: ['/sounds/david/win1.mp3', '/sounds/david/win2.mp3']
     },

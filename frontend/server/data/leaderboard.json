@@ -52,11 +52,11 @@
       "bestTimes": [
         {
           "username": "Racer-471",
-          "timeMs": 135340,
-          "bestLapMs": 39717,
+          "timeMs": 44213,
+          "bestLapMs": 44213,
           "kartId": "office-chair",
-          "faceId": "david",
-          "date": "2026-12-07T00:08:21.221Z"
+          "faceId": "richard",
+          "date": "2026-12-07T01:05:42.905Z"
         }
       ],
       "bestLaps": [
@@ -72,6 +72,15 @@
     }
   },
   "overall": [
+    {
+      "username": "Racer-471",
+      "races": 3,
+      "wins": 3,
+      "podiums": 3,
+      "points": 45,
+      "bestFinish": 1,
+      "faceId": "richard"
+    },
     {
       "username": "Lars",
       "races": 2,
@@ -91,15 +100,6 @@
       "faceId": "david"
     },
     {
-      "username": "Racer-471",
-      "races": 1,
-      "wins": 1,
-      "podiums": 1,
-      "points": 15,
-      "bestFinish": 1,
-      "faceId": "david"
-    },
-    {
       "username": "Other",
       "races": 2,
       "wins": 0,
@@ -110,6 +110,24 @@
     },
     {
       "username": "Myself",
+      "races": 1,
+      "wins": 0,
+      "podiums": 0,
+      "points": 6,
+      "bestFinish": null,
+      "faceId": "david"
+    },
+    {
+      "username": "Racer-690",
+      "races": 1,
+      "wins": 0,
+      "podiums": 0,
+      "points": 6,
+      "bestFinish": null,
+      "faceId": "sophia"
+    },
+    {
+      "username": "Racer-581",
       "races": 1,
       "wins": 0,
       "podiums": 0,

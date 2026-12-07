@@ -32,6 +32,7 @@ import type { PlaytestHudState } from "~/components/CourseEditor/CoursePlaytest.
 import KartPreview from "~/components/Kart/KartPreview.client.vue";
 import RaceJuiceOverlay from "~/components/Race/RaceJuiceOverlay.client.vue";
 import TouchControlsOverlay from "~/components/Race/TouchControlsOverlay.client.vue";
+import VictoryCeremonyOverlay from "~/components/Race/VictoryCeremonyOverlay.client.vue";
 import AudioSettingsPopover from "~/components/Audio/AudioSettingsPopover.client.vue";
 import {
   AVATAR_FACES,
@@ -51,6 +52,7 @@ import type { CarData } from "~/types/car";
 import { createDefaultCourse } from "~/types/course";
 import type { CourseData } from "~/types/course";
 import { formatRaceTime, ordinal } from "~/types/race";
+import type { RaceResults } from "~/types/race";
 import { preloadAssets } from "~/utils/gltfCache";
 
 interface CourseListSummary {
@@ -111,6 +113,7 @@ const preparedRaceId = ref<string | null>(null);
 const leaderboardTab = ref<"overall" | "tracks">("overall");
 const leaderboardCourseFilter = ref("mario-circuit-prototype");
 const showLobbyCustomizer = ref(false);
+const ceremonyResults = ref<RaceResults | null>(null);
 
 const raceHud = ref<PlaytestHudState>({
   lap: 1,
@@ -227,6 +230,7 @@ const isInActiveRace = computed(() => {
 });
 
 const desiredMusicMode = computed(() => {
+  if (ceremonyResults.value) return "finish" as const;
   if (!currentSessionId.value) return "menu" as const;
   if (roomPhase.value === "lobby") return "lobby" as const;
   if (isInActiveRace.value) {
@@ -277,7 +281,7 @@ const cycleHomeTab = (delta: number) => {
 };
 
 const { isGamepadConnected, gamepadName, activeInputMode } = useGamepadMenuNav({
-  enabled: () => !isInActiveRace.value,
+  enabled: () => !isInActiveRace.value && !ceremonyResults.value,
   containerRef: menuRootRef,
   onMove: () => {
     playUiMove();
@@ -560,19 +564,25 @@ watch(
   { immediate: true },
 );
 
-// Play win/lose sound when race results arrive
+// Launch epic animated player-face podium ceremony when fresh race results arrive
 watch(
   () => room.value?.lastResults?.raceId,
   (raceId, prevRaceId) => {
     if (!raceId || raceId === prevRaceId || !room.value?.lastResults) return;
-    const myEntry = room.value.lastResults.entries.find(
-      (e) => e.playerId === myPeerId.value,
-    );
-    if (myEntry) {
-      recordAndPlayFaceSound(
-        myEntry.avatar.faceId,
-        myEntry.position === 1 ? "win" : "lose",
-      );
+    const isFreshFinish =
+      Date.now() - (room.value.lastResults.finishedAt || 0) < 20_000;
+    if (isFreshFinish) {
+      ceremonyResults.value = room.value.lastResults;
+    }
+  },
+);
+
+// Auto-dismiss victory ceremony if a new race starts or the player leaves the room
+watch(
+  [isInActiveRace, currentSessionId],
+  ([racing, sessionId]) => {
+    if (racing || !sessionId) {
+      ceremonyResults.value = null;
     }
   },
 );
@@ -2033,9 +2043,21 @@ const rankAccentClass = (rank: number) => {
                 Race Results &mdash; {{ room.lastResults.courseName }}
               </h2>
             </div>
-            <span class="font-mono-num text-xs font-bold text-[#f5b700]">
-              {{ room.lastResults.laps }} LAPS
-            </span>
+            <div class="flex items-center gap-2.5">
+              <button
+                type="button"
+                data-gp-item
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded border border-[#f5b700]/45 bg-[#f5b700]/14 px-2.5 py-1 font-mono text-[11px] font-bold tracking-wider text-[#f5b700] uppercase transition hover:bg-[#f5b700]/24"
+                title="Replay victory podium animation"
+                @click="ceremonyResults = room.lastResults"
+              >
+                <UIcon name="i-lucide-trophy" class="size-3.5" />
+                <span>Podium</span>
+              </button>
+              <span class="font-mono-num text-xs font-bold text-[#f5b700]">
+                {{ room.lastResults.laps }} LAPS
+              </span>
+            </div>
           </div>
 
           <div class="overflow-x-auto px-4 py-2">
@@ -2906,5 +2928,21 @@ const rankAccentClass = (rank: number) => {
         </ClientOnly>
       </template>
     </div>
+
+    <!-- =================================================================== -->
+    <!-- 5. EPIC POST-RACE PLAYER-FACE PODIUM VICTORY CEREMONY OVERLAY       -->
+    <!-- =================================================================== -->
+    <ClientOnly>
+      <Transition name="fade">
+        <VictoryCeremonyOverlay
+          v-if="ceremonyResults"
+          :key="ceremonyResults.raceId"
+          :results="ceremonyResults"
+          :my-peer-id="myPeerId"
+          :car-name-by-id="carNameById"
+          @close="ceremonyResults = null"
+        />
+      </Transition>
+    </ClientOnly>
   </div>
 </template>

@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: registry.manic.vision/ecg-racer:latest
     container_name: ecg-racer
     restart: unless-stopped
     env_file:
