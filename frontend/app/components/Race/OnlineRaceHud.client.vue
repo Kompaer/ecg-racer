@@ -10,9 +10,10 @@ import TouchControlsOverlay from '~/components/Race/TouchControlsOverlay.client.
 import type { PlaytestHudState } from '~/components/CourseEditor/CoursePlaytest.client.vue'
 import { useUserSettings } from '~/composables/useUserSettings'
 import { animatePop, animateSlam } from '~/utils/uiMotion'
-import { formatRaceTime, ordinal } from '~/types/race'
+import { formatMmsHoldTime, formatRaceTime, ordinal } from '~/types/race'
 import { getItemDefinition } from '~/types/items'
 import type { RaceFeedEvent, RaceSpeedClass } from '~/types/items'
+import type { GameModeId, MmsKlausurState } from '~/types/gameModes'
 import type { GhostRecording } from '~/types/ghost'
 import type { CourseData } from '~/types/course'
 
@@ -32,6 +33,10 @@ const props = withDefaults(
     isTouchHudVisible: boolean
     speedClass?: RaceSpeedClass
     mirrored?: boolean
+    gameMode?: GameModeId
+    mmsState?: MmsKlausurState | null
+    mmsHolderName?: string | null
+    myPlayerId?: string | null
     raceEvents?: RaceFeedEvent[]
     activeGhost?: GhostRecording | null
   }>(),
@@ -39,6 +44,10 @@ const props = withDefaults(
     course: null,
     speedClass: '100cc',
     mirrored: false,
+    gameMode: 'grand_prix',
+    mmsState: null,
+    mmsHolderName: null,
+    myPlayerId: null,
     raceEvents: () => [],
     activeGhost: null
   }
@@ -56,6 +65,25 @@ const positionBadgeRef = ref<HTMLElement | null>(null)
 
 const heldItemDef = computed(() => getItemDefinition(props.raceHud.heldItemId))
 const { showMinimap, showEventFeed, reducedFlash, speedUnitLabel, formatSpeedValue } = useUserSettings()
+
+const myMmsHoldMs = computed(() => {
+  if (!props.mmsState || !props.myPlayerId) return 0
+  return props.mmsState.holdTimeByPlayerId?.[props.myPlayerId] ?? 0
+})
+
+const myMmsRank = computed(() => {
+  if (!props.mmsState || !props.myPlayerId) return 1
+  const entries = Object.entries(props.mmsState.holdTimeByPlayerId || {})
+  if (entries.length === 0) return 1
+  entries.sort((a, b) => a[1] - b[1])
+  const idx = entries.findIndex(([id]) => id === props.myPlayerId)
+  return idx >= 0 ? idx + 1 : 1
+})
+
+const mmsTotalPlayers = computed(() => {
+  const count = Object.keys(props.mmsState?.holdTimeByPlayerId || {}).length
+  return Math.max(1, count || props.raceHud.totalRacers || 1)
+})
 
 watch(
   () => props.countdownLabel,
@@ -176,9 +204,9 @@ watch(
     </div>
   </div>
 
-  <!-- Active Solo Ghost Racer Target Pill -->
+  <!-- Active Solo Ghost Racer Target Pill (Grand Prix only) -->
   <div
-    v-if="activeGhost"
+    v-if="activeGhost && gameMode !== 'mms_klausur'"
     class="pointer-events-none fixed top-16 left-4 z-40 flex items-center gap-2 border-2 border-[#00e5ff] bg-[#0e1228]/92 px-3 py-1 font-mono text-[11px] font-black text-[#00e5ff] shadow-[4px_4px_0_#04060f]"
   >
     <UIcon
@@ -198,8 +226,75 @@ watch(
     Finishing in {{ Math.ceil(raceEndRemainingMs / 1000) }}s
   </div>
 
-  <!-- Top-Right: Position / Lap / Clock Telemetry -->
-  <div class="pointer-events-none fixed top-4 right-4 z-40 flex items-stretch overflow-hidden border-2 border-[#04060f] bg-[#0e1228] shadow-[5px_5px_0_#04060f]">
+  <!-- MMS-Klausur (Campus Tag) Live Match Banner -->
+  <div
+    v-if="gameMode === 'mms_klausur' && mmsState"
+    class="pointer-events-none fixed top-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 border-2 border-[#04060f] px-4 py-1.5 shadow-[5px_5px_0_#04060f]"
+    :class="
+      mmsState.holderId === myPlayerId
+        ? 'animate-pulse bg-[#ff2e63] text-white'
+        : 'bg-[#0e1228]/95 text-white'
+    "
+  >
+    <UIcon
+      name="i-lucide-flame"
+      class="size-5 shrink-0 text-[#ffd60a]"
+    />
+    <div class="leading-tight">
+      <div class="font-mono text-[9px] font-black tracking-widest uppercase">
+        {{ mmsState.holderId === myPlayerId ? 'DU HAST DIE MMS-KLAUSUR! RAMME JEMANDEN!' : 'MMS-KLAUSUR TRÄGER:' }}
+      </div>
+      <div class="font-display text-lg font-black tracking-wide uppercase italic">
+        {{ mmsState.holderId === myPlayerId ? `FUSE: ${Math.ceil(mmsState.fuseRemainingMs / 1000)}s` : `${mmsHolderName || 'Rival'} (${Math.ceil(mmsState.fuseRemainingMs / 1000)}s)` }}
+      </div>
+    </div>
+    <div class="border-l-2 border-white/20 pl-3 text-right">
+      <div class="font-mono text-[8px] font-black uppercase opacity-80">
+        ZEIT
+      </div>
+      <div class="font-mono-num text-base font-black text-[#ffd60a]">
+        {{ Math.ceil(mmsState.remainingMs / 1000) }}s
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right: MMS-Klausur Hold Telemetry OR Standard Race Position / Lap / Clock -->
+  <div
+    v-if="gameMode === 'mms_klausur'"
+    class="pointer-events-none fixed top-4 right-4 z-40 flex items-stretch overflow-hidden border-2 border-[#04060f] bg-[#0e1228] shadow-[5px_5px_0_#04060f]"
+  >
+    <div
+      class="flex flex-col items-center justify-center border-r-2 border-[#04060f] px-3.5 py-2"
+      :class="
+        mmsState?.holderId === myPlayerId
+          ? 'bg-[#ff2e63] text-white'
+          : 'bg-[#4ade80] text-[#090b1a]'
+      "
+    >
+      <span class="font-display text-2xl leading-none font-black italic">
+        {{ ordinal(myMmsRank) }}
+      </span>
+      <span class="font-mono-num text-[9px] font-black uppercase opacity-85">
+        OF {{ mmsTotalPlayers }}
+      </span>
+    </div>
+
+    <div class="flex items-center px-3.5 py-2">
+      <div>
+        <span class="block font-mono text-[9px] font-extrabold tracking-widest text-[#ff2e63] uppercase">
+          {{ mmsState?.holderId === myPlayerId ? 'DU BIST ES!' : 'GEHALTEN' }}
+        </span>
+        <span class="font-mono-num text-xl leading-none font-black text-white">
+          {{ formatMmsHoldTime(myMmsHoldMs) }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div
+    v-else
+    class="pointer-events-none fixed top-4 right-4 z-40 flex items-stretch overflow-hidden border-2 border-[#04060f] bg-[#0e1228] shadow-[5px_5px_0_#04060f]"
+  >
     <div
       ref="positionBadgeRef"
       class="flex flex-col items-center justify-center border-r-2 border-[#04060f] bg-[#ffd60a] px-4 py-2 text-[#090b1a]"

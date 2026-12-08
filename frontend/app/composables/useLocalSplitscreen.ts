@@ -1,9 +1,10 @@
-import { ref, onUnmounted } from 'vue'
+import { computed, ref, onUnmounted } from 'vue'
 import type { Ref } from 'vue'
 import type {
   LocalPlayerConfig,
   LocalPlayerHudState
 } from '~/components/CourseEditor/LocalSplitscreenPlaytest.client.vue'
+import type { AiBotConfig } from '~/components/Race/AiBotKarts.client.vue'
 import type { LocalCupStanding } from '~/components/Race/LocalSplitscreenSetup.client.vue'
 import { LOCAL_CONTROL_BINDINGS } from '~/composables/useCarControls'
 import type { ControlBinding } from '~/composables/useCarControls'
@@ -20,6 +21,8 @@ import type { CarData } from '~/types/car'
 import type { CourseData } from '~/types/course'
 import type { RaceResults } from '~/types/race'
 import type { RaceSpeedClass } from '~/types/items'
+import { AI_BOT_PRESETS } from '~/types/gameModes'
+import type { ChaosRuleId, GameModeId } from '~/types/gameModes'
 import { loadAndPreloadRaceAssets } from '~/utils/raceAssetLoader'
 
 export const LOCAL_PLAYER_COLORS = ['#ffd60a', '#ff2e63', '#00e5ff', '#4ade80'] as const
@@ -70,6 +73,36 @@ export function useLocalSplitscreen(options: UseLocalSplitscreenOptions) {
   const localSplitLayout2P = ref<'horizontal' | 'vertical'>('horizontal')
   const localSpeedClass = ref<RaceSpeedClass>('100cc')
   const localMirrored = ref(false)
+  const localGameMode = ref<GameModeId>('grand_prix')
+  const localChaosRules = ref<ChaosRuleId[]>([])
+  const localBotCount = ref(0)
+
+  const localBots = computed<AiBotConfig[]>(() => {
+    const count = Math.max(0, Math.min(5, localBotCount.value))
+    const baseGrid = localPlayers.value.length
+    const list: AiBotConfig[] = []
+    for (let i = 0; i < count; i++) {
+      const preset = AI_BOT_PRESETS[i % AI_BOT_PRESETS.length]!
+      list.push({
+        id: `local-bot-${i + 1}`,
+        name: preset.name,
+        kartId: preset.kartId,
+        avatar: { faceId: preset.faceId, suitComboId: preset.suitComboId },
+        gridIndex: baseGrid + i,
+        skill: preset.skill
+      })
+    }
+    return list
+  })
+
+  function toggleLocalChaosRule(rule: ChaosRuleId) {
+    options.onPlayUiSelect()
+    if (localChaosRules.value.includes(rule)) {
+      localChaosRules.value = localChaosRules.value.filter(r => r !== rule)
+    } else {
+      localChaosRules.value = [...localChaosRules.value, rule]
+    }
+  }
   const localRaceActive = ref(false)
   const localRaceId = ref('local-race-1')
   const localCanDrive = ref(false)
@@ -271,6 +304,12 @@ export function useLocalSplitscreen(options: UseLocalSplitscreenOptions) {
     clearTimers()
     lastLocalRaceResults.value = results
 
+    // MMS-Klausur is a standalone minigame graded by survival hold time — do not add GP Cup points!
+    if (results.gameMode === 'mms_klausur') {
+      options.onShowCeremony(results)
+      return
+    }
+
     const byId = new Map(localCupStandings.value.map(s => [s.playerId, { ...s }]))
     for (const entry of results.entries) {
       const cfg = localPlayers.value.find(p => p.id === entry.playerId)
@@ -315,6 +354,11 @@ export function useLocalSplitscreen(options: UseLocalSplitscreenOptions) {
     localSplitLayout2P,
     localSpeedClass,
     localMirrored,
+    localGameMode,
+    localChaosRules,
+    localBotCount,
+    localBots,
+    toggleLocalChaosRule,
     localRaceActive,
     localRaceId,
     localCanDrive,

@@ -18,16 +18,27 @@ import type { AvatarSelection } from '~/types/avatar'
 const props = defineProps<{
   avatar: AvatarSelection
   src?: string
+  bigHead?: boolean
 }>()
 
 const containerRef = shallowRef<THREE.Group | null>(null)
 const isLoaded = shallowRef(false)
 
 let currentScene: THREE.Object3D | null = null
+let headBones: THREE.Object3D[] = []
 let ownedMaterials: THREE.Material[] = []
 let materialsByName = new Map<string, THREE.MeshStandardMaterial[]>()
 let loadToken = 0
 let faceToken = 0
+
+const BIG_HEAD_SCALE = 2.45
+
+const applyHeadScale = () => {
+  const s = props.bigHead ? BIG_HEAD_SCALE : 1
+  for (const bone of headBones) {
+    bone.scale.set(s, s, s)
+  }
+}
 
 const disposeCurrent = () => {
   if (currentScene && containerRef.value) {
@@ -35,6 +46,7 @@ const disposeCurrent = () => {
   }
   for (const mat of ownedMaterials) mat.dispose()
   ownedMaterials = []
+  headBones = []
   materialsByName = new Map()
   currentScene = null
   isLoaded.value = false
@@ -83,6 +95,9 @@ const load = async (url: string) => {
     const cloneMap = new Map<THREE.Material, THREE.Material>()
 
     cloned.traverse((child) => {
+      if (/(^|:)head$/i.test(child.name)) {
+        headBones.push(child)
+      }
       if (!(child instanceof THREE.Mesh)) return
       child.castShadow = true
       child.receiveShadow = true
@@ -113,6 +128,7 @@ const load = async (url: string) => {
     containerRef.value.add(cloned)
     isLoaded.value = true
     applySuitColors()
+    applyHeadScale()
     await applyFace()
   } catch (error) {
     if (token === loadToken) {
@@ -130,6 +146,7 @@ watch(
 )
 
 watch(() => props.avatar.suitComboId, applySuitColors)
+watch(() => props.bigHead, applyHeadScale)
 watch(() => props.avatar.faceId, () => {
   applyFace()
 })

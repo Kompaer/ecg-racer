@@ -2,8 +2,9 @@
 import { shallowRef, ref, computed, watch } from 'vue'
 import * as THREE from 'three'
 import { useLoop } from '#imports'
-import { Physics, RigidBody, BallCollider } from '@tresjs/rapier'
+import { Physics, RigidBody } from '@tresjs/rapier'
 import type { ExposedRigidBody } from '@tresjs/rapier'
+import KartBallCollider from '~/components/Kart/KartBallCollider.client.vue'
 import { useCarControls } from '~/composables/useCarControls'
 import { useFaceSounds } from '~/composables/useFaceSounds'
 import { useRaceAudio } from '~/composables/useRaceAudio'
@@ -67,6 +68,15 @@ import type {
   IncomingItemEffect,
   IncomingVrTeleportSwap
 } from '~/composables/useMultiplayerSession'
+import AiBotKarts from '~/components/Race/AiBotKarts.client.vue'
+import type { AiBotConfig, AiBotSnapshotEntry } from '~/components/Race/AiBotKarts.client.vue'
+import { resolveChaosModifiers } from '~/types/gameModes'
+import type {
+  ChaosRuleId,
+  GameModeId,
+  KlausuraufsichtTriggerPayload,
+  MmsKlausurState
+} from '~/types/gameModes'
 
 export interface PlaytestHudState {
   lap: number
@@ -108,6 +118,10 @@ const props = withDefaults(
     isMultiplayerRace?: boolean
     speedClass?: RaceSpeedClass
     mirrored?: boolean
+    gameMode?: GameModeId
+    chaosRules?: ChaosRuleId[]
+    aiBots?: AiBotConfig[]
+    mmsState?: MmsKlausurState | null
     ghostRecording?: GhostRecording | null
     showGhost?: boolean
     showTriggerWireframes?: boolean
@@ -121,6 +135,10 @@ const props = withDefaults(
     isMultiplayerRace: false,
     speedClass: '100cc',
     mirrored: false,
+    gameMode: 'grand_prix',
+    chaosRules: () => [],
+    aiBots: () => [],
+    mmsState: null,
     ghostRecording: null,
     showGhost: false,
     showTriggerWireframes: false
@@ -144,7 +162,24 @@ const emit = defineEmits<{
   hazardHit: [hazardId: string]
   rammbockHit: [payload: { targetId: string, impulseX: number, impulseY: number, impulseZ: number }]
   raceEvent: [event: Omit<RaceFeedEvent, 'createdAt'>]
+  mmsTagPass: [payload: { fromId: string, toId: string }]
+  botSyncTransform: [payload: Omit<CarTransformState, 'timestamp'> & { playerId: string }]
+  botLapProgress: [payload: { playerId: string, lap: number, checkpoint: number, bestLapMs: number | null }]
+  botPlayerFinish: [payload: { playerId: string, timeMs: number, bestLapMs: number | null }]
 }>()
+
+const chaosMods = computed(() => resolveChaosModifiers(props.chaosRules))
+const effectiveGravity = computed<[number, number, number]>(() => {
+  const base = props.course.meta.gravity || [0, -9.81, 0]
+  return [base[0], base[1] * chaosMods.value.gravityMultiplier, base[2]]
+})
+
+const aiBotsRef = ref<InstanceType<typeof AiBotKarts> | null>(null)
+const botSnapshots = ref<AiBotSnapshotEntry[]>([])
+const racerPositionsForBots = ref<Array<{ id: string, x: number, y: number, z: number, progressScore: number }>>([])
+let eduroamLagTickTimer = 0
+let kaffeeSpamCooldown = 0
+let lastMmsPassEmitMs = 0
 
 const fallbackCar = createDefaultOfficeChairCar()
 const activeCar = computed<CarData>(() => {
@@ -412,6 +447,16 @@ function getRankedStandings(localPos: { x: number, y: number, z: number }): Rank
     })
   }
 
+  for (const bot of botSnapshots.value) {
+    list.push({
+      id: bot.id,
+      name: bot.name,
+      score: bot.progressScore,
+      finished: bot.finished,
+      isSelf: false
+    })
+  }
+
   list.sort((a, b) => {
     if (a.finished && !b.finished) return -1
     if (!a.finished && b.finished) return 1
@@ -454,7 +499,30 @@ function applyIncomingItemEffect(eff: IncomingItemEffect) {
     return
   }
 
+  if (eff.kind === 'eduroam_lag') {
+    if (eff.targetId && eff.targetId !== myId) {
+      aiBotsRef.value?.applyBotEffect(eff.targetId, 'eduroam_lag', { durationSec: eff.durationSec || 2.8 })
+      return
+    }
+    itemEffects.eduroamLagRemaining = Math.max(itemEffects.eduroamLagRemaining, eff.durationSec || 2.8)
+    itemEffects.eduroamLagAttacker = eff.attackerName
+    eduroamLagTickTimer = 0.28
+    addCameraTrauma(0.32)
+    raceAudio.playKlausurSlap()
+    showBanner('EDUROAM 999 ms LAG!', 2.0)
+    triggerGamepadRumble(180, 0.45, 0.35)
+    return
+  }
+
   if (eff.kind === 'rammbock_knockback') {
+    if (eff.targetId && eff.targetId !== myId && eff.impulse) {
+      aiBotsRef.value?.applyBotEffect(eff.targetId, 'knockback', {
+        impulseX: eff.impulse[0],
+        impulseY: eff.impulse[1],
+        impulseZ: eff.impulse[2]
+      })
+      return
+    }
     const rawBody = carBodyRef.value?.instance
     if (rawBody && eff.impulse) {
       const cur = rawBody.linvel()
@@ -481,6 +549,14 @@ function applyIncomingItemEffect(eff: IncomingItemEffect) {
 function applyVrTeleportSwap(swap: IncomingVrTeleportSwap) {
   addVrBeam(swap.fromPos, swap.toPos, swap.beamId)
   raceAudio.playVrTeleport()
+
+  // Also teleport any host-simulated AI bot involved in the swap!
+  if (props.aiBots.some(b => b.id === swap.actorId)) {
+    aiBotsRef.value?.teleportBot(swap.actorId, swap.actorNewState, swap.actorNewLap, swap.actorNewCheckpoint)
+  }
+  if (props.aiBots.some(b => b.id === swap.targetId)) {
+    aiBotsRef.value?.teleportBot(swap.targetId, swap.targetNewState, swap.targetNewLap, swap.targetNewCheckpoint)
+  }
 
   const myId = props.localPlayer?.id
   if (!myId || (myId !== swap.actorId && myId !== swap.targetId)) return
@@ -597,6 +673,32 @@ function activateHeldItem(
     return
   }
 
+  if (item === 'kaffee_flatrate') {
+    itemEffects.kaffeeFlatrateRemaining = 4.5
+    kaffeeSpamCooldown = 0.45
+    triggerBoostBurst(1.0, 15.5, 'KAFFEE-FLATRATE!', 1.25)
+    emit('useItem', { item: 'kaffee_flatrate' })
+    return
+  }
+
+  if (item === 'eduroam_lag') {
+    let target = myIdx > 0 ? standings[myIdx - 1] : standings[1]
+    if (target?.isSelf) target = undefined
+    showBanner(target ? `EDUROAM-LAG AN ${target.name}!` : 'EDUROAM TEST!', 2.2)
+    raceAudio.playKlausurSlap()
+    triggerFaceSound('boost')
+    triggerGamepadRumble(140, 0.35, 0.35)
+    if (!target) {
+      itemEffects.eduroamLagRemaining = 2.2
+      itemEffects.eduroamLagAttacker = actorName
+      eduroamLagTickTimer = 0.28
+    } else if (props.aiBots.some(b => b.id === target?.id)) {
+      aiBotsRef.value?.applyBotEffect(target.id, 'eduroam_lag', { durationSec: 2.8 })
+    }
+    emit('useItem', { item: 'eduroam_lag', targetId: target?.id })
+    return
+  }
+
   if (item === 'overhead_projector') {
     showBanner('OVERHEAD-PROJEKTOR AN!', 2.2)
     raceAudio.playProjectorFlash()
@@ -672,9 +774,54 @@ function activateHeldItem(
   }
 }
 
+/** Handles live Klausuraufsicht-Event triggered by spectator voting! */
+function applyKlausuraufsichtEvent(ev: KlausuraufsichtTriggerPayload) {
+  const myId = props.localPlayer?.id
+  if (ev.eventId === 'randomize_items' && !raceFinished) {
+    const pos = carBodyRef.value?.instance?.translation() ?? { x: 0, y: 0, z: 0 }
+    const rank = computeLivePosition(pos)
+    const total = (props.remotePlayers || []).filter(p => p.status === 'racing').length + botSnapshots.value.length + 1
+    heldItemId = rollRandomItem(rank, total, props.chaosRules)
+    const def = ITEM_DEFINITIONS[heldItemId]
+    showBanner(`AUFSICHT: ${def.shortName}!`, 2.4)
+    raceAudio.playItemPickup()
+    triggerGamepadRumble(160, 0.4, 0.3)
+    return
+  }
+
+  if (ev.eventId === 'taeuschungsversuch') {
+    if (ev.leaderId && props.aiBots.some(b => b.id === ev.leaderId)) {
+      aiBotsRef.value?.applyBotEffect(ev.leaderId, 'taeuschung', { durationSec: ev.durationSec ?? 3.0 })
+    }
+    if (myId && ev.leaderId === myId && !raceFinished) {
+      itemEffects.taeuschungRemaining = ev.durationSec ?? 3.0
+      boostRemaining = 0
+      boostBonusSpeed = 0
+      addCameraTrauma(0.6)
+      raceAudio.playKlausurSlap()
+      showBanner('TÄUSCHUNGSVERSUCH! 3s STOP!', 3.0)
+      triggerFaceSound('wallCollision')
+      triggerGamepadRumble(300, 0.85, 0.85)
+    }
+    return
+  }
+
+  if (ev.eventId === 'nachschreibetermin') {
+    if (ev.lastId && props.aiBots.some(b => b.id === ev.lastId)) {
+      aiBotsRef.value?.applyBotEffect(ev.lastId, 'boost', { durationSec: 3.5 })
+    }
+    if (myId && ev.lastId === myId && !raceFinished) {
+      itemEffects.kaffeeFlatrateRemaining = 4.5
+      kaffeeSpamCooldown = 0.45
+      triggerBoostBurst(1.1, 16, 'NACHSCHREIBETERMIN TURBO!', 1.3)
+    }
+  }
+}
+
 defineExpose({
   applyIncomingItemEffect,
   applyVrTeleportSwap,
+  applyKlausuraufsichtEvent,
   spawnTrackHazard,
   removeTrackHazard
 })
@@ -709,6 +856,18 @@ onBeforeRender(({ delta }) => {
   }
   if (itemEffects.vrTeleportFlash > 0) {
     itemEffects.vrTeleportFlash = Math.max(0, itemEffects.vrTeleportFlash - dt * 2.1)
+  }
+  if (itemEffects.eduroamLagRemaining > 0) {
+    itemEffects.eduroamLagRemaining = Math.max(0, itemEffects.eduroamLagRemaining - dt)
+  }
+  if (itemEffects.kaffeeFlatrateRemaining > 0) {
+    itemEffects.kaffeeFlatrateRemaining = Math.max(0, itemEffects.kaffeeFlatrateRemaining - dt)
+  }
+  if (itemEffects.taeuschungRemaining > 0) {
+    itemEffects.taeuschungRemaining = Math.max(0, itemEffects.taeuschungRemaining - dt)
+  }
+  if (kaffeeSpamCooldown > 0) {
+    kaffeeSpamCooldown = Math.max(0, kaffeeSpamCooldown - dt)
   }
 
   if (statusBannerTimer > 0) {
@@ -761,9 +920,31 @@ onBeforeRender(({ delta }) => {
   }
   lastActiveSurface = activeSurface
 
-  // Klausuren-Stapel slows the victim down while exam papers cover the viewport
+  // Klausuren-Stapel & Eduroam-Lag speed effects + authentic Wi-Fi rubber-banding snap!
+  const mods = chaosMods.value
+  activeSpeedMult *= mods.speedMultiplier
   if (itemEffects.klausurenRemaining > 0 && itemEffects.klausurenAttacker) {
     activeSpeedMult *= 0.68
+  }
+  if (itemEffects.eduroamLagRemaining > 0) {
+    activeSpeedMult *= 0.68
+    eduroamLagTickTimer -= dt
+    if (eduroamLagTickTimer <= 0 && props.canDrive && !raceFinished) {
+      eduroamLagTickTimer = 0.44
+      const rot = rawBody.rotation()
+      const bx = 2 * (rot.x * rot.z + rot.w * rot.y)
+      const bz = 1 - 2 * (rot.x * rot.x + rot.y * rot.y)
+      const bLen = Math.hypot(bx, bz) || 1
+      rawBody.setTranslation(
+        {
+          x: pos.x + (bx / bLen) * 1.45,
+          y: pos.y + 0.08,
+          z: pos.z + (bz / bLen) * 1.45
+        },
+        true
+      )
+      addCameraTrauma(0.22)
+    }
   }
   if (spinOutRemaining > 0) {
     activeSpeedMult *= 0.34
@@ -824,7 +1005,7 @@ onBeforeRender(({ delta }) => {
   const cps = sortedCheckpoints.value
   const totalLaps = Math.max(1, props.course.meta.laps || 3)
 
-  if (!raceFinished) {
+  if (!raceFinished && props.gameMode !== 'mms_klausur') {
     for (const cp of cps) {
       if (!isPointInsideTransform(pos, cp.transform, 1.1)) continue
 
@@ -924,9 +1105,9 @@ onBeforeRender(({ delta }) => {
     }
   }
 
-  // Evaluate Item Box pickups (rolls from the full 5-item Campus Chaos roster!)
+  // Evaluate Item Box pickups (rolls from the full 8-item Campus Chaos roster!)
   const racingPeersCount = (props.remotePlayers || []).filter(p => p.status === 'racing').length
-  const totalRacers = racingPeersCount + 1
+  const totalRacers = racingPeersCount + botSnapshots.value.length + 1
   const currentPosRank = computeLivePosition(pos)
 
   for (const item of props.course.items) {
@@ -939,10 +1120,10 @@ onBeforeRender(({ delta }) => {
     if (dx * dx + dy * dy + dz * dz <= 4.5) {
       itemCooldowns.value = {
         ...itemCooldowns.value,
-        [item.id]: nowMs + (item.respawnTime || 5) * 1000
+        [item.id]: nowMs + (item.respawnTime || 5) * 1000 * mods.itemRespawnMultiplier
       }
       if (!heldItemId) {
-        heldItemId = rollRandomItem(currentPosRank, totalRacers)
+        heldItemId = rollRandomItem(currentPosRank, totalRacers, props.chaosRules)
         const def = ITEM_DEFINITIONS[heldItemId]
         showBanner(`${def.name.toUpperCase()}!`, 2.2)
         raceAudio.playItemPickup()
@@ -953,12 +1134,17 @@ onBeforeRender(({ delta }) => {
     }
   }
 
-  // Use held item on keyboard (E / Shift) or Xbox controller (LB / X)
+  // Use held item OR spam Kaffee-Flatrate boosts on keyboard (E / Shift) or Xbox controller (LB / X)
   const useItemPressed = isUseItemPressed()
-  if (useItemPressed && !wasUseItemPressed && heldItemId && props.canDrive && !raceFinished) {
-    const used = heldItemId
-    heldItemId = null
-    activateHeldItem(used, rawBody, pos)
+  if (useItemPressed && !wasUseItemPressed && props.canDrive && !raceFinished && itemEffects.taeuschungRemaining <= 0) {
+    if (itemEffects.kaffeeFlatrateRemaining > 0 && kaffeeSpamCooldown <= 0) {
+      kaffeeSpamCooldown = 0.48
+      triggerBoostBurst(0.85, 15.5, 'ESPRESSO SPAM!', 1.15)
+    } else if (heldItemId) {
+      const used = heldItemId
+      heldItemId = null
+      activateHeldItem(used, rawBody, pos)
+    }
   }
   wasUseItemPressed = useItemPressed
 
@@ -972,8 +1158,10 @@ onBeforeRender(({ delta }) => {
   const classSpec = getSpeedClassConfig(props.speedClass)
   const stats = activeCar.value.meta.stats
   const maxBaseSpeed = (stats.maxSpeed || 22) * classSpec.speedMult
+  const isMmsHolder = props.gameMode === 'mms_klausur' && props.mmsState?.holderId === props.localPlayer?.id
   const rammbockBonus = itemEffects.rammbockRemaining > 0 ? 4.2 : 0
-  const effectiveBoostBonus = (boostRemaining > 0 ? boostBonusSpeed * classSpec.speedMult : 0) + rammbockBonus
+  const mmsChaseBonus = isMmsHolder ? 3.5 : 0
+  const effectiveBoostBonus = (boostRemaining > 0 ? boostBonusSpeed * classSpec.speedMult : 0) + rammbockBonus + mmsChaseBonus
 
   const telemetry = drive(rawBody, delta, {
     speedMultiplier: activeSpeedMult,
@@ -983,7 +1171,7 @@ onBeforeRender(({ delta }) => {
     acceleration: (stats.acceleration || 32) * classSpec.accelMult,
     turnSpeed: (stats.turnSpeed || 2.8) * classSpec.turnMult,
     invertSteer: props.mirrored,
-    inputEnabled: props.canDrive && !raceFinished
+    inputEnabled: props.canDrive && !raceFinished && itemEffects.taeuschungRemaining <= 0
   })
 
   // React to hop, drift tier-ups, mini-turbo releases, and wall impacts
@@ -998,12 +1186,41 @@ onBeforeRender(({ delta }) => {
     raceAudio.playDriftTierUp(telemetry.driftTierUp)
     triggerGamepadRumble(75, 0.25 + telemetry.driftTierUp * 0.1, 0.15)
   }
+  const mtMult = mods.miniTurboBonusMultiplier
   if (telemetry.miniTurboTriggered === 1) {
-    triggerBoostBurst(0.65, 8.5, 'MINI-TURBO!', 0.85)
+    triggerBoostBurst(0.65 * mtMult, 8.5 * mtMult, 'MINI-TURBO!', 0.85)
   } else if (telemetry.miniTurboTriggered === 2) {
-    triggerBoostBurst(1.05, 12.5, 'SUPER MINI-TURBO!', 1.1)
+    triggerBoostBurst(1.05 * mtMult, 12.5 * mtMult, 'SUPER MINI-TURBO!', 1.1)
   } else if (telemetry.miniTurboTriggered === 3) {
-    triggerBoostBurst(1.5, 16.5, 'ULTRA TURBO!', 1.35)
+    triggerBoostBurst(1.5 * mtMult, 16.5 * mtMult, 'ULTRA TURBO!', 1.35)
+  }
+
+  // MMS-Klausur Tag Pass Detection (local player or host-controlled AI bots!)
+  if (props.gameMode === 'mms_klausur' && props.canDrive && props.mmsState?.holderId && nowMs - lastMmsPassEmitMs > 900) {
+    const myId = props.localPlayer?.id || 'local'
+    const allTargets: Array<{ id: string, x: number, y: number, z: number }> = [
+      { id: myId, x: pos.x, y: pos.y, z: pos.z },
+      ...activeRemoteRacers.value.map(p => ({ id: p.id, x: p.state.x, y: p.state.y, z: p.state.z })),
+      ...botSnapshots.value.map(b => ({ id: b.id, x: b.x, y: b.y, z: b.z }))
+    ]
+    const holderObj = allTargets.find(t => t.id === props.mmsState?.holderId)
+    if (holderObj && (holderObj.id === myId || props.aiBots.some(b => b.id === holderObj.id))) {
+      for (const other of allTargets) {
+        if (other.id === holderObj.id) continue
+        const dx = holderObj.x - other.x
+        const dy = holderObj.y - other.y
+        const dz = holderObj.z - other.z
+        if (Math.abs(dy) <= 1.9 && dx * dx + dz * dz <= 3.6) {
+          lastMmsPassEmitMs = nowMs
+          emit('mmsTagPass', { fromId: holderObj.id, toId: other.id })
+          if (holderObj.id === myId) {
+            showBanner('MMS-KLAUSUR ABGEGEBEN!', 1.8)
+            raceAudio.playRammbockSmash()
+          }
+          break
+        }
+      }
+    }
   }
 
   // Detect player-to-player collision (with Drehstuhl-Rammbock knockback!) vs wall collision
@@ -1131,6 +1348,27 @@ onBeforeRender(({ delta }) => {
     ? 1 - spinOutRemaining / SPIN_OUT_DURATION_SEC
     : 0
   localMotion.impactJolt = impactJolt
+  localMotion.bigHead = mods.bigHead
+  localMotion.mmsBombActive = isMmsHolder
+
+  if (props.aiBots.length > 0 && nowMs - lastHudEmit > 40) {
+    racerPositionsForBots.value = [
+      {
+        id: props.localPlayer?.id || 'local',
+        x: pos.x,
+        y: pos.y,
+        z: pos.z,
+        progressScore: computeProgressScore(cps, currentLap, passedCheckpoints.size, pos)
+      },
+      ...activeRemoteRacers.value.map(p => ({
+        id: p.id,
+        x: p.state.x,
+        y: p.state.y,
+        z: p.state.z,
+        progressScore: computeProgressScore(cps, p.race?.lap ?? 1, p.race?.checkpoint ?? 0, p.state)
+      }))
+    ]
+  }
 
   const horizSpeed = Math.hypot(rawBody.linvel().x, rawBody.linvel().z)
   const speedRatio = horizSpeed / Math.max(1, maxBaseSpeed)
@@ -1187,6 +1425,14 @@ onBeforeRender(({ delta }) => {
         color: peer.color || getSuitCombo(peer.avatar?.suitComboId).suit1 || '#ff2e63',
         x: peer.state.x,
         z: peer.state.z
+      })),
+      ...botSnapshots.value.map(bot => ({
+        id: bot.id,
+        name: bot.name,
+        faceId: bot.avatar?.faceId || DEFAULT_AVATAR.faceId,
+        color: '#a855f7',
+        x: bot.x,
+        z: bot.z
       }))
     ]
     if (props.showGhost && props.ghostRecording) {
@@ -1406,7 +1652,7 @@ const isItemActive = (itemId: string) => {
 
   <Physics
     ref="physicsRef"
-    :gravity="course.meta.gravity || [0, -9.81, 0]"
+    :gravity="effectiveGravity"
     time-step="vary"
   >
     <!-- Local Player Kart + Avatar -->
@@ -1421,10 +1667,9 @@ const isItemActive = (itemId: string) => {
       :enabled-rotations="[false, true, false]"
       :collider="false"
     >
-      <!-- Explicit sphere collider whose bottom touches y = 0 (aligned flush with kart wheels) -->
-      <BallCollider
-        :args="[colliderRadius]"
-        :position="[0, colliderRadius, 0]"
+      <!-- Parent-relative sphere collider whose bottom touches y = 0 (never detaches on re-render!) -->
+      <KartBallCollider
+        :radius="colliderRadius"
         :friction="0"
       />
 
@@ -1435,12 +1680,38 @@ const isItemActive = (itemId: string) => {
       />
     </RigidBody>
 
+    <!-- Host-Driven Campus AI Bots (narrow-corridor spline + whisker pathfinding!) -->
+    <AiBotKarts
+      v-if="aiBots.length > 0"
+      ref="aiBotsRef"
+      :course="course"
+      :bots="aiBots"
+      :cars-by-id="carsById"
+      :can-drive="canDrive"
+      :speed-class="speedClass"
+      :game-mode="gameMode"
+      :chaos-rules="chaosRules"
+      :solid-colliders="solidColliders"
+      :rapier-ctx="directRapierCtx"
+      :racer-positions="racerPositionsForBots"
+      :mms-holder-id="mmsState?.holderId ?? null"
+      :track-hazards="activeTrackHazards"
+      :sync-online="isMultiplayerRace"
+      @snapshot="botSnapshots = $event"
+      @sync-transform="emit('botSyncTransform', $event)"
+      @lap-progress="emit('botLapProgress', $event)"
+      @player-finish="emit('botPlayerFinish', $event)"
+      @hazard-hit="removeTrackHazard($event.hazardId); emit('hazardHit', $event.hazardId)"
+    />
+
     <!-- Remote Players' Karts + Avatars -->
     <CarGameRemoteCar
       v-for="peer in activeRemoteRacers"
       :key="peer.id"
       :player="peer"
       :car="carsById?.[peer.kartId] || null"
+      :big-head="chaosMods.bigHead"
+      :mms-bomb-active="gameMode === 'mms_klausur' && mmsState?.holderId === peer.id"
     />
 
     <!-- Solid Course Colliders (supports rotated boxes, spheres, cylinders, capsules & GLTF trimeshes) -->

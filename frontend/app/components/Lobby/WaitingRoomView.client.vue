@@ -23,6 +23,8 @@ import type { CourseData } from '~/types/course'
 import { formatRaceTime, ordinal } from '~/types/race'
 import type { LobbyChatMessage, RoomPlayerInfo, SpectatorReactionPayload } from '~/types/race'
 import type { RaceFeedEvent, RaceSpeedClass, TrackHazardEntry, VrTeleportBeamEffect } from '~/types/items'
+import { getKlausuraufsichtEvent } from '~/types/gameModes'
+import type { KlausuraufsichtEventId, KlausuraufsichtPollState } from '~/types/gameModes'
 import type { RemotePlayerEntry } from '~/composables/useMultiplayerSession'
 
 const props = withDefaults(
@@ -45,11 +47,13 @@ const props = withDefaults(
     hazards: TrackHazardEntry[]
     vrBeams: VrTeleportBeamEffect[]
     incomingReaction: SpectatorReactionPayload | null
+    activePoll?: KlausuraufsichtPollState | null
     carNameById: (id?: string | null) => string
   }>(),
   {
     speedClass: '100cc',
-    mirrored: false
+    mirrored: false,
+    activePoll: null
   }
 )
 
@@ -58,6 +62,7 @@ const emit = defineEmits<{
   'select-suit': [comboId: string, ev: MouseEvent]
   'send-chat': [text: string]
   'send-reaction': [payload: { emoji: string, label: string, targetName?: string }]
+  'vote-klausuraufsicht': [payload: { pollId: string, eventId: KlausuraufsichtEventId }]
   'leave': []
 }>()
 
@@ -100,6 +105,52 @@ const CAMERA_MODES: Array<{ id: SpectatorCameraMode, label: string, icon: string
   { id: 'heli', label: 'Heli Drone', icon: 'i-lucide-plane' },
   { id: 'facecam', label: 'Face Cam', icon: 'i-lucide-smile' }
 ]
+
+const pollSecondsLeft = ref(0)
+let pollClockTimer: number | null = null
+
+watch(
+  () => props.activePoll?.pollId,
+  () => {
+    if (pollClockTimer) {
+      window.clearInterval(pollClockTimer)
+      pollClockTimer = null
+    }
+    if (!props.activePoll) {
+      pollSecondsLeft.value = 0
+      return
+    }
+    const deadline = performance.now() + props.activePoll.remainingMs
+    pollSecondsLeft.value = Math.max(0, Math.ceil(props.activePoll.remainingMs / 1000))
+    pollClockTimer = window.setInterval(() => {
+      pollSecondsLeft.value = Math.max(0, Math.ceil((deadline - performance.now()) / 1000))
+    }, 250)
+  },
+  { immediate: true }
+)
+
+onUnmounted(() => {
+  if (pollClockTimer) window.clearInterval(pollClockTimer)
+})
+
+const totalPollVotes = computed(() => {
+  if (!props.activePoll) return 0
+  return props.activePoll.options.reduce((sum, o) => sum + o.votes, 0)
+})
+
+const myPollVote = computed<KlausuraufsichtEventId | null>(() => {
+  if (!props.activePoll || !props.myPeerId) return null
+  return props.activePoll.votesByPeerId[props.myPeerId] ?? null
+})
+
+function castKlausuraufsichtVote(eventId: KlausuraufsichtEventId) {
+  if (!props.activePoll) return
+  playUiSelect()
+  emit('vote-klausuraufsicht', {
+    pollId: props.activePoll.pollId,
+    eventId
+  })
+}
 
 const watchedRacerInfo = computed<RoomPlayerInfo | null>(() => {
   if (props.standings.length === 0) return null
@@ -501,6 +552,69 @@ onUnmounted(() => {
             </button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- TOP-CENTER: LIVE KLAUSURAUFSICHT-EVENT SPECTATOR VOTING POLL! -->
+    <div
+      v-if="activePoll"
+      class="fixed top-20 left-1/2 z-40 w-[min(92vw,30rem)] -translate-x-1/2 border-2 border-[#04060f] bg-[#0e1228]/95 p-3 shadow-[6px_6px_0_#ff2e63]"
+    >
+      <div class="mb-2 flex items-center justify-between gap-2 border-b-2 border-[#2b3663] pb-1.5">
+        <div class="flex items-center gap-2">
+          <span class="border border-[#04060f] bg-[#ff2e63] px-1.5 py-0.5 font-mono text-[9px] font-black text-white uppercase">
+            KLAUSURAUFSICHT-EVENT
+          </span>
+          <span class="font-display text-base font-black tracking-wide text-[#ffd60a] uppercase italic">
+            Abstimmen!
+          </span>
+        </div>
+        <span class="font-mono-num border border-[#04060f] bg-[#ffd60a] px-2 py-0.5 text-[11px] font-black text-[#090b1a]">
+          {{ pollSecondsLeft }}s
+        </span>
+      </div>
+
+      <div class="grid gap-1.5 sm:grid-cols-3">
+        <button
+          v-for="opt in activePoll.options"
+          :key="opt.eventId"
+          type="button"
+          class="relative flex cursor-pointer flex-col justify-between overflow-hidden border-2 p-2 text-left transition hover:-translate-y-0.5"
+          :class="
+            myPollVote === opt.eventId
+              ? 'border-[#ffd60a] bg-[#1a2246] shadow-[3px_3px_0_#04060f]'
+              : 'border-[#2b3663] bg-[#0c1024] hover:border-[#00e5ff]'
+          "
+          @click="castKlausuraufsichtVote(opt.eventId)"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-1">
+              <UIcon
+                :name="getKlausuraufsichtEvent(opt.eventId)?.icon || 'i-lucide-zap'"
+                class="size-4 shrink-0"
+                :style="{ color: getKlausuraufsichtEvent(opt.eventId)?.accent || '#ffd60a' }"
+              />
+              <span class="font-mono-num text-[10px] font-black text-[#00e5ff]">
+                {{ opt.votes }} {{ opt.votes === 1 ? 'Vote' : 'Votes' }}
+              </span>
+            </div>
+            <div class="font-display mt-1 text-sm leading-tight font-black text-white uppercase italic">
+              {{ getKlausuraufsichtEvent(opt.eventId)?.name || opt.eventId }}
+            </div>
+            <p class="mt-0.5 text-[10px] leading-snug text-slate-300">
+              {{ getKlausuraufsichtEvent(opt.eventId)?.description }}
+            </p>
+          </div>
+          <div class="mt-2 h-1.5 w-full overflow-hidden bg-[#1a2244]">
+            <div
+              class="h-full transition-all duration-200"
+              :style="{
+                width: `${totalPollVotes > 0 ? Math.round((opt.votes / totalPollVotes) * 100) : 0}%`,
+                backgroundColor: getKlausuraufsichtEvent(opt.eventId)?.accent || '#ffd60a'
+              }"
+            />
+          </div>
+        </button>
       </div>
     </div>
 

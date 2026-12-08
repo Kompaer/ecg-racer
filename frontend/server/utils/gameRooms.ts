@@ -5,7 +5,7 @@ import {
   sanitizeAvatarSelection
 } from '../../app/types/avatar'
 import type { AvatarSelection } from '../../app/types/avatar'
-import { pointsForPosition } from '../../app/types/race'
+import { computeMmsKlausurGrade, pointsForPosition } from '../../app/types/race'
 import type {
   LobbyChatMessage,
   PlayerStatus,
@@ -27,6 +27,21 @@ import {
   sanitizeSpeedClass
 } from '../../app/types/items'
 import type { ItemId, RaceSpeedClass, TrackHazardEntry } from '../../app/types/items'
+import {
+  AI_BOT_PRESETS,
+  KLAUSURAUFSICHT_EVENTS,
+  getGameMode,
+  getKlausuraufsichtEvent,
+  sanitizeChaosRules,
+  sanitizeGameMode
+} from '../../app/types/gameModes'
+import type {
+  ChaosRuleId,
+  GameModeId,
+  KlausuraufsichtEventId,
+  KlausuraufsichtPollState,
+  MmsKlausurState
+} from '../../app/types/gameModes'
 import { getStoredCourse } from './courseStorage'
 import { recordRaceOnLeaderboard, readLeaderboard } from './leaderboardStorage'
 import { isCookieHeaderUnlocked } from './authGate'
@@ -60,6 +75,7 @@ export interface CarTransformState {
 export interface RoomPlayer {
   id: string
   ownerPeerId: string
+  isBot?: boolean
   name: string
   color: string
   kartId: string
@@ -77,6 +93,8 @@ interface ActiveRaceState {
   laps: number
   speedClass: RaceSpeedClass
   mirrored: boolean
+  gameMode: GameModeId
+  chaosRules: ChaosRuleId[]
   status: RaceStatus
   startAtEpochMs: number | null
   participants: string[]
@@ -85,6 +103,11 @@ interface ActiveRaceState {
   endDeadlineEpochMs: number | null
   loadTimer: ReturnType<typeof setTimeout> | null
   endTimer: ReturnType<typeof setTimeout> | null
+  mmsState: MmsKlausurState | null
+  mmsTimer: ReturnType<typeof setInterval> | null
+  activePoll: KlausuraufsichtPollState | null
+  pollScheduleTimer: ReturnType<typeof setTimeout> | null
+  pollCloseTimer: ReturnType<typeof setTimeout> | null
 }
 
 export interface GameSession {
@@ -95,6 +118,9 @@ export interface GameSession {
   courseId: string
   speedClass: RaceSpeedClass
   mirrored: boolean
+  gameMode: GameModeId
+  chaosRules: ChaosRuleId[]
+  botCount: number
   createdAt: number
   players: Map<string, RoomPlayer>
   chatMessages: LobbyChatMessage[]
@@ -190,6 +216,7 @@ function toPlayerInfo(p: RoomPlayer): RoomPlayerInfo {
   return {
     id: p.id,
     ownerPeerId: p.ownerPeerId,
+    isBot: Boolean(p.isBot),
     name: p.name,
     color: p.color,
     kartId: p.kartId,
@@ -210,11 +237,27 @@ function toRaceInfo(race: ActiveRaceState | null): RaceInfo | null {
     laps: race.laps,
     speedClass: race.speedClass,
     mirrored: race.mirrored,
+    gameMode: race.gameMode,
+    chaosRules: [...race.chaosRules],
     status: race.status,
     startsInMs: race.startAtEpochMs !== null ? race.startAtEpochMs - now : null,
     participants: [...race.participants],
     finishOrder: [...race.finishOrder],
-    endsInMs: race.endDeadlineEpochMs !== null ? Math.max(0, race.endDeadlineEpochMs - now) : null
+    endsInMs: race.endDeadlineEpochMs !== null ? Math.max(0, race.endDeadlineEpochMs - now) : null,
+    mmsState: race.mmsState
+      ? {
+          ...race.mmsState,
+          holdTimeByPlayerId: { ...race.mmsState.holdTimeByPlayerId }
+        }
+      : null,
+    activePoll: race.activePoll
+      ? {
+          ...race.activePoll,
+          remainingMs: Math.max(0, race.activePoll.closesAtEpochMs - now),
+          options: race.activePoll.options.map(o => ({ ...o })),
+          votesByPeerId: { ...race.activePoll.votesByPeerId }
+        }
+      : null
   }
 }
 
@@ -227,6 +270,9 @@ export function buildRoomSnapshot(session: GameSession): RoomSnapshot {
     selectedCourseId: session.courseId,
     speedClass: session.speedClass,
     mirrored: session.mirrored,
+    gameMode: session.gameMode,
+    chaosRules: [...session.chaosRules],
+    botCount: session.botCount,
     players: Array.from(session.players.values()).map(toPlayerInfo),
     race: toRaceInfo(session.race),
     lastResults: session.lastResults
@@ -337,6 +383,336 @@ function broadcastRoomState(session: GameSession) {
   })
 }
 
+function syncBotsForSession(session: GameSession) {
+  const desired = Math.max(0, Math.min(5, Math.floor(session.botCount || 0)))
+  session.botCount = desired
+
+  const existingBots = Array.from(session.players.values()).filter(p => p.isBot)
+  // Remove excess bots
+  while (existingBots.length > desired) {
+    const popped = existingBots.pop()
+    if (popped) {
+      session.players.delete(popped.id)
+    }
+  }
+
+  // Re-ensure remaining bots belong to current host
+  for (const bot of existingBots) {
+    bot.ownerPeerId = session.hostId
+  }
+
+  // Add missing bots with Campus Duisburg personas
+  const usedNames = new Set(Array.from(session.players.values()).map(p => p.name))
+  let presetCursor = existingBots.length
+  while (existingBots.length < desired) {
+    const preset = AI_BOT_PRESETS[presetCursor % AI_BOT_PRESETS.length]!
+    presetCursor += 1
+    let name = preset.name
+    if (usedNames.has(name)) {
+      name = `${preset.name} #${existingBots.length + 1}`
+    }
+    usedNames.add(name)
+    const avatar = sanitizeAvatarSelection({
+      faceId: preset.faceId,
+      suitComboId: preset.suitComboId
+    })
+    const botId = `bot:${session.id.slice(-4)}:${existingBots.length + 1}:${Math.random().toString(36).slice(2, 5)}`
+    const botPlayer: RoomPlayer = {
+      id: botId,
+      ownerPeerId: session.hostId,
+      isBot: true,
+      name,
+      color: getSuitCombo(avatar.suitComboId).suit1,
+      kartId: preset.kartId,
+      avatar,
+      status: 'lobby',
+      state: createInitialTransform(session.players.size),
+      joinedAt: Date.now(),
+      race: null
+    }
+    session.players.set(botId, botPlayer)
+    existingBots.push(botPlayer)
+  }
+}
+
+function getRankedActiveRacers(session: GameSession): RoomPlayer[] {
+  const active = Array.from(session.players.values()).filter(
+    p => p.status === 'racing' && !p.race?.finished
+  )
+  if (session.race?.gameMode === 'mms_klausur' && session.race.mmsState) {
+    const holds = session.race.mmsState.holdTimeByPlayerId
+    return active.sort((a, b) => (holds[a.id] ?? 0) - (holds[b.id] ?? 0))
+  }
+  return active.sort((a, b) => {
+    const lapDiff = (b.race?.lap ?? 1) - (a.race?.lap ?? 1)
+    if (lapDiff !== 0) return lapDiff
+    return (b.race?.checkpoint ?? 0) - (a.race?.checkpoint ?? 0)
+  })
+}
+
+const POLL_DURATION_MS = 15_000
+const POLL_COOLDOWN_MS = 24_000
+
+function hasSpectators(session: GameSession): boolean {
+  for (const p of session.players.values()) {
+    if (p.status === 'waiting') return true
+  }
+  return false
+}
+
+function scheduleNextKlausuraufsichtPoll(session: GameSession, delayMs = POLL_COOLDOWN_MS) {
+  const race = session.race
+  if (!race || session.phase !== 'racing') return
+  if (race.activePoll || race.pollScheduleTimer) return
+  if (!hasSpectators(session)) return
+
+  race.pollScheduleTimer = setTimeout(() => {
+    if (!session.race || session.race !== race) return
+    race.pollScheduleTimer = null
+    if (!hasSpectators(session) || race.status !== 'running') return
+    openKlausuraufsichtPoll(session)
+  }, delayMs)
+}
+
+function openKlausuraufsichtPoll(session: GameSession) {
+  const race = session.race
+  if (!race || session.phase !== 'racing' || race.activePoll) return
+
+  // Pick 3 distinct random events from the modular Klausuraufsicht registry
+  const pool = [...KLAUSURAUFSICHT_EVENTS]
+  const picked: KlausuraufsichtEventId[] = []
+  while (picked.length < 3 && pool.length > 0) {
+    const idx = Math.floor(Math.random() * pool.length)
+    const item = pool.splice(idx, 1)[0]!
+    picked.push(item.id)
+  }
+
+  const closesAt = Date.now() + POLL_DURATION_MS
+  race.activePoll = {
+    pollId: `poll-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    options: picked.map(eventId => ({ eventId, votes: 0 })),
+    closesAtEpochMs: closesAt,
+    remainingMs: POLL_DURATION_MS,
+    votesByPeerId: {}
+  }
+
+  race.pollCloseTimer = setTimeout(() => {
+    if (!session.race || session.race !== race) return
+    race.pollCloseTimer = null
+    executeKlausuraufsichtPoll(session)
+  }, POLL_DURATION_MS)
+
+  broadcastRoomState(session)
+}
+
+function executeKlausuraufsichtPoll(session: GameSession) {
+  const race = session.race
+  if (!race || !race.activePoll) return
+  const poll = race.activePoll
+  race.activePoll = null
+
+  // Pick winning option (break ties randomly; if 0 votes, still execute a random option if spectators exist)
+  let maxVotes = -1
+  let winners: KlausuraufsichtEventId[] = []
+  for (const opt of poll.options) {
+    if (opt.votes > maxVotes) {
+      maxVotes = opt.votes
+      winners = [opt.eventId]
+    } else if (opt.votes === maxVotes) {
+      winners.push(opt.eventId)
+    }
+  }
+  const winningId = winners[Math.floor(Math.random() * winners.length)] ?? poll.options[0]?.eventId
+  const def = winningId ? getKlausuraufsichtEvent(winningId) : null
+
+  if (def && maxVotes > 0) {
+    const ranked = getRankedActiveRacers(session)
+    const leader = ranked[0] ?? null
+    const last = ranked[ranked.length - 1] ?? null
+    const announcement = def.announcement
+      .replace(/\{leader\}/g, leader?.name || 'Platz 1')
+      .replace(/\{last\}/g, last?.name || 'Letzter Platz')
+
+    if (def.id === 'fanta_rain') {
+      const anchors = ranked.slice(0, 2)
+      for (let i = 0; i < 4; i++) {
+        const anchor = anchors[i % Math.max(1, anchors.length)]
+        if (!anchor) continue
+        const spreadAngle = (i - 1.5) * 0.55
+        const dist = 5.5 + (i % 2) * 3.0
+        const hx = anchor.state.x + Math.sin(spreadAngle) * 2.2 + (anchor.state.vx ? Math.sign(anchor.state.vx) * dist * 0.35 : 0)
+        const hz = anchor.state.z + Math.cos(spreadAngle) * 2.2 + (anchor.state.vz ? Math.sign(anchor.state.vz) * dist * 0.35 : -dist * 0.35)
+        const hazard: TrackHazardEntry = {
+          id: `fanta-rain-${Date.now().toString(36)}-${i}`,
+          kind: 'fanta_bottle',
+          ownerId: '__klausuraufsicht__',
+          ownerName: 'Klausuraufsicht',
+          pos: [hx, anchor.state.y + 0.15, hz],
+          rotY: Math.random() * Math.PI * 2,
+          createdAtMs: Date.now()
+        }
+        race.hazards.push(hazard)
+        if (race.hazards.length > 18) race.hazards.shift()
+        broadcastToSession(session.id, { type: 'hazard_spawned', hazard })
+      }
+    } else if (def.id === 'feueralarm_le') {
+      broadcastToSession(session.id, {
+        type: 'item_effect',
+        kind: 'overhead_projector',
+        attackerId: '__klausuraufsicht__',
+        attackerName: 'Klausuraufsicht',
+        caption: 'FEUERALARM IN GEBÄUDE LE! ALLE ZUM SAMMELPLATZ!',
+        durationSec: 2.8
+      })
+    } else if (def.id === 'eduroam_ausfall') {
+      const topTargets = ranked.slice(0, 2)
+      for (const target of topTargets) {
+        const targetPeer = getPeerForPlayer(session, target.id)
+        if (targetPeer) {
+          sendJson(targetPeer, {
+            type: 'item_effect',
+            kind: 'eduroam_lag',
+            attackerId: '__klausuraufsicht__',
+            attackerName: 'Klausuraufsicht',
+            targetId: target.id,
+            durationSec: 2.6
+          })
+        }
+      }
+    }
+
+    // Broadcast modular Klausuraufsicht trigger for client-handled events (randomize_items, taeuschungsversuch, nachschreibetermin, etc.)
+    broadcastToSession(session.id, {
+      type: 'klausuraufsicht_event',
+      event: {
+        pollId: poll.pollId,
+        eventId: def.id,
+        leaderId: leader?.id ?? null,
+        leaderName: leader?.name ?? null,
+        lastId: last?.id ?? null,
+        lastName: last?.name ?? null,
+        targetIds: ranked.slice(0, 2).map(r => r.id),
+        announcement,
+        durationSec: def.id === 'taeuschungsversuch' ? 3.0 : 4.5
+      }
+    })
+
+    broadcastToSession(session.id, {
+      type: 'race_event',
+      event: {
+        id: `ka-${Date.now().toString(36)}`,
+        text: announcement,
+        badge: 'AUFSICHT',
+        icon: def.icon,
+        accent: 'magenta',
+        createdAt: Date.now()
+      }
+    })
+  }
+
+  broadcastRoomState(session)
+  scheduleNextKlausuraufsichtPoll(session, POLL_COOLDOWN_MS)
+}
+
+function startMmsKlausurLoop(session: GameSession) {
+  const race = session.race
+  if (!race || race.gameMode !== 'mms_klausur') return
+  const modeDef = getGameMode('mms_klausur')
+  const totalMs = (modeDef.durationSec ?? 90) * 1000
+  const FUSE_MS = 25_000
+
+  const participants = race.participants.filter(id => session.players.has(id))
+  const holdTimeByPlayerId: Record<string, number> = {}
+  for (const pid of participants) holdTimeByPlayerId[pid] = 0
+
+  const initialHolder = participants[Math.floor(Math.random() * participants.length)] ?? null
+  race.mmsState = {
+    holderId: initialHolder,
+    remainingMs: totalMs,
+    fuseRemainingMs: FUSE_MS,
+    holdTimeByPlayerId,
+    lastPassAtEpochMs: Date.now()
+  }
+
+  const holderPlayer = initialHolder ? session.players.get(initialHolder) : null
+  if (holderPlayer) {
+    broadcastToSession(session.id, {
+      type: 'race_event',
+      event: {
+        id: `mms-start-${Date.now().toString(36)}`,
+        text: `MMS-KLAUSUR GESTARTET! ${holderPlayer.name} hat den Drittversuch — RENN WEG!!`,
+        badge: 'MMS-KLAUSUR',
+        icon: 'i-lucide-flame',
+        accent: 'magenta',
+        faceId: holderPlayer.avatar.faceId,
+        createdAt: Date.now()
+      }
+    })
+  }
+
+  broadcastRoomState(session)
+
+  const TICK_MS = 500
+  race.mmsTimer = setInterval(() => {
+    if (!session.race || session.race !== race || !race.mmsState) return
+    const now = Date.now()
+    if (race.startAtEpochMs && now < race.startAtEpochMs) return
+
+    const st = race.mmsState
+    st.remainingMs = Math.max(0, st.remainingMs - TICK_MS)
+    st.fuseRemainingMs = Math.max(0, st.fuseRemainingMs - TICK_MS)
+
+    const activeIds = race.participants.filter(id => session.players.has(id))
+    if (!st.holderId || !session.players.has(st.holderId)) {
+      st.holderId = activeIds[Math.floor(Math.random() * activeIds.length)] ?? null
+    }
+
+    if (st.holderId) {
+      st.holdTimeByPlayerId[st.holderId] = (st.holdTimeByPlayerId[st.holderId] ?? 0) + TICK_MS
+    }
+
+    // Fuse explosion penalty (+8s hold penalty & jump to a fresh carrier!)
+    if (st.fuseRemainingMs <= 0 && st.holderId) {
+      const victim = session.players.get(st.holderId)
+      st.holdTimeByPlayerId[st.holderId] = (st.holdTimeByPlayerId[st.holderId] ?? 0) + 8000
+      st.fuseRemainingMs = FUSE_MS
+      const others = activeIds.filter(id => id !== st.holderId)
+      if (others.length > 0) {
+        st.holderId = others[Math.floor(Math.random() * others.length)]!
+      }
+      st.lastPassAtEpochMs = now
+      if (victim) {
+        broadcastToSession(session.id, {
+          type: 'race_event',
+          event: {
+            id: `mms-boom-${now.toString(36)}`,
+            text: formatRaceEventMessage('mmsExplode', { actor: victim.name }),
+            badge: 'DRITTVERSUCH!',
+            icon: 'i-lucide-flame',
+            accent: 'magenta',
+            faceId: victim.avatar.faceId,
+            createdAt: now
+          }
+        })
+      }
+    }
+
+    if (st.remainingMs <= 0) {
+      void finalizeRace(session)
+      return
+    }
+
+    // Send lightweight MMS timer update instead of full room_state snapshot every 500ms
+    broadcastToSession(session.id, {
+      type: 'mms_state',
+      mmsState: {
+        ...st,
+        holdTimeByPlayerId: { ...st.holdTimeByPlayerId }
+      }
+    })
+  }, TICK_MS)
+}
+
 function clearRaceTimers(race: ActiveRaceState | null) {
   if (!race) return
   if (race.loadTimer) {
@@ -346,6 +722,18 @@ function clearRaceTimers(race: ActiveRaceState | null) {
   if (race.endTimer) {
     clearTimeout(race.endTimer)
     race.endTimer = null
+  }
+  if (race.mmsTimer) {
+    clearInterval(race.mmsTimer)
+    race.mmsTimer = null
+  }
+  if (race.pollScheduleTimer) {
+    clearTimeout(race.pollScheduleTimer)
+    race.pollScheduleTimer = null
+  }
+  if (race.pollCloseTimer) {
+    clearTimeout(race.pollCloseTimer)
+    race.pollCloseTimer = null
   }
 }
 
@@ -359,6 +747,13 @@ function beginRaceCountdown(session: GameSession) {
 
   race.status = 'running'
   race.startAtEpochMs = Date.now() + COUNTDOWN_DURATION_MS
+
+  if (race.gameMode === 'mms_klausur') {
+    startMmsKlausurLoop(session)
+  }
+
+  // Schedule first Klausuraufsicht spectator poll ~12s into the race if any spectators are watching
+  scheduleNextKlausuraufsichtPoll(session, 12_000)
 
   broadcastToSession(session.id, {
     type: 'race_countdown',
@@ -376,49 +771,76 @@ async function finalizeRace(session: GameSession) {
   const entries: RaceResultEntry[] = []
   const handled = new Set<string>()
 
-  // 1. Players who crossed the finish line in order
-  for (const pid of race.finishOrder) {
-    const p = session.players.get(pid)
-    if (!p) continue
-    handled.add(pid)
-    const position = entries.length + 1
-    entries.push({
-      playerId: p.id,
-      name: p.name,
-      position,
-      finished: true,
-      timeMs: p.race?.finishTimeMs ?? null,
-      bestLapMs: p.race?.bestLapMs ?? null,
-      points: pointsForPosition(position),
-      kartId: p.kartId,
-      avatar: p.avatar
-    })
-  }
+  if (race.gameMode === 'mms_klausur' && race.mmsState) {
+    // MMS-Klausur ranking: LOWEST exam-bomb hold time wins! Graded with German Uni notes (no GP race points/times).
+    const holds = race.mmsState.holdTimeByPlayerId
+    const mmsSorted = race.participants
+      .map(pid => session.players.get(pid))
+      .filter((p): p is RoomPlayer => Boolean(p))
+      .sort((a, b) => (holds[a.id] ?? 0) - (holds[b.id] ?? 0))
 
-  // 2. Remaining race participants who did not finish (sorted by lap + checkpoint progress)
-  const remaining = race.participants
-    .filter(pid => !handled.has(pid))
-    .map(pid => session.players.get(pid))
-    .filter((p): p is RoomPlayer => Boolean(p))
-    .sort((a, b) => {
-      const lapDiff = (b.race?.lap ?? 1) - (a.race?.lap ?? 1)
-      if (lapDiff !== 0) return lapDiff
-      return (b.race?.checkpoint ?? 0) - (a.race?.checkpoint ?? 0)
-    })
+    for (const p of mmsSorted) {
+      const position = entries.length + 1
+      const holdMs = Math.round(holds[p.id] ?? 0)
+      entries.push({
+        playerId: p.id,
+        name: p.name,
+        position,
+        finished: true,
+        timeMs: null,
+        bestLapMs: null,
+        points: 0,
+        mmsHoldMs: holdMs,
+        grade: computeMmsKlausurGrade(holdMs, position, mmsSorted.length),
+        kartId: p.kartId,
+        avatar: p.avatar
+      })
+    }
+  } else {
+    // 1. Players who crossed the finish line in order
+    for (const pid of race.finishOrder) {
+      const p = session.players.get(pid)
+      if (!p) continue
+      handled.add(pid)
+      const position = entries.length + 1
+      entries.push({
+        playerId: p.id,
+        name: p.name,
+        position,
+        finished: true,
+        timeMs: p.race?.finishTimeMs ?? null,
+        bestLapMs: p.race?.bestLapMs ?? null,
+        points: pointsForPosition(position),
+        kartId: p.kartId,
+        avatar: p.avatar
+      })
+    }
 
-  for (const p of remaining) {
-    const position = entries.length + 1
-    entries.push({
-      playerId: p.id,
-      name: p.name,
-      position,
-      finished: false,
-      timeMs: null,
-      bestLapMs: p.race?.bestLapMs ?? null,
-      points: Math.max(1, Math.floor(pointsForPosition(position) * 0.5)),
-      kartId: p.kartId,
-      avatar: p.avatar
-    })
+    // 2. Remaining race participants who did not finish (sorted by lap + checkpoint progress)
+    const remaining = race.participants
+      .filter(pid => !handled.has(pid))
+      .map(pid => session.players.get(pid))
+      .filter((p): p is RoomPlayer => Boolean(p))
+      .sort((a, b) => {
+        const lapDiff = (b.race?.lap ?? 1) - (a.race?.lap ?? 1)
+        if (lapDiff !== 0) return lapDiff
+        return (b.race?.checkpoint ?? 0) - (a.race?.checkpoint ?? 0)
+      })
+
+    for (const p of remaining) {
+      const position = entries.length + 1
+      entries.push({
+        playerId: p.id,
+        name: p.name,
+        position,
+        finished: false,
+        timeMs: null,
+        bestLapMs: p.race?.bestLapMs ?? null,
+        points: Math.max(1, Math.floor(pointsForPosition(position) * 0.5)),
+        kartId: p.kartId,
+        avatar: p.avatar
+      })
+    }
   }
 
   const results: RaceResults = {
@@ -426,6 +848,7 @@ async function finalizeRace(session: GameSession) {
     courseId: race.courseId,
     courseName: race.courseName,
     laps: race.laps,
+    gameMode: race.gameMode,
     finishedAt: Date.now(),
     entries
   }
@@ -440,11 +863,14 @@ async function finalizeRace(session: GameSession) {
     p.race = null
   }
 
+  // Only record Grand Prix lap races on the racing leaderboard (never pollute GP rankings with MMS-Klausur minigames!)
   let leaderboard = null
-  try {
-    leaderboard = await recordRaceOnLeaderboard(results)
-  } catch (err) {
-    console.error('Failed to record race on leaderboard:', err)
+  if (race.gameMode !== 'mms_klausur') {
+    try {
+      leaderboard = await recordRaceOnLeaderboard(results)
+    } catch (err) {
+      console.error('Failed to record race on leaderboard:', err)
+    }
   }
 
   broadcastToSession(session.id, {
@@ -511,7 +937,7 @@ function removePeerFromCurrentSession(peerId: string): boolean {
 
   const removedIds: string[] = []
   for (const [pid, p] of session.players.entries()) {
-    if (p.ownerPeerId === peerId || pid === peerId) {
+    if (!p.isBot && (p.ownerPeerId === peerId || pid === peerId)) {
       removedIds.push(pid)
     }
   }
@@ -519,22 +945,26 @@ function removePeerFromCurrentSession(peerId: string): boolean {
     session.players.delete(pid)
   }
 
-  if (session.race) {
-    const removedSet = new Set(removedIds)
-    session.race.participants = session.race.participants.filter(id => !removedSet.has(id))
-  }
-
-  if (session.players.size === 0) {
+  const remainingHumans = Array.from(session.players.values()).filter(p => !p.isBot)
+  if (remainingHumans.length === 0) {
     clearRaceTimers(session.race)
     sessions.delete(sessionId)
     return true
   }
 
-  // Reassign host to the next remaining owning peer if the host left
+  if (session.race) {
+    const removedSet = new Set(removedIds)
+    session.race.participants = session.race.participants.filter(id => !removedSet.has(id))
+  }
+
+  // Reassign host & any AI bots to the next remaining human peer if the host left
   if (session.hostId === peerId) {
-    const firstRemaining = session.players.values().next().value
-    if (firstRemaining) {
-      session.hostId = firstRemaining.ownerPeerId
+    const nextHost = remainingHumans[0]!
+    session.hostId = nextHost.ownerPeerId
+    for (const p of session.players.values()) {
+      if (p.isBot) {
+        p.ownerPeerId = session.hostId
+      }
     }
   }
 
@@ -626,6 +1056,11 @@ function joinPeerToSession(
     type: 'sessions_list',
     sessions: getSessionsSummary()
   })
+
+  // If a spectator joined an active race, schedule an interactive Klausuraufsicht poll soon!
+  if (isRaceRunning && session.race?.status === 'running') {
+    scheduleNextKlausuraufsichtPoll(session, 3500)
+  }
 }
 
 async function startSessionRace(session: GameSession, overrideCourseId?: string) {
@@ -666,6 +1101,8 @@ async function startSessionRace(session: GameSession, overrideCourseId?: string)
     laps,
     speedClass: session.speedClass,
     mirrored: session.mirrored,
+    gameMode: session.gameMode,
+    chaosRules: [...session.chaosRules],
     status: 'loading',
     startAtEpochMs: null,
     participants,
@@ -675,7 +1112,12 @@ async function startSessionRace(session: GameSession, overrideCourseId?: string)
     loadTimer: setTimeout(() => {
       beginRaceCountdown(session)
     }, LOAD_TIMEOUT_MS),
-    endTimer: null
+    endTimer: null,
+    mmsState: null,
+    mmsTimer: null,
+    activePoll: null,
+    pollScheduleTimer: null,
+    pollCloseTimer: null
   }
 
   session.phase = 'racing'
@@ -744,6 +1186,8 @@ export const gameWebSocketHooks = {
       const sessionId = `room-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
       const speedClass = sanitizeSpeedClass(data.payload?.speedClass)
       const mirrored = Boolean(data.payload?.mirrored)
+      const gameMode = sanitizeGameMode(data.payload?.gameMode)
+      const chaosRules = sanitizeChaosRules(data.payload?.chaosRules)
       const session: GameSession = {
         id: sessionId,
         name: rawName || `Party Room #${sessions.size + 1}`,
@@ -752,6 +1196,9 @@ export const gameWebSocketHooks = {
         courseId,
         speedClass,
         mirrored,
+        gameMode,
+        chaosRules,
+        botCount: 0,
         createdAt: Date.now(),
         players: new Map(),
         chatMessages: [],
@@ -977,11 +1424,76 @@ export const gameWebSocketHooks = {
       if (typeof data.payload.mirrored === 'boolean') {
         session.mirrored = data.payload.mirrored
       }
+      if (data.payload.gameMode !== undefined) {
+        session.gameMode = sanitizeGameMode(data.payload.gameMode)
+      }
+      if (data.payload.chaosRules !== undefined) {
+        session.chaosRules = sanitizeChaosRules(data.payload.chaosRules)
+      }
+      if (typeof data.payload.botCount === 'number' && Number.isFinite(data.payload.botCount)) {
+        session.botCount = Math.max(0, Math.min(5, Math.floor(data.payload.botCount)))
+        syncBotsForSession(session)
+      }
 
       broadcastRoomState(session)
       broadcastToAll({
         type: 'sessions_list',
         sessions: getSessionsSummary()
+      })
+      return
+    }
+
+    if (data.type === 'vote_klausuraufsicht' && data.payload) {
+      if (session.phase !== 'racing' || !session.race?.activePoll) return
+      if (primaryPlayer.status !== 'waiting') return
+      const poll = session.race.activePoll
+      const pollId = typeof data.payload.pollId === 'string' ? data.payload.pollId : ''
+      const eventId = typeof data.payload.eventId === 'string' ? data.payload.eventId as KlausuraufsichtEventId : null
+      if (!eventId || (pollId && pollId !== poll.pollId)) return
+      if (!poll.options.some(o => o.eventId === eventId)) return
+
+      poll.votesByPeerId[peer.id] = eventId
+      // Recount votes cleanly
+      for (const opt of poll.options) {
+        opt.votes = 0
+      }
+      for (const chosen of Object.values(poll.votesByPeerId)) {
+        const match = poll.options.find(o => o.eventId === chosen)
+        if (match) match.votes += 1
+      }
+
+      broadcastRoomState(session)
+      return
+    }
+
+    if (data.type === 'mms_tag_pass' && data.payload) {
+      if (session.phase !== 'racing' || !session.race?.mmsState) return
+      const st = session.race.mmsState
+      const now = Date.now()
+      if (now - st.lastPassAtEpochMs < 1500) return
+      const fromId = typeof data.payload.fromId === 'string' ? data.payload.fromId : ''
+      const toId = typeof data.payload.toId === 'string' ? data.payload.toId : ''
+      if (!fromId || !toId || fromId === toId) return
+      if (st.holderId !== fromId) return
+      const fromPlayer = session.players.get(fromId)
+      const toPlayer = session.players.get(toId)
+      if (!fromPlayer || !toPlayer || toPlayer.status !== 'racing') return
+
+      st.holderId = toId
+      st.lastPassAtEpochMs = now
+      st.fuseRemainingMs = 25_000
+      broadcastRoomState(session)
+      broadcastToSession(session.id, {
+        type: 'race_event',
+        event: {
+          id: `mms-pass-${now.toString(36)}`,
+          text: formatRaceEventMessage('mmsPass', { actor: fromPlayer.name, target: toPlayer.name }),
+          badge: 'MMS-TAG!',
+          icon: 'i-lucide-flame',
+          accent: 'magenta',
+          faceId: toPlayer.avatar.faceId,
+          createdAt: now
+        }
       })
       return
     }
@@ -1252,6 +1764,74 @@ export const gameWebSocketHooks = {
             createdAt: Date.now()
           }
         })
+        return
+      }
+
+      if (item === 'kaffee_flatrate') {
+        broadcastToSession(session.id, {
+          type: 'race_event',
+          event: {
+            id: `kaffee-${Date.now().toString(36)}`,
+            text: formatRaceEventMessage('kaffeeFlatrate', { actor: player.name }),
+            badge: 'FLATRATE',
+            icon: 'i-lucide-coffee',
+            accent: 'yellow',
+            faceId: player.avatar.faceId,
+            createdAt: Date.now()
+          }
+        })
+        return
+      }
+
+      if (item === 'eduroam_lag') {
+        let victim: RoomPlayer | undefined
+        if (requestedTargetId && requestedTargetId !== player.id) {
+          victim = session.players.get(requestedTargetId)
+        }
+        if (!victim) {
+          const myIdx = ranked.findIndex(r => r.id === player.id)
+          if (myIdx > 0) victim = ranked[myIdx - 1]
+          else if (ranked.length > 1) victim = ranked[1]
+        }
+
+        if (victim) {
+          const victimPeer = getPeerForPlayer(session, victim.id)
+          if (victimPeer) {
+            sendJson(victimPeer, {
+              type: 'item_effect',
+              kind: 'eduroam_lag',
+              attackerId: player.id,
+              attackerName: player.name,
+              targetId: victim.id,
+              durationSec: 2.8
+            })
+          }
+          broadcastToSession(session.id, {
+            type: 'race_event',
+            event: {
+              id: `edu-${Date.now().toString(36)}`,
+              text: formatRaceEventMessage('eduroamHit', { actor: player.name, target: victim.name }),
+              badge: 'EDUROAM 999ms',
+              icon: 'i-lucide-wifi-off',
+              accent: 'cyan',
+              faceId: player.avatar.faceId,
+              createdAt: Date.now()
+            }
+          })
+        } else {
+          broadcastToSession(session.id, {
+            type: 'race_event',
+            event: {
+              id: `edu-${Date.now().toString(36)}`,
+              text: formatRaceEventMessage('eduroamSolo', { actor: player.name }),
+              badge: 'EDUROAM',
+              icon: 'i-lucide-wifi-off',
+              accent: 'cyan',
+              faceId: player.avatar.faceId,
+              createdAt: Date.now()
+            }
+          })
+        }
         return
       }
 

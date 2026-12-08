@@ -17,16 +17,20 @@ import {
 } from '~/types/avatar'
 import type { AvatarSelection } from '~/types/avatar'
 import type { CarData } from '~/types/car'
-import { formatRaceTime, ordinal } from '~/types/race'
+import { formatMmsHoldTime, formatRaceTime, ordinal } from '~/types/race'
 import type { LeaderboardResponse, LobbyChatMessage, RaceResults, RoomPlayerInfo, RoomSnapshot } from '~/types/race'
 import { RACE_SPEED_CLASSES } from '~/types/items'
 import type { RaceSpeedClass } from '~/types/items'
+import { CHAOS_RULES, GAME_MODES } from '~/types/gameModes'
+import type { ChaosRuleId, GameModeId } from '~/types/gameModes'
+import { isCourseCompatibleWithMode } from '~/types/course'
 import type { GhostSummary } from '~/types/ghost'
 
 interface CourseSummary {
   id: string
   name: string
   laps: number
+  supportedModes?: GameModeId[]
 }
 
 interface CarSummary {
@@ -48,6 +52,9 @@ const props = defineProps<{
   selectedCourseId: string
   speedClass: RaceSpeedClass
   mirrored: boolean
+  gameMode: GameModeId
+  chaosRules: ChaosRuleId[]
+  botCount: number
   ghostEnabled: boolean
   ghostSummaries: GhostSummary[]
   selectedGhostId: string | null
@@ -75,6 +82,9 @@ const emit = defineEmits<{
   'select-course': [courseId: string, ev: MouseEvent]
   'select-speed-class': [speedClass: RaceSpeedClass]
   'toggle-mirrored': []
+  'select-game-mode': [mode: GameModeId]
+  'toggle-chaos-rule': [rule: ChaosRuleId]
+  'update:botCount': [count: number]
   'toggle-ghost': []
   'select-ghost': [ghostId: string]
   'add-local-guest': []
@@ -97,11 +107,15 @@ const editingGuestId = ref<string | null>(null)
 
 const localOwnedPlayers = computed<RoomPlayerInfo[]>(() => {
   if (!props.room || !props.myPeerId) return []
-  return props.room.players.filter(p => (p.ownerPeerId || p.id) === props.myPeerId)
+  return props.room.players.filter(p => !p.isBot && (p.ownerPeerId || p.id) === props.myPeerId)
 })
 
+const compatibleCourses = computed(() =>
+  props.availableCourses.filter(c => isCourseCompatibleWithMode(c, props.gameMode))
+)
+
 function isLocalOwned(p: RoomPlayerInfo): boolean {
-  if (!props.myPeerId) return false
+  if (!props.myPeerId || p.isBot) return false
   return p.id === props.myPeerId || p.ownerPeerId === props.myPeerId
 }
 
@@ -316,7 +330,7 @@ function rankAccentClass(rank: number): string {
           <div class="flex items-center gap-2.5">
             <span class="checkered-bar inline-block h-4 w-4 border border-[#04060f]" />
             <h2 class="font-display text-xl font-black tracking-wider uppercase italic">
-              Race Results &mdash; {{ room.lastResults.courseName }}
+              {{ room.lastResults.gameMode === 'mms_klausur' ? 'MMS-Klausur Auswertung' : 'Race Results' }} &mdash; {{ room.lastResults.courseName }}
             </h2>
           </div>
           <div class="flex items-center gap-2.5">
@@ -334,7 +348,7 @@ function rankAccentClass(rank: number): string {
               <span>Podium</span>
             </button>
             <span class="font-mono-num text-xs font-black">
-              {{ room.lastResults.laps }} LAPS
+              {{ room.lastResults.gameMode === 'mms_klausur' ? 'MMS-TAG MINIGAME' : `${room.lastResults.laps} LAPS` }}
             </span>
           </div>
         </div>
@@ -346,9 +360,9 @@ function rankAccentClass(rank: number): string {
                 <th class="py-2 pr-3">Pos</th>
                 <th class="py-2 pr-3">Driver</th>
                 <th class="py-2 pr-3">Kart</th>
-                <th class="py-2 pr-3">Time</th>
-                <th class="py-2 pr-3">Best Lap</th>
-                <th class="py-2">Pts</th>
+                <th class="py-2 pr-3">{{ room.lastResults.gameMode === 'mms_klausur' ? 'Gehalten' : 'Time' }}</th>
+                <th class="py-2 pr-3">{{ room.lastResults.gameMode === 'mms_klausur' ? 'Status' : 'Best Lap' }}</th>
+                <th class="py-2">{{ room.lastResults.gameMode === 'mms_klausur' ? 'Note' : 'Pts' }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[#232d54]">
@@ -379,15 +393,41 @@ function rankAccentClass(rank: number): string {
                 <td class="py-2.5 pr-3 text-slate-300">
                   {{ carNameById(entry.kartId) }}
                 </td>
-                <td class="font-mono-num py-2.5 pr-3 font-bold text-white">
-                  {{ entry.finished ? formatRaceTime(entry.timeMs) : 'DNF' }}
-                </td>
-                <td class="font-mono-num py-2.5 pr-3 text-slate-400">
-                  {{ formatRaceTime(entry.bestLapMs) }}
-                </td>
-                <td class="font-mono-num py-2.5 font-black text-[#ffd60a]">
-                  +{{ entry.points }}
-                </td>
+                <template v-if="room.lastResults.gameMode === 'mms_klausur'">
+                  <td class="font-mono-num py-2.5 pr-3 font-bold text-white">
+                    {{ formatMmsHoldTime(entry.mmsHoldMs ?? entry.timeMs) }}
+                  </td>
+                  <td class="py-2.5 pr-3 font-mono text-[11px] font-black uppercase">
+                    <span :class="entry.grade === '5,0' ? 'text-[#ff2e63]' : 'text-[#4ade80]'">
+                      {{ entry.grade === '5,0' ? 'DRITTVERSUCH!' : 'BESTANDEN' }}
+                    </span>
+                  </td>
+                  <td class="font-mono-num py-2.5 font-black">
+                    <span
+                      class="border border-[#04060f] px-2 py-0.5 text-xs"
+                      :class="
+                        entry.grade === '5,0'
+                          ? 'bg-[#ff2e63] text-white'
+                          : entry.grade === '1,0' || entry.grade === '1,3'
+                            ? 'bg-[#ffd60a] text-[#090b1a]'
+                            : 'bg-[#00e5ff] text-[#090b1a]'
+                      "
+                    >
+                      {{ entry.grade || '4,0' }}
+                    </span>
+                  </td>
+                </template>
+                <template v-else>
+                  <td class="font-mono-num py-2.5 pr-3 font-bold text-white">
+                    {{ entry.finished ? formatRaceTime(entry.timeMs) : 'DNF' }}
+                  </td>
+                  <td class="font-mono-num py-2.5 pr-3 text-slate-400">
+                    {{ formatRaceTime(entry.bestLapMs) }}
+                  </td>
+                  <td class="font-mono-num py-2.5 font-black text-[#ffd60a]">
+                    +{{ entry.points }}
+                  </td>
+                </template>
               </tr>
             </tbody>
           </table>
@@ -490,6 +530,12 @@ function rankAccentClass(rank: number): string {
                       class="flex flex-wrap items-center gap-1.5"
                     >
                       <span class="truncate font-extrabold text-white">{{ p.name }}</span>
+                      <span
+                        v-if="p.isBot"
+                        class="border border-[#04060f] bg-[#a855f7] px-1.5 py-0.5 font-mono text-[10px] font-black tracking-wider text-white uppercase"
+                      >
+                        AI Bot
+                      </span>
                       <span
                         v-if="p.id === room?.hostId"
                         class="border border-[#04060f] bg-[#ffd60a] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#090b1a] uppercase"
@@ -730,45 +776,104 @@ function rankAccentClass(rank: number): string {
           data-anim-item
           class="party-card-yellow flex flex-col p-4 md:col-span-5"
         >
-          <div class="mb-3 flex items-center justify-between">
-            <h2 class="font-display text-2xl font-black tracking-wider text-white uppercase italic">
-              Track
-            </h2>
-            <span class="font-mono text-[10px] font-extrabold tracking-wider text-[#ffd60a] uppercase">
-              {{ isHost ? 'Host Picks' : 'Waiting for Host' }}
-            </span>
+          <!-- STEP 1: Modular Game Mode Picker FIRST (filters compatible tracks below!) -->
+          <div class="mb-3">
+            <div class="mb-1.5 flex items-center justify-between">
+              <h2 class="font-display text-2xl font-black tracking-wider text-white uppercase italic">
+                1. Game Mode
+              </h2>
+              <span class="font-mono text-[10px] font-extrabold tracking-wider text-[#ffd60a] uppercase">
+                {{ isHost ? 'Host Picks' : 'Waiting for Host' }}
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                v-for="mode in GAME_MODES"
+                :key="mode.id"
+                type="button"
+                data-gp-item
+                :disabled="!isHost"
+                :title="mode.description"
+                class="flex items-center gap-2 border-2 px-2.5 py-2 text-left transition"
+                :class="[
+                  gameMode === mode.id
+                    ? 'border-[#04060f] bg-[#ff2e63] text-white shadow-[3px_3px_0_#04060f]'
+                    : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-white',
+                  !isHost ? 'cursor-default opacity-85' : 'cursor-pointer'
+                ]"
+                @click="emit('select-game-mode', mode.id)"
+              >
+                <UIcon
+                  :name="mode.icon"
+                  class="size-4 shrink-0"
+                />
+                <div class="min-w-0 leading-tight">
+                  <div class="font-display truncate text-base font-black uppercase italic">
+                    {{ mode.name }}
+                  </div>
+                  <div class="truncate font-mono text-[8px] font-bold uppercase opacity-80">
+                    {{ mode.shortName }}
+                  </div>
+                </div>
+              </button>
+            </div>
+            <p class="mt-1.5 font-mono text-[10px] text-slate-400">
+              {{ GAME_MODES.find(m => m.id === gameMode)?.subtitle }}
+            </p>
           </div>
 
-          <div class="flex-1 space-y-2">
-            <button
-              v-for="c in availableCourses"
-              :key="c.id"
-              type="button"
-              data-gp-item
-              :disabled="!isHost"
-              class="flex w-full items-center justify-between border-2 px-3.5 py-3 text-left transition duration-150"
-              :class="[
-                (room?.selectedCourseId || selectedCourseId) === c.id
-                  ? 'border-[#04060f] bg-[#00539b] text-white shadow-[4px_4px_0_#ffd60a]'
-                  : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#00e5ff]',
-                !isHost ? 'cursor-default opacity-85' : 'cursor-pointer hover:-translate-y-0.5'
-              ]"
-              @click="emit('select-course', c.id, $event)"
+          <!-- STEP 2: Track Picker (filtered to tracks compatible with selected Game Mode!) -->
+          <div class="border-t-2 border-[#232d54] pt-3">
+            <div class="mb-2 flex items-center justify-between">
+              <h3 class="font-display text-xl font-black tracking-wider text-white uppercase italic">
+                2. Track
+              </h3>
+              <span class="font-mono-num text-[10px] font-extrabold tracking-wider text-[#00e5ff] uppercase">
+                {{ compatibleCourses.length }} Compatible
+              </span>
+            </div>
+
+            <div
+              v-if="compatibleCourses.length === 0"
+              class="party-subcard border-dashed px-3 py-4 text-center font-mono text-[11px] text-slate-400"
             >
-              <div>
-                <div class="font-display text-xl leading-tight font-black tracking-wide uppercase italic">
-                  {{ c.name }}
+              No tracks are enabled for this mode yet — enable it in the Track Editor!
+            </div>
+
+            <div
+              v-else
+              class="flex-1 space-y-2"
+            >
+              <button
+                v-for="c in compatibleCourses"
+                :key="c.id"
+                type="button"
+                data-gp-item
+                :disabled="!isHost"
+                class="flex w-full items-center justify-between border-2 px-3.5 py-2.5 text-left transition duration-150"
+                :class="[
+                  (room?.selectedCourseId || selectedCourseId) === c.id
+                    ? 'border-[#04060f] bg-[#00539b] text-white shadow-[4px_4px_0_#ffd60a]'
+                    : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#00e5ff]',
+                  !isHost ? 'cursor-default opacity-85' : 'cursor-pointer hover:-translate-y-0.5'
+                ]"
+                @click="emit('select-course', c.id, $event)"
+              >
+                <div>
+                  <div class="font-display text-xl leading-tight font-black tracking-wide uppercase italic">
+                    {{ c.name }}
+                  </div>
+                  <div class="font-mono-num text-[11px] font-bold text-[#ffd60a]">
+                    {{ gameMode === 'mms_klausur' ? '90s Campus Tag' : `${c.laps} Laps` }}
+                  </div>
                 </div>
-                <div class="font-mono-num text-[11px] font-bold text-[#ffd60a]">
-                  {{ c.laps }} Laps
-                </div>
-              </div>
-              <UIcon
-                v-if="(room?.selectedCourseId || selectedCourseId) === c.id"
-                name="i-lucide-check-circle-2"
-                class="size-6 text-[#ffd60a]"
-              />
-            </button>
+                <UIcon
+                  v-if="(room?.selectedCourseId || selectedCourseId) === c.id"
+                  name="i-lucide-check-circle-2"
+                  class="size-6 text-[#ffd60a]"
+                />
+              </button>
+            </div>
           </div>
 
           <!-- Engine Class (50cc / 100cc / 200cc) + Mirrored Toggle -->
@@ -828,9 +933,78 @@ function rankAccentClass(rank: number): string {
             </div>
           </div>
 
-          <!-- Solo Ghost Racer Selector (shown when playing solo) -->
+          <!-- AI Bot Racers Stepper + Modular Chaos Rules -->
+          <div class="mt-3 border-t-2 border-[#232d54] pt-3">
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <UIcon
+                  name="i-lucide-bot"
+                  class="size-4 text-[#a855f7]"
+                />
+                <span class="font-mono text-[10px] font-extrabold tracking-widest text-[#a855f7] uppercase">
+                  Campus AI Bots
+                </span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  :disabled="!isHost || botCount <= 0"
+                  class="flex size-6 cursor-pointer items-center justify-center border border-[#2b3663] bg-[#0c1024] font-mono text-xs font-black text-white hover:border-[#ffd60a] disabled:cursor-not-allowed disabled:opacity-40"
+                  @click="emit('update:botCount', Math.max(0, botCount - 1))"
+                >
+                  -
+                </button>
+                <span class="font-mono-num min-w-14 border border-[#04060f] bg-[#161d3d] px-2 py-0.5 text-center text-[10px] font-black text-white uppercase">
+                  {{ botCount }} {{ botCount === 1 ? 'Bot' : 'Bots' }}
+                </span>
+                <button
+                  type="button"
+                  :disabled="!isHost || botCount >= 5"
+                  class="flex size-6 cursor-pointer items-center justify-center border border-[#2b3663] bg-[#0c1024] font-mono text-xs font-black text-white hover:border-[#ffd60a] disabled:cursor-not-allowed disabled:opacity-40"
+                  @click="emit('update:botCount', Math.min(5, botCount + 1))"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div class="mb-1.5 flex items-center justify-between">
+              <span class="font-mono text-[10px] font-extrabold tracking-widest text-[#00e5ff] uppercase">
+                Chaos Rules
+              </span>
+              <span class="font-mono text-[9px] text-slate-400">
+                {{ chaosRules.length === 0 ? 'Standard Rules' : `${chaosRules.length} active` }}
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-1 sm:grid-cols-3">
+              <button
+                v-for="rule in CHAOS_RULES"
+                :key="rule.id"
+                type="button"
+                data-gp-item
+                :disabled="!isHost"
+                :title="rule.description"
+                class="flex items-center gap-1.5 border px-2 py-1 text-left font-mono text-[9px] font-black uppercase transition"
+                :class="[
+                  chaosRules.includes(rule.id)
+                    ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a] shadow-[2px_2px_0_#04060f]'
+                    : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#00e5ff]',
+                  !isHost ? 'cursor-default opacity-85' : 'cursor-pointer'
+                ]"
+                @click="emit('toggle-chaos-rule', rule.id)"
+              >
+                <UIcon
+                  :name="rule.icon"
+                  class="size-3 shrink-0"
+                />
+                <span class="truncate">{{ rule.shortName }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Solo Ghost Racer Selector (shown when playing solo Grand Prix) -->
           <div
-            v-if="(room?.players.length || 1) === 1"
+            v-if="(room?.players.length || 1) === 1 && gameMode === 'grand_prix'"
             class="mt-3 border-t-2 border-[#232d54] pt-3"
           >
             <div class="flex items-center justify-between gap-2">
@@ -896,20 +1070,21 @@ function rankAccentClass(rank: number): string {
           </div>
 
           <div class="mt-4">
-            <button
-              v-if="isHost"
-              type="button"
-              data-gp-item
-              data-gp-default="true"
-              class="btn-arcade-cta font-display flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-3 text-3xl font-black tracking-wider uppercase italic"
-              @click="emit('start-race')"
-            >
-              <span
-                v-if="isGamepadConnected"
-                class="gp-glyph gp-bumper"
-              >START</span>
-              <span>Start Race!</span>
-            </button>
+              <button
+                v-if="isHost"
+                type="button"
+                data-gp-item
+                data-gp-default="true"
+                :disabled="compatibleCourses.length === 0"
+                class="btn-arcade-cta font-display flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-3 text-3xl font-black tracking-wider uppercase italic disabled:cursor-not-allowed disabled:opacity-45"
+                @click="emit('start-race')"
+              >
+                <span
+                  v-if="isGamepadConnected"
+                  class="gp-glyph gp-bumper"
+                >START</span>
+                <span>{{ gameMode === 'mms_klausur' ? 'Start MMS-Klausur!' : 'Start Race!' }}</span>
+              </button>
 
             <div
               v-else

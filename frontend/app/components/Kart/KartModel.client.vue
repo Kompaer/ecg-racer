@@ -28,6 +28,10 @@ export interface KartMotion {
   spinOutProgress?: number
   /** 0..1 brief chassis rattle on wall impact. */
   impactJolt?: number
+  /** True when Big Head Chaos Rule is active (scales the driver dramatically!). */
+  bigHead?: boolean
+  /** True when this driver currently carries the burning MMS-Klausur tag bomb! */
+  mmsBombActive?: boolean
 }
 
 /**
@@ -43,6 +47,8 @@ const props = defineProps<{
 
 const chassisRef = shallowRef<THREE.Group | null>(null)
 const vfxGroupRef = shallowRef<THREE.Group | null>(null)
+const isBigHead = shallowRef(Boolean(props.motion?.bigHead))
+const isMmsBomb = shallowRef(Boolean(props.motion?.mmsBombActive))
 const steerGroups: Array<THREE.Object3D | null> = []
 const spinGroups: Array<THREE.Object3D | null> = []
 
@@ -220,6 +226,11 @@ const { onBeforeRender } = useLoop()
 onBeforeRender(({ delta }) => {
   const motion = props.motion
   if (!motion) return
+  const nextBigHead = Boolean(motion.bigHead)
+  if (isBigHead.value !== nextBigHead) isBigHead.value = nextBigHead
+  const nextMmsBomb = Boolean(motion.mmsBombActive)
+  if (isMmsBomb.value !== nextMmsBomb) isMmsBomb.value = nextMmsBomb
+
   const dt = Math.min(Math.max(delta, 1 / 240), 0.1)
   vfxClock += dt
 
@@ -406,13 +417,40 @@ onBeforeRender(({ delta }) => {
       </TresMesh>
     </TresGroup>
 
-    <!-- 2. Customised player avatar in the kart's avatar slot -->
+    <!-- 2. Customised player avatar in the kart's avatar slot (scales ONLY the head bone in Big Head Mode!) -->
     <TresGroup
       :position="car.avatar.transform.pos"
       :quaternion="car.avatar.transform.rot"
       :scale="car.avatar.transform.scale"
     >
-      <AvatarModel :avatar="avatar" />
+      <AvatarModel
+        :avatar="avatar"
+        :big-head="isBigHead"
+      />
+    </TresGroup>
+
+    <!-- 2b. MMS-Klausur Glowing Floating Exam-Bomb Beacon above the tagged carrier -->
+    <TresGroup
+      v-if="isMmsBomb"
+      :position="[0, 2.35, 0]"
+    >
+      <TresMesh :rotation="[0.35, 0.7, 0.2]">
+        <TresBoxGeometry :args="[0.62, 0.78, 0.16]" />
+        <TresMeshStandardMaterial
+          color="#fffef5"
+          emissive="#ff2e63"
+          :emissive-intensity="1.4"
+          :roughness="0.3"
+        />
+      </TresMesh>
+      <TresMesh :rotation="[Math.PI / 2, 0, 0]">
+        <TresTorusGeometry :args="[0.72, 0.08, 10, 28]" />
+        <TresMeshBasicMaterial color="#ff2e63" />
+      </TresMesh>
+      <TresMesh :position="[0, 0.55, 0]">
+        <TresOctahedronGeometry :args="[0.22, 0]" />
+        <TresMeshBasicMaterial color="#ffd60a" />
+      </TresMesh>
     </TresGroup>
 
     <!-- 3. Wheels -->

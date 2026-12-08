@@ -2,8 +2,9 @@
 import { shallowRef, computed } from 'vue'
 import * as THREE from 'three'
 import { useLoop } from '#imports'
-import { RigidBody, BallCollider } from '@tresjs/rapier'
+import { RigidBody } from '@tresjs/rapier'
 import type { ExposedRigidBody } from '@tresjs/rapier'
+import KartBallCollider from '~/components/Kart/KartBallCollider.client.vue'
 import KartModel from '~/components/Kart/KartModel.client.vue'
 import type { KartMotion } from '~/components/Kart/KartModel.client.vue'
 import { createDefaultOfficeChairCar } from '~/types/car'
@@ -14,6 +15,8 @@ import type { RemotePlayerEntry } from '~/composables/useMultiplayerSession'
 const props = defineProps<{
   player: RemotePlayerEntry
   car?: CarData | null
+  bigHead?: boolean
+  mmsBombActive?: boolean
 }>()
 
 const fallbackCar = createDefaultOfficeChairCar()
@@ -97,6 +100,8 @@ onBeforeRender(({ delta }) => {
     ? s.steer
     : Math.max(-1, Math.min(1, (s.angY || 0) / 2.2))
   motion.shieldActive = Boolean(s.shieldActive)
+  motion.bigHead = Boolean(props.bigHead)
+  motion.mmsBombActive = Boolean(props.mmsBombActive)
 
   const rawBody = remoteBodyRef.value?.instance
   if (rawBody) {
@@ -120,9 +125,8 @@ onBeforeRender(({ delta }) => {
     :friction="0"
     :collider="false"
   >
-    <BallCollider
-      :args="[colliderRadius]"
-      :position="[0, colliderRadius, 0]"
+    <KartBallCollider
+      :radius="colliderRadius"
       :friction="0"
     />
 

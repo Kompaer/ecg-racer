@@ -435,6 +435,90 @@ const klausurenOpacity = computed(() => {
         </div>
       </div>
     </div>
+
+    <!-- 5. EDUROAM-LAG: University Wi-Fi Rubber-Banding Glitch Overlay -->
+    <div
+      v-if="(effects?.eduroamLagRemaining ?? 0) > 0"
+      class="eduroam-glitch absolute inset-0 z-30 flex items-start justify-center pt-16 sm:pt-20"
+    >
+      <div
+        class="border-2 border-[#04060f] bg-[#0b132b]/95 px-4 py-2.5 text-center shadow-[5px_5px_0_#38bdf8]"
+        :class="compact ? 'max-w-[85%] px-2.5 py-1.5' : 'max-w-md'"
+      >
+        <div class="flex items-center justify-center gap-2">
+          <UIcon
+            name="i-lucide-wifi-off"
+            class="animate-spin text-[#38bdf8]"
+            :class="compact ? 'size-4' : 'size-5'"
+          />
+          <span
+            class="font-display font-black tracking-wider text-[#38bdf8] uppercase italic"
+            :class="compact ? 'text-sm' : 'text-xl'"
+          >
+            eduroam (UDE) &mdash; 999 ms
+          </span>
+        </div>
+        <div
+          class="mt-0.5 font-mono font-bold text-slate-200"
+          :class="compact ? 'text-[9px]' : 'text-[11px]'"
+        >
+          Verbindung wird wiederhergestellt&hellip; ({{ (effects?.eduroamLagRemaining ?? 0).toFixed(1) }}s)
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. KAFFEE-FLATRATE: Golden Espresso Unlimited Boost Aura & Bar -->
+    <div
+      v-if="(effects?.kaffeeFlatrateRemaining ?? 0) > 0"
+      class="absolute inset-0 z-20"
+    >
+      <div
+        class="absolute inset-0 animate-pulse"
+        style="box-shadow: inset 0 0 60px 14px rgba(255, 214, 10, 0.72), inset 0 0 22px 4px rgba(249, 115, 22, 0.85)"
+      />
+      <div
+        class="absolute left-1/2 -translate-x-1/2 border-2 border-[#04060f] bg-[#ffd60a] px-3 py-1 text-center text-[#090b1a] shadow-[4px_4px_0_#04060f]"
+        :class="compact ? 'top-12' : 'top-16'"
+      >
+        <div class="flex items-center justify-center gap-1.5 font-mono text-[10px] font-black tracking-widest uppercase">
+          <UIcon
+            name="i-lucide-coffee"
+            class="size-3.5"
+          />
+          <span>KAFFEE-FLATRATE &bull; ITEM SPAMMEN! ({{ (effects?.kaffeeFlatrateRemaining ?? 0).toFixed(1) }}s)</span>
+        </div>
+        <div class="mt-1 h-1.5 w-full overflow-hidden border border-[#04060f] bg-[#090b1a]/25">
+          <div
+            class="h-full bg-[#ff2e63] transition-all duration-75"
+            :style="{ width: `${Math.min(100, Math.round(((effects?.kaffeeFlatrateRemaining ?? 0) / 4.5) * 100))}%` }"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. KLAUSURAUFSICHT: TÄUSCHUNGSVERSUCH Freeze Penalty Stamp -->
+    <div
+      v-if="(effects?.taeuschungRemaining ?? 0) > 0"
+      class="absolute inset-0 z-40 flex items-center justify-center bg-[#ff2e63]/22"
+    >
+      <div
+        class="-rotate-6 border-4 border-[#04060f] bg-[#fffef7] px-6 py-4 text-center text-[#b91c1c] shadow-[8px_8px_0_#04060f]"
+        :class="compact ? 'px-3 py-2' : 'px-7 py-5'"
+      >
+        <div class="font-mono text-[10px] font-black tracking-widest text-slate-700 uppercase">
+          KLAUSURAUFSICHT GEBÄUDE LE
+        </div>
+        <div
+          class="font-display mt-0.5 font-black tracking-wider uppercase italic"
+          :class="compact ? 'text-2xl' : 'text-4xl sm:text-5xl'"
+        >
+          TÄUSCHUNGSVERSUCH!
+        </div>
+        <div class="mt-1 inline-block border-2 border-[#b91c1c] bg-[#b91c1c] px-3 py-0.5 font-mono text-xs font-black text-white uppercase">
+          ZWANGSPAUSE: {{ (effects?.taeuschungRemaining ?? 0).toFixed(1) }}s
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -479,5 +563,22 @@ const klausurenOpacity = computed(() => {
   to {
     transform: scale(1.4) rotate(360deg);
   }
+}
+
+.eduroam-glitch {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(56, 189, 248, 0.14) 0px,
+    rgba(56, 189, 248, 0.14) 2px,
+    transparent 2px,
+    transparent 6px
+  );
+  animation: eduroamFlicker 0.22s steps(2) infinite;
+}
+
+@keyframes eduroamFlicker {
+  0% { opacity: 0.92; transform: translateX(-2px); }
+  50% { opacity: 1; transform: translateX(2px); }
+  100% { opacity: 0.88; transform: translateX(0px); }
 }
 </style>

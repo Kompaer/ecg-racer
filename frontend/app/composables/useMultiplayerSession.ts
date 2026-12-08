@@ -12,9 +12,16 @@ import type {
   SpectatorReactionPayload
 } from '~/types/race'
 import type { ItemId, RaceFeedEvent, RaceSpeedClass, TrackHazardEntry } from '~/types/items'
+import type {
+  ChaosRuleId,
+  GameModeId,
+  KlausuraufsichtEventId,
+  KlausuraufsichtTriggerPayload,
+  MmsKlausurState
+} from '~/types/gameModes'
 
 export interface IncomingItemEffect {
-  kind: 'overhead_projector' | 'klausuren' | 'rammbock_knockback'
+  kind: 'overhead_projector' | 'klausuren' | 'rammbock_knockback' | 'eduroam_lag'
   attackerId: string
   attackerName: string
   targetId?: string
@@ -58,6 +65,7 @@ export interface CarTransformState {
 export interface RoomPlayer {
   id: string
   ownerPeerId?: string
+  isBot?: boolean
   name: string
   color: string
   kartId: string
@@ -71,6 +79,7 @@ export interface RoomPlayer {
 export interface RemotePlayerEntry {
   id: string
   ownerPeerId?: string
+  isBot?: boolean
   name: string
   color: string
   kartId: string
@@ -134,6 +143,7 @@ export const useMultiplayerSession = () => {
   const hazardSpawnListeners = new Set<(hazard: TrackHazardEntry) => void>()
   const hazardRemoveListeners = new Set<(hazardId: string) => void>()
   const spectatorReactionListeners = new Set<(reaction: SpectatorReactionPayload) => void>()
+  const klausuraufsichtListeners = new Set<(ev: KlausuraufsichtTriggerPayload) => void>()
 
   const onItemEffect = (cb: (effect: IncomingItemEffect) => void) => {
     itemEffectListeners.add(cb)
@@ -177,6 +187,13 @@ export const useMultiplayerSession = () => {
     }
   }
 
+  const onKlausuraufsichtEvent = (cb: (ev: KlausuraufsichtTriggerPayload) => void) => {
+    klausuraufsichtListeners.add(cb)
+    return () => {
+      klausuraufsichtListeners.delete(cb)
+    }
+  }
+
   const isHost = computed(() => Boolean(room.value && room.value.hostId === myPeerId.value))
   const roomPhase = computed<RoomPhase>(() => room.value?.phase ?? 'lobby')
   const myRoomPlayer = computed<RoomPlayerInfo | null>(() => {
@@ -185,7 +202,11 @@ export const useMultiplayerSession = () => {
   })
   const localOwnedPlayers = computed<RoomPlayerInfo[]>(() => {
     if (!room.value || !myPeerId.value) return []
-    return room.value.players.filter(p => (p.ownerPeerId || p.id) === myPeerId.value)
+    return room.value.players.filter(p => !p.isBot && (p.ownerPeerId || p.id) === myPeerId.value)
+  })
+  const hostControlledBots = computed<RoomPlayerInfo[]>(() => {
+    if (!room.value || !myPeerId.value) return []
+    return room.value.players.filter(p => Boolean(p.isBot) && p.ownerPeerId === myPeerId.value)
   })
 
   const isOwnedByMe = (p: { id: string, ownerPeerId?: string }) => {
@@ -424,6 +445,12 @@ export const useMultiplayerSession = () => {
         return
       }
 
+      if (type === 'klausuraufsicht_event' && msg.event && typeof msg.event === 'object') {
+        const ev = msg.event as KlausuraufsichtTriggerPayload
+        for (const cb of klausuraufsichtListeners) cb(ev)
+        return
+      }
+
       if (type === 'player_joined') {
         if (msg.player) {
           upsertRemotePlayer(msg.player as RoomPlayer)
@@ -440,6 +467,13 @@ export const useMultiplayerSession = () => {
         }
         if (msg.room && typeof msg.room === 'object') {
           syncPlayersFromRoom(msg.room as RoomSnapshot)
+        }
+        return
+      }
+
+      if (type === 'mms_state' && msg.mmsState && typeof msg.mmsState === 'object') {
+        if (room.value?.race) {
+          room.value.race.mmsState = msg.mmsState as MmsKlausurState
         }
         return
       }
@@ -568,7 +602,8 @@ export const useMultiplayerSession = () => {
     kartId = 'office-chair',
     avatar: AvatarSelection = DEFAULT_AVATAR,
     speedClass: RaceSpeedClass = '100cc',
-    mirrored = false
+    mirrored = false,
+    gameMode: GameModeId = 'grand_prix'
   ) => {
     if (ws?.readyState !== WebSocket.OPEN) {
       errorMessage.value = 'Connecting to server, please try again in a moment.'
@@ -586,7 +621,8 @@ export const useMultiplayerSession = () => {
           kartId,
           avatar,
           speedClass,
-          mirrored
+          mirrored,
+          gameMode
         }
       })
     )
@@ -720,12 +756,40 @@ export const useMultiplayerSession = () => {
     }
   }
 
-  const selectRaceSettings = (settings: { speedClass?: RaceSpeedClass, mirrored?: boolean }) => {
+  const selectRaceSettings = (settings: {
+    speedClass?: RaceSpeedClass
+    mirrored?: boolean
+    gameMode?: GameModeId
+    chaosRules?: ChaosRuleId[]
+    botCount?: number
+  }) => {
     if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
       ws.send(
         JSON.stringify({
           type: 'select_race_settings',
           payload: settings
+        })
+      )
+    }
+  }
+
+  const voteKlausuraufsicht = (pollId: string, eventId: KlausuraufsichtEventId) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'vote_klausuraufsicht',
+          payload: { pollId, eventId }
+        })
+      )
+    }
+  }
+
+  const sendMmsTagPass = (fromId: string, toId: string) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'mms_tag_pass',
+          payload: { fromId, toId }
         })
       )
     }
@@ -899,6 +963,7 @@ export const useMultiplayerSession = () => {
     roomPhase,
     myRoomPlayer,
     localOwnedPlayers,
+    hostControlledBots,
     localPlayer,
     remotePlayers,
     chatMessages,
@@ -917,6 +982,8 @@ export const useMultiplayerSession = () => {
     removeLocalGuest,
     sendChatMessage,
     sendSpectatorReaction,
+    voteKlausuraufsicht,
+    sendMmsTagPass,
     updateProfile,
     selectCourse,
     selectRaceSettings,
@@ -935,6 +1002,7 @@ export const useMultiplayerSession = () => {
     onRaceEvent,
     onHazardSpawned,
     onHazardRemoved,
-    onSpectatorReaction
+    onSpectatorReaction,
+    onKlausuraufsichtEvent
   }
 }

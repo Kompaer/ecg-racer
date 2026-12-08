@@ -1,3 +1,6 @@
+import { GAME_MODES } from './gameModes'
+import type { GameModeId } from './gameModes'
+
 export type Vec3Tuple = [number, number, number]
 export type QuatTuple = [number, number, number, number]
 
@@ -76,7 +79,27 @@ export interface CourseMeta {
   name: string
   laps: number
   gravity: Vec3Tuple
+  /** Optional whitelist of Game Modes supported by this track. Empty/omitted = supports all modes. */
+  supportedModes?: GameModeId[]
   updatedAt?: string
+}
+
+const VALID_GAME_MODE_IDS = new Set<string>(GAME_MODES.map(m => m.id))
+
+export function getCourseSupportedModes(meta?: { supportedModes?: GameModeId[] } | null): GameModeId[] {
+  const raw = meta?.supportedModes
+  if (Array.isArray(raw) && raw.length > 0) {
+    const clean = raw.filter((m): m is GameModeId => typeof m === 'string' && VALID_GAME_MODE_IDS.has(m))
+    if (clean.length > 0) return Array.from(new Set(clean))
+  }
+  return GAME_MODES.map(m => m.id)
+}
+
+export function isCourseCompatibleWithMode(
+  course: { supportedModes?: GameModeId[] } | null | undefined,
+  mode: GameModeId
+): boolean {
+  return getCourseSupportedModes(course).includes(mode)
 }
 
 export interface CourseData {

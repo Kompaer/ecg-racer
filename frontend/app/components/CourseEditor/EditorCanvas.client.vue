@@ -589,6 +589,36 @@ const shouldShowCollider = (col: CourseColliderEntry): boolean => {
           :opacity="0.85"
         />
       </TresMesh>
+
+      <!-- Ground Placement Reference Ring (matches CampusItemBox hologram ring at y = -0.78) -->
+      <TresMesh
+        :position="[0, -0.78, 0]"
+        :rotation="[-Math.PI / 2, 0, 0]"
+      >
+        <TresRingGeometry :args="[0.58, 0.86, 28]" />
+        <TresMeshBasicMaterial
+          :color="isSelected('items', item.id) ? '#00e5ff' : '#ffd60a'"
+          :side="THREE.DoubleSide"
+          transparent
+          :opacity="isSelected('items', item.id) ? 0.95 : 0.72"
+        />
+      </TresMesh>
+      <!-- Outer 3D Torus Rim + Vertical Plumb Stem so exact floor height is readable from side angles -->
+      <TresMesh
+        :position="[0, -0.78, 0]"
+        :rotation="[Math.PI / 2, 0, 0]"
+      >
+        <TresTorusGeometry :args="[0.72, 0.035, 8, 28]" />
+        <TresMeshBasicMaterial :color="isSelected('items', item.id) ? '#00e5ff' : '#ffd60a'" />
+      </TresMesh>
+      <TresMesh :position="[0, -0.39, 0]">
+        <TresCylinderGeometry :args="[0.02, 0.02, 0.78, 8]" />
+        <TresMeshBasicMaterial
+          :color="isSelected('items', item.id) ? '#00e5ff' : '#ffd60a'"
+          transparent
+          :opacity="0.6"
+        />
+      </TresMesh>
     </TresGroup>
   </template>
 

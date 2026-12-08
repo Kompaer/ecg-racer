@@ -13,11 +13,13 @@ import type {
 import { getControlBindingInfo } from '~/composables/useCarControls'
 import { useUserSettings } from '~/composables/useUserSettings'
 import { getAvatarFace } from '~/types/avatar'
-import { formatRaceTime, ordinal } from '~/types/race'
+import { formatMmsHoldTime, formatRaceTime, ordinal } from '~/types/race'
 import { getItemDefinition } from '~/types/items'
 import type { RaceFeedEvent, RaceSpeedClass } from '~/types/items'
+import type { GameModeId, MmsKlausurState } from '~/types/gameModes'
 import type { CourseData } from '~/types/course'
 import type { RemotePlayerEntry } from '~/composables/useMultiplayerSession'
+import type { AiBotSnapshotEntry } from '~/components/Race/AiBotKarts.client.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -29,6 +31,10 @@ const props = withDefaults(
     splitLayout2P: 'horizontal' | 'vertical'
     speedClass?: RaceSpeedClass
     mirrored?: boolean
+    gameMode?: GameModeId
+    mmsState?: MmsKlausurState | null
+    mmsHolderName?: string | null
+    bots?: AiBotSnapshotEntry[]
     countdownLabel: string | null
     finishCountdownMs: number | null
     raceElapsedMs: number
@@ -41,6 +47,10 @@ const props = withDefaults(
     course: null,
     speedClass: '100cc',
     mirrored: false,
+    gameMode: 'grand_prix',
+    mmsState: null,
+    mmsHolderName: null,
+    bots: () => [],
     raceEvents: () => [],
     isOnlineMode: false,
     isHost: false,
@@ -65,12 +75,20 @@ const hudByPlayerId = computed(() => {
 })
 
 const liveStandings = computed(() => {
+  if (props.gameMode === 'mms_klausur' && props.mmsState) {
+    const holds = props.mmsState.holdTimeByPlayerId || {}
+    return [...props.players].sort((a, b) => (holds[a.id] ?? 0) - (holds[b.id] ?? 0))
+  }
   return [...props.players].sort((a, b) => {
     const ha = hudByPlayerId.value.get(a.id)
     const hb = hudByPlayerId.value.get(b.id)
     return (ha?.position ?? 9) - (hb?.position ?? 9)
   })
 })
+
+function getPlayerMmsHoldMs(playerId: string): number {
+  return props.mmsState?.holdTimeByPlayerId?.[playerId] ?? 0
+}
 
 const minimapRacers = computed<MinimapRacerMarker[]>(() => {
   const markers: MinimapRacerMarker[] = props.players.map((p) => {
@@ -95,6 +113,19 @@ const minimapRacers = computed<MinimapRacerMarker[]>(() => {
         color: '#94a3b8',
         x: peer.state.x,
         z: peer.state.z
+      })
+    }
+  }
+
+  if (props.bots.length > 0) {
+    for (const bot of props.bots) {
+      markers.push({
+        id: bot.id,
+        name: bot.name,
+        faceId: bot.avatar.faceId,
+        color: '#a855f7',
+        x: bot.x,
+        z: bot.z
       })
     }
   }
@@ -153,17 +184,31 @@ function posBadgeClass(pos: number): string {
         </span>
       </div>
 
-      <!-- Center: Live Race Clock -->
+      <!-- Center: Live Race Clock OR MMS-Klausur Live Tag Status -->
       <div class="flex shrink-0 items-center gap-2">
-        <div class="border-2 border-[#04060f] bg-[#161d3d] px-3 py-0.5 font-mono-num text-sm font-black text-[#ffd60a] shadow-[2px_2px_0_#04060f]">
-          {{ formatRaceTime(raceElapsedMs) }}
-        </div>
-        <div
-          v-if="finishCountdownMs !== null && finishCountdownMs > 0"
-          class="border-2 border-[#04060f] bg-[#ff2e63] px-2.5 py-0.5 font-mono text-[11px] font-black tracking-wider text-white uppercase shadow-[2px_2px_0_#04060f]"
-        >
-          Ends {{ Math.ceil(finishCountdownMs / 1000) }}s!
-        </div>
+        <template v-if="gameMode === 'mms_klausur' && mmsState">
+          <div class="flex items-center gap-2 border-2 border-[#04060f] bg-[#ff2e63] px-3 py-0.5 font-mono text-xs font-black text-white uppercase shadow-[2px_2px_0_#04060f]">
+            <UIcon
+              name="i-lucide-flame"
+              class="size-3.5 text-[#ffd60a]"
+            />
+            <span>MMS: {{ mmsHolderName || 'TAG' }} ({{ Math.ceil(mmsState.fuseRemainingMs / 1000) }}s)</span>
+          </div>
+          <div class="border-2 border-[#04060f] bg-[#161d3d] px-2.5 py-0.5 font-mono-num text-sm font-black text-[#ffd60a] shadow-[2px_2px_0_#04060f]">
+            {{ Math.ceil(mmsState.remainingMs / 1000) }}s
+          </div>
+        </template>
+        <template v-else>
+          <div class="border-2 border-[#04060f] bg-[#161d3d] px-3 py-0.5 font-mono-num text-sm font-black text-[#ffd60a] shadow-[2px_2px_0_#04060f]">
+            {{ formatRaceTime(raceElapsedMs) }}
+          </div>
+          <div
+            v-if="finishCountdownMs !== null && finishCountdownMs > 0"
+            class="border-2 border-[#04060f] bg-[#ff2e63] px-2.5 py-0.5 font-mono text-[11px] font-black tracking-wider text-white uppercase shadow-[2px_2px_0_#04060f]"
+          >
+            Ends {{ Math.ceil(finishCountdownMs / 1000) }}s!
+          </div>
+        </template>
       </div>
 
       <!-- Right: Audio + Match Actions -->
@@ -261,8 +306,35 @@ function posBadgeClass(pos: number): string {
           </div>
         </div>
 
-        <!-- Top-Right: Position & Lap Telemetry -->
-        <div class="absolute top-2.5 right-2.5 z-40 flex items-stretch overflow-hidden border-2 border-[#04060f] bg-[#0e1228]/92 shadow-[3px_3px_0_#04060f]">
+        <!-- Top-Right: MMS-Klausur Tag Status OR Position & Lap Telemetry -->
+        <div
+          v-if="gameMode === 'mms_klausur'"
+          class="absolute top-2.5 right-2.5 z-40 flex items-stretch overflow-hidden border-2 border-[#04060f] bg-[#0e1228]/92 shadow-[3px_3px_0_#04060f]"
+        >
+          <div
+            class="flex items-center justify-center border-r-2 border-[#04060f] px-2 py-1 font-display text-sm leading-none font-black uppercase italic"
+            :class="
+              mmsState?.holderId === p.id
+                ? 'animate-pulse bg-[#ff2e63] text-white'
+                : 'bg-[#4ade80] text-[#090b1a]'
+            "
+          >
+            {{ mmsState?.holderId === p.id ? 'IT!' : 'SAFE' }}
+          </div>
+          <div class="flex items-center px-2.5 py-1">
+            <div>
+              <span class="block font-mono text-[8px] font-extrabold tracking-widest text-[#ff2e63] uppercase">Gehalten</span>
+              <span class="font-mono-num text-sm leading-none font-black text-white">
+                {{ formatMmsHoldTime(getPlayerMmsHoldMs(p.id)) }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div
+          v-else
+          class="absolute top-2.5 right-2.5 z-40 flex items-stretch overflow-hidden border-2 border-[#04060f] bg-[#0e1228]/92 shadow-[3px_3px_0_#04060f]"
+        >
           <div
             class="flex flex-col items-center justify-center border-r-2 border-[#04060f] px-2.5 py-1"
             :class="posBadgeClass(hudByPlayerId.get(p.id)?.position ?? 1)"
@@ -373,23 +445,23 @@ function posBadgeClass(pos: number): string {
             </div>
           </div>
           <div class="border-2 border-[#04060f] bg-[#ffd60a] px-3 py-1 font-mono-num text-base font-black text-[#090b1a] shadow-[3px_3px_0_#04060f]">
-            {{ formatRaceTime(raceElapsedMs) }}
+            {{ gameMode === 'mms_klausur' && mmsState ? `${Math.ceil(mmsState.remainingMs / 1000)}s` : formatRaceTime(raceElapsedMs) }}
           </div>
         </div>
 
         <div class="my-auto grid grid-cols-12 items-center gap-3 py-2">
           <div class="col-span-7 space-y-2">
             <div
-              v-for="p in liveStandings"
+              v-for="(p, standIdx) in liveStandings"
               :key="`monitor-${p.id}`"
               class="flex items-center justify-between border-2 border-[#232d54] bg-[#131832] px-2.5 py-1.5"
             >
               <div class="flex min-w-0 items-center gap-2">
                 <span
                   class="font-display inline-flex w-7 shrink-0 justify-center border border-[#04060f] py-0.5 text-xs font-black"
-                  :class="posBadgeClass(hudByPlayerId.get(p.id)?.position ?? 1)"
+                  :class="posBadgeClass(gameMode === 'mms_klausur' ? standIdx + 1 : (hudByPlayerId.get(p.id)?.position ?? 1))"
                 >
-                  {{ ordinal(hudByPlayerId.get(p.id)?.position ?? 1) }}
+                  {{ ordinal(gameMode === 'mms_klausur' ? standIdx + 1 : (hudByPlayerId.get(p.id)?.position ?? 1)) }}
                 </span>
                 <img
                   :src="getAvatarFace(p.avatar.faceId).texture"
@@ -399,12 +471,20 @@ function posBadgeClass(pos: number): string {
                 >
                 <span class="truncate font-display text-base font-black text-white uppercase italic">{{ p.name }}</span>
               </div>
-              <span class="font-mono-num shrink-0 text-[11px] font-black text-[#00e5ff]">
-                {{
-                  hudByPlayerId.get(p.id)?.finished
-                    ? formatRaceTime(hudByPlayerId.get(p.id)?.finishTimeMs ?? null)
-                    : `L${hudByPlayerId.get(p.id)?.lap ?? 1}/${totalLaps}`
-                }}
+              <span
+                class="font-mono-num shrink-0 text-[11px] font-black"
+                :class="gameMode === 'mms_klausur' && mmsState?.holderId === p.id ? 'text-[#ff2e63]' : 'text-[#00e5ff]'"
+              >
+                <template v-if="gameMode === 'mms_klausur'">
+                  {{ formatMmsHoldTime(getPlayerMmsHoldMs(p.id)) }}
+                </template>
+                <template v-else>
+                  {{
+                    hudByPlayerId.get(p.id)?.finished
+                      ? formatRaceTime(hudByPlayerId.get(p.id)?.finishTimeMs ?? null)
+                      : `L${hudByPlayerId.get(p.id)?.lap ?? 1}/${totalLaps}`
+                  }}
+                </template>
               </span>
             </div>
           </div>

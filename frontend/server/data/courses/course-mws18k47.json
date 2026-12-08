@@ -9,7 +9,11 @@
       -9.81,
       0
     ],
-    "updatedAt": "2026-12-07T22:42:29.588Z"
+    "updatedAt": "2026-12-08T20:51:32.011Z",
+    "supportedModes": [
+      "mms_klausur",
+      "grand_prix"
+    ]
   },
   "meshes": [
     {
@@ -283,7 +287,7 @@
       "transform": {
         "pos": [
           -74.5,
-          2,
+          1.5,
           -41.5
         ],
         "rot": [
@@ -306,7 +310,7 @@
       "transform": {
         "pos": [
           -74.5,
-          2,
+          1.5,
           -38
         ],
         "rot": [
@@ -329,7 +333,7 @@
       "transform": {
         "pos": [
           -36.5,
-          2.5,
+          2,
           -52.5
         ],
         "rot": [
@@ -352,7 +356,7 @@
       "transform": {
         "pos": [
           -24,
-          -12.5,
+          -13.5,
           24.5
         ],
         "rot": [
@@ -443,9 +447,33 @@
       }
     },
     {
+      "id": "che_mxf4nd8n_uhu",
+      "name": "Room2 Center",
+      "order": 3,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -21.995,
+          6,
+          -69.9991
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          6.5,
+          12,
+          2
+        ]
+      }
+    },
+    {
       "id": "che_mxdu884x_t0p",
       "name": "Room2 -> Room3",
-      "order": 3,
+      "order": 4,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -469,7 +497,7 @@
     {
       "id": "che_mxdu8uvo_9st",
       "name": "Room3 -> 2ndHallway",
-      "order": 4,
+      "order": 5,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -493,7 +521,7 @@
     {
       "id": "cp_mxcicxjr_bm3",
       "name": "2nd Hallway Center",
-      "order": 5,
+      "order": 6,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -517,7 +545,7 @@
     {
       "id": "che_mxdu9ons_za9",
       "name": "2ndHallway -> DropRoom",
-      "order": 6,
+      "order": 7,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -539,9 +567,33 @@
       }
     },
     {
+      "id": "che_mxf65xqk_wrh",
+      "name": "DropRoomCenter",
+      "order": 8,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -90.5,
+          -2.4989,
+          -55.9968
+        ],
+        "rot": [
+          0.7071,
+          0,
+          0,
+          -0.7071
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
+      }
+    },
+    {
       "id": "che_mxduatxg_c0p",
       "name": "DropRoom -> Tunnel",
-      "order": 7,
+      "order": 9,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -565,7 +617,7 @@
     {
       "id": "cp_mxcie0sx_r2d",
       "name": "Tunnel Center",
-      "order": 8,
+      "order": 10,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -589,7 +641,7 @@
     {
       "id": "che_mxdubl0p_sus",
       "name": "Tunnel End",
-      "order": 9,
+      "order": 11,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -613,7 +665,7 @@
     {
       "id": "che_mxdud209_vdo",
       "name": "Tunnel -> EscapeAN",
-      "order": 10,
+      "order": 12,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -637,7 +689,7 @@
     {
       "id": "che_mxdudxl6_fop",
       "name": "EscapeAN -> Kitchen",
-      "order": 11,
+      "order": 13,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -661,7 +713,7 @@
     {
       "id": "che_mxdueizu_4ny",
       "name": "Kitchen -> Hallwa",
-      "order": 12,
+      "order": 14,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -685,7 +737,7 @@
     {
       "id": "che_mxduf5i2_iaq",
       "name": "Hallway -> Staircase",
-      "order": 13,
+      "order": 15,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -709,7 +761,7 @@
     {
       "id": "che_mxdufpqt_gz5",
       "name": "Staircase Center1",
-      "order": 14,
+      "order": 16,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -733,7 +785,7 @@
     {
       "id": "che_mxdugk1x_pxi",
       "name": "Staircase Center2",
-      "order": 15,
+      "order": 17,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -755,9 +807,33 @@
       }
     },
     {
+      "id": "che_mxf6bgxb_l6m",
+      "name": "Staircase Center2 (Copy)",
+      "order": 18,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -3.9992,
+          0.5,
+          7.9996
+        ],
+        "rot": [
+          0,
+          -0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          7.5,
+          8,
+          2
+        ]
+      }
+    },
+    {
       "id": "che_mxduho5b_ou2",
       "name": "Staircase Center3",
-      "order": 16,
+      "order": 20,
       "isFinishLine": false,
       "transform": {
         "pos": [
@@ -781,7 +857,7 @@
     {
       "id": "che_mxdui6jn_usl",
       "name": "Staircase-> Hallwa",
-      "order": 17,
+      "order": 22,
       "isFinishLine": false,
       "transform": {
         "pos": [

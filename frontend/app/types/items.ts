@@ -1,4 +1,5 @@
 import raceTextData from "../data/raceText.json";
+import type { ChaosRuleId } from "./gameModes";
 
 export type ItemId =
   | "mushroom"
@@ -6,7 +7,9 @@ export type ItemId =
   | "overhead_projector"
   | "rammbock"
   | "vr_teleport"
-  | "fanta_bottle";
+  | "fanta_bottle"
+  | "eduroam_lag"
+  | "kaffee_flatrate";
 
 export type RaceSpeedClass = "50cc" | "100cc" | "200cc";
 
@@ -131,6 +134,24 @@ export const ITEM_DEFINITIONS: Record<ItemId, ItemDefinition> = {
     textColor: "#090b1a",
     description: "Drops a Fanta bottle behind you — makes rivals spin out!",
   },
+  eduroam_lag: {
+    id: "eduroam_lag",
+    name: raceTextData.itemNames.eduroam_lag || "Eduroam-Lag",
+    shortName: "EDUROAM",
+    icon: "i-lucide-wifi-off",
+    bgColor: "#38bdf8",
+    textColor: "#090b1a",
+    description: "Gives the racer ahead 999 ms university Wi-Fi rubber-banding!",
+  },
+  kaffee_flatrate: {
+    id: "kaffee_flatrate",
+    name: raceTextData.itemNames.kaffee_flatrate || "Kaffee-Flatrate",
+    shortName: "FLATRATE",
+    icon: "i-lucide-coffee",
+    bgColor: "#ffd60a",
+    textColor: "#090b1a",
+    description: "Golden Espresso! Spam unlimited turbo boosts for 4.5 seconds!",
+  },
 };
 
 export interface TrackHazardEntry {
@@ -155,51 +176,69 @@ export function getItemDefinition(
 }
 
 /**
- * Position-aware Mario Kart item box roulette.
+ * Position-aware Mario Kart item box roulette (respects Chaos Rules!).
  * Keeps every item rollable for maximum party chaos while favoring comeback tools behind.
  */
-export function rollRandomItem(position: number, totalRacers: number): ItemId {
+export function rollRandomItem(
+  position: number,
+  totalRacers: number,
+  chaosRules?: ChaosRuleId[] | null,
+): ItemId {
+  const rules = new Set<ChaosRuleId>(chaosRules || []);
+  if (rules.has("fanta_frenzy")) {
+    return "fanta_bottle";
+  }
+
+  const frantic = rules.has("frantic_items");
   let weights: Array<[ItemId, number]>;
 
   if (totalRacers <= 1) {
     // Solo / Time Trial: favor boost & fun testable campus items
     weights = [
-      ["mushroom", 36],
-      ["fanta_bottle", 18],
-      ["rammbock", 18],
-      ["klausuren", 12],
-      ["overhead_projector", 10],
-      ["vr_teleport", 6],
-    ];
-  } else if (position <= 1) {
-    // 1st place: defensive Fanta bottles, boost, shield, klausuren, projector — and rare risky VR-Teleport!
-    weights = [
-      ["fanta_bottle", 30],
-      ["mushroom", 24],
-      ["rammbock", 22],
-      ["klausuren", 12],
-      ["overhead_projector", 8],
+      ["mushroom", 26],
+      ["kaffee_flatrate", 16],
+      ["fanta_bottle", 15],
+      ["rammbock", 14],
+      ["eduroam_lag", 11],
+      ["klausuren", 8],
+      ["overhead_projector", 6],
       ["vr_teleport", 4],
     ];
-  } else if (position >= totalRacers) {
-    // Last place: comeback chaos! High VR-Teleport & Overhead-Projektor odds
+  } else if (position <= 1) {
+    // 1st place: defensive Fanta, boost, shield, light disruption
     weights = [
-      ["vr_teleport", 30],
-      ["overhead_projector", 22],
-      ["rammbock", 18],
-      ["klausuren", 12],
-      ["mushroom", 10],
-      ["fanta_bottle", 8],
+      ["fanta_bottle", 28],
+      ["mushroom", 22],
+      ["rammbock", 20],
+      ["klausuren", 10],
+      ["eduroam_lag", 8],
+      ["overhead_projector", 6],
+      ["kaffee_flatrate", frantic ? 8 : 3],
+      ["vr_teleport", frantic ? 6 : 3],
+    ];
+  } else if (position >= totalRacers) {
+    // Last place: comeback chaos! High VR-Teleport, Kaffee-Flatrate, Projector & Eduroam
+    weights = [
+      ["vr_teleport", frantic ? 28 : 22],
+      ["kaffee_flatrate", frantic ? 24 : 20],
+      ["overhead_projector", 16],
+      ["eduroam_lag", 14],
+      ["rammbock", 12],
+      ["klausuren", 8],
+      ["mushroom", 5],
+      ["fanta_bottle", 3],
     ];
   } else {
     // Mid-pack: balanced campus mayhem
     weights = [
-      ["fanta_bottle", 20],
-      ["klausuren", 20],
-      ["overhead_projector", 18],
-      ["rammbock", 16],
-      ["vr_teleport", 14],
-      ["mushroom", 12],
+      ["eduroam_lag", 16],
+      ["fanta_bottle", 15],
+      ["klausuren", 14],
+      ["kaffee_flatrate", frantic ? 18 : 13],
+      ["overhead_projector", 13],
+      ["rammbock", 12],
+      ["vr_teleport", frantic ? 14 : 9],
+      ["mushroom", 8],
     ];
   }
 
@@ -267,6 +306,13 @@ export interface ActiveItemEffectsState {
   rammbockRemaining: number;
   /** 0..1 decaying cyan VR teleportation screen flash. */
   vrTeleportFlash: number;
+  /** Remaining seconds of Eduroam-Lag Wi-Fi rubber-banding glitch (0 = inactive). */
+  eduroamLagRemaining: number;
+  eduroamLagAttacker: string | null;
+  /** Remaining seconds of Kaffee-Flatrate unlimited rapid-fire Espresso boost (0 = inactive). */
+  kaffeeFlatrateRemaining: number;
+  /** Remaining seconds of Klausuraufsicht Täuschungsversuch forced freeze penalty (0 = inactive). */
+  taeuschungRemaining: number;
 }
 
 export function createEmptyItemEffects(): ActiveItemEffectsState {
@@ -280,6 +326,10 @@ export function createEmptyItemEffects(): ActiveItemEffectsState {
     klausurenAttacker: null,
     rammbockRemaining: 0,
     vrTeleportFlash: 0,
+    eduroamLagRemaining: 0,
+    eduroamLagAttacker: null,
+    kaffeeFlatrateRemaining: 0,
+    taeuschungRemaining: 0,
   };
 }
 

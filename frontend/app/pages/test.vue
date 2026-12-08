@@ -49,6 +49,7 @@ import {
 import type { AvatarSelection, FaceSoundEvent } from '~/types/avatar'
 import { DEFAULT_KART_ID, createDefaultOfficeChairCar } from '~/types/car'
 import type { CarData } from '~/types/car'
+import { isCourseCompatibleWithMode } from '~/types/course'
 import type { CourseData } from '~/types/course'
 import { formatRaceTime } from '~/types/race'
 import type { RaceResults, SpectatorReactionPayload } from '~/types/race'
@@ -59,6 +60,9 @@ import type {
   TrackHazardEntry,
   VrTeleportBeamEffect
 } from '~/types/items'
+import { AI_BOT_PRESETS, GAME_MODES } from '~/types/gameModes'
+import type { ChaosRuleId, GameModeId, MmsKlausurState } from '~/types/gameModes'
+import type { AiBotConfig, AiBotSnapshotEntry } from '~/components/Race/AiBotKarts.client.vue'
 import type { GhostFrame, GhostRecording, GhostSummary } from '~/types/ghost'
 import { preloadAssets } from '~/utils/gltfCache'
 
@@ -66,6 +70,7 @@ interface CourseListSummary {
   id: string
   name: string
   laps: number
+  supportedModes?: GameModeId[]
 }
 
 interface CarListSummary {
@@ -94,11 +99,15 @@ const onlineLocalBindings = ref<Record<string, Exclude<ControlBinding, 'all'>>>(
 const spectatorHazards = ref<TrackHazardEntry[]>([])
 const spectatorVrBeams = ref<VrTeleportBeamEffect[]>([])
 const lastSpectatorReaction = ref<SpectatorReactionPayload | null>(null)
+const offlineMmsState = ref<MmsKlausurState | null>(null)
+const offlineBotSnapshots = ref<AiBotSnapshotEntry[]>([])
+const onlineBotSnapshots = ref<AiBotSnapshotEntry[]>([])
 
 const homeTab = ref<HomeTab>('play')
 const lastTabDir = ref<-1 | 1>(1)
 const nameNudge = ref(false)
 const newSessionName = ref('Campus Duisburg Grand Prix')
+const selectedHostGameMode = ref<GameModeId>('grand_prix')
 const selectedCourseId = ref('mario-circuit-prototype')
 const selectedSpeedClass = ref<RaceSpeedClass>('100cc')
 const selectedMirrored = ref(false)
@@ -107,6 +116,9 @@ const ghostSummaries = ref<GhostSummary[]>([])
 const selectedGhostId = ref<string | null>(null)
 const activeGhostRecording = ref<GhostRecording | null>(null)
 const availableCourses = ref<CourseListSummary[]>([])
+const hostCompatibleCourses = computed(() =>
+  availableCourses.value.filter(c => isCourseCompatibleWithMode(c, selectedHostGameMode.value))
+)
 const availableCars = ref<CarListSummary[]>([])
 const carsById = ref<Record<string, CarData>>({
   [DEFAULT_KART_ID]: createDefaultOfficeChairCar()
@@ -171,6 +183,7 @@ const {
   myRoomPlayer,
   localPlayer,
   localOwnedPlayers,
+  hostControlledBots,
   remotePlayers,
   chatMessages,
   initialHazards,
@@ -188,6 +201,8 @@ const {
   removeLocalGuest,
   sendChatMessage,
   sendSpectatorReaction,
+  voteKlausuraufsicht,
+  sendMmsTagPass,
   updateProfile,
   selectCourse,
   selectRaceSettings,
@@ -206,7 +221,8 @@ const {
   onRaceEvent,
   onHazardSpawned,
   onHazardRemoved,
-  onSpectatorReaction
+  onSpectatorReaction,
+  onKlausuraufsichtEvent
 } = useMultiplayerSession()
 
 const ONLINE_SLOT_BADGE_COLORS = ['#ffd60a', '#00e5ff', '#ff2e63', '#4ade80'] as const
@@ -311,6 +327,10 @@ const stopSpectatorReaction = onSpectatorReaction((reaction) => {
     faceId: reaction.faceId
   })
 })
+const stopKlausuraufsicht = onKlausuraufsichtEvent((ev) => {
+  onlinePlaytestRef.value?.applyKlausuraufsichtEvent(ev)
+  onlineSplitscreenPlaytestRef.value?.applyKlausuraufsichtEvent(ev)
+})
 
 onUnmounted(() => {
   stopItemEffect()
@@ -319,6 +339,7 @@ onUnmounted(() => {
   stopHazardSpawn()
   stopHazardRemove()
   stopSpectatorReaction()
+  stopKlausuraufsicht()
 })
 
 const ensureCarLoaded = async (kartId: string): Promise<CarData> => {
@@ -345,6 +366,11 @@ const {
   localSplitLayout2P,
   localSpeedClass,
   localMirrored,
+  localGameMode,
+  localChaosRules,
+  localBotCount,
+  localBots,
+  toggleLocalChaosRule,
   localRaceActive,
   localRaceId,
   localCanDrive,
@@ -804,7 +830,48 @@ const activeOnlineSpeedClass = computed<RaceSpeedClass>(
 const activeOnlineMirrored = computed<boolean>(
   () => room.value?.race?.mirrored ?? room.value?.mirrored ?? selectedMirrored.value
 )
+const activeOnlineGameMode = computed<GameModeId>(
+  () => room.value?.race?.gameMode ?? room.value?.gameMode ?? 'grand_prix'
+)
+const activeOnlineChaosRules = computed<ChaosRuleId[]>(
+  () => room.value?.race?.chaosRules ?? room.value?.chaosRules ?? []
+)
+const onlineBotCount = computed<number>(
+  () => room.value?.botCount ?? 0
+)
+const onlineMmsState = computed<MmsKlausurState | null>(
+  () => room.value?.race?.mmsState ?? null
+)
+const onlineMmsHolderName = computed<string | null>(() => {
+  const holderId = onlineMmsState.value?.holderId
+  if (!holderId || !room.value) return null
+  return room.value.players.find(p => p.id === holderId)?.name ?? null
+})
+const offlineMmsHolderName = computed<string | null>(() => {
+  const holderId = offlineMmsState.value?.holderId
+  if (!holderId) return null
+  return localPlayers.value.find(p => p.id === holderId)?.name
+    ?? localBots.value.find(b => b.id === holderId)?.name
+    ?? null
+})
+const onlineHostAiBots = computed<AiBotConfig[]>(() => {
+  if (!isHost.value) return []
+  const participants = room.value?.race?.participants ?? []
+  return hostControlledBots.value.map((bot, idx) => {
+    const pIdx = participants.indexOf(bot.id)
+    const preset = AI_BOT_PRESETS[idx % AI_BOT_PRESETS.length]!
+    return {
+      id: bot.id,
+      name: bot.name,
+      kartId: bot.kartId || DEFAULT_KART_ID,
+      avatar: bot.avatar,
+      gridIndex: bot.race?.gridIndex ?? (pIdx >= 0 ? pIdx : idx + 1),
+      skill: preset.skill
+    }
+  })
+})
 const isSoloOnlineRace = computed(() => {
+  if (activeOnlineGameMode.value !== 'grand_prix') return false
   if (!room.value?.race) return (room.value?.players.length ?? 1) <= 1
   return room.value.race.participants.length <= 1
 })
@@ -897,6 +964,8 @@ watch([isInActiveRace, currentSessionId], ([racing, sessionId], [, prevSessionId
 })
 
 watch(localRaceActive, () => {
+  offlineMmsState.value = null
+  offlineBotSnapshots.value = []
   clearRaceEvents()
 })
 
@@ -955,18 +1024,41 @@ const handleCreateSession = () => {
     triggerNameNudge(nameInputRef.value)
     return
   }
+  const compat = hostCompatibleCourses.value
+  const courseToUse = compat.some(c => c.id === selectedCourseId.value)
+    ? selectedCourseId.value
+    : compat[0]?.id || selectedCourseId.value
   hasConfirmedName.value = true
   playUiSelect()
   createSession(
     newSessionName.value.trim() || `Grand Prix #${sessions.value.length + 1}`,
     cleanName,
     selectedSuitCombo.value.suit1,
-    selectedCourseId.value,
+    courseToUse,
     selectedKartId.value,
     { ...selectedAvatar },
     selectedSpeedClass.value,
-    selectedMirrored.value
+    selectedMirrored.value,
+    selectedHostGameMode.value
   )
+}
+
+const handleSelectHostDraftGameMode = (mode: GameModeId) => {
+  selectedHostGameMode.value = mode
+  playUiSelect()
+  const compat = availableCourses.value.filter(c => isCourseCompatibleWithMode(c, mode))
+  if (compat.length > 0 && !compat.some(c => c.id === selectedCourseId.value)) {
+    selectedCourseId.value = compat[0]!.id
+  }
+}
+
+const handleSelectLocalGameMode = (mode: GameModeId) => {
+  localGameMode.value = mode
+  playUiSelect()
+  const compat = availableCourses.value.filter(c => isCourseCompatibleWithMode(c, mode))
+  if (compat.length > 0 && !compat.some(c => c.id === selectedCourseId.value)) {
+    selectedCourseId.value = compat[0]!.id
+  }
 }
 
 const handleJoinSession = (sessionId: string) => {
@@ -1013,6 +1105,36 @@ const handleHostToggleMirrored = () => {
   playUiSelect()
   if (isHost.value) {
     selectRaceSettings({ mirrored: selectedMirrored.value })
+  }
+}
+
+const handleHostSelectGameMode = (mode: GameModeId) => {
+  playUiSelect()
+  if (isHost.value) {
+    selectRaceSettings({ gameMode: mode })
+    const compat = availableCourses.value.filter(c => isCourseCompatibleWithMode(c, mode))
+    const currentId = room.value?.selectedCourseId || selectedCourseId.value
+    if (compat.length > 0 && !compat.some(c => c.id === currentId)) {
+      selectedCourseId.value = compat[0]!.id
+      selectCourse(compat[0]!.id)
+    }
+  }
+}
+
+const handleHostToggleChaosRule = (rule: ChaosRuleId) => {
+  playUiSelect()
+  if (!isHost.value) return
+  const current = activeOnlineChaosRules.value
+  const next = current.includes(rule)
+    ? current.filter(r => r !== rule)
+    : [...current, rule]
+  selectRaceSettings({ chaosRules: next })
+}
+
+const handleHostSetBotCount = (count: number) => {
+  playUiSelect()
+  if (isHost.value) {
+    selectRaceSettings({ botCount: count })
   }
 }
 
@@ -1208,11 +1330,15 @@ const waitingRacersStandings = computed(() => {
           :split-layout2-p="localSplitLayout2P"
           :speed-class="localSpeedClass"
           :mirrored="localMirrored"
+          :game-mode="localGameMode"
+          :mms-state="offlineMmsState"
+          :mms-holder-name="offlineMmsHolderName"
+          :bots="offlineBotSnapshots"
           :countdown-label="localCountdownLabel"
           :finish-countdown-ms="localFinishCountdownMs"
           :race-elapsed-ms="localRaceElapsedMs"
           :race-events="raceEvents"
-          @restart="clearRaceEvents(); restartLocalSplitscreenRace()"
+          @restart="offlineMmsState = null; clearRaceEvents(); restartLocalSplitscreenRace()"
           @exit="exitLocalSplitscreenRace"
         >
           <div
@@ -1233,11 +1359,16 @@ const waitingRacersStandings = computed(() => {
                     :split-layout2-p="localSplitLayout2P"
                     :speed-class="localSpeedClass"
                     :mirrored="localMirrored"
+                    :game-mode="localGameMode"
+                    :chaos-rules="localChaosRules"
+                    :ai-bots="localBots"
                     :race-id="localRaceId"
                     @huds-update="localHuds = $event"
                     @finish-countdown="localFinishCountdownMs = $event"
                     @race-complete="handleLocalRaceComplete"
                     @race-event="pushRaceEvent($event)"
+                    @mms-state-update="offlineMmsState = $event"
+                    @bots-snapshot="offlineBotSnapshots = $event"
                   />
                 </Suspense>
               </TresCanvas>
@@ -1590,7 +1721,7 @@ const waitingRacersStandings = computed(() => {
                     Host Party
                   </h2>
                   <span class="font-mono-num border border-[#04060f] bg-[#ff2e63] px-2 py-0.5 text-[10px] font-black text-white">
-                    {{ availableCourses.length }} TRACKS
+                    {{ hostCompatibleCourses.length }} TRACKS
                   </span>
                 </div>
 
@@ -1603,35 +1734,80 @@ const waitingRacersStandings = computed(() => {
                     class="w-full border-2 border-[#2b3663] bg-[#0b0e1f] px-3 py-2 text-sm font-bold text-white placeholder-slate-500 focus:border-[#ff2e63] focus:outline-none"
                   >
 
-                  <div class="grid grid-cols-2 gap-2">
-                    <button
-                      v-for="c in availableCourses"
-                      :key="c.id"
-                      type="button"
-                      data-gp-item
-                      class="flex cursor-pointer items-center justify-between border-2 px-3 py-2 text-left transition duration-150"
-                      :class="
-                        selectedCourseId === c.id
-                          ? 'border-[#04060f] bg-[#00539b] text-white shadow-[3px_3px_0_#ffd60a] -translate-y-0.5'
-                          : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#00e5ff] hover:text-white'
-                      "
-                      @click="handleHostSelectCourse(c.id, $event)"
-                    >
-                      <span class="truncate text-xs font-extrabold">{{ c.name }}</span>
-                      <span
-                        class="font-mono-num ml-1.5 shrink-0 text-[10px] font-bold"
-                        :class="selectedCourseId === c.id ? 'text-[#ffd60a]' : 'text-slate-400'"
+                  <!-- 1. Game Mode FIRST (filters compatible tracks below!) -->
+                  <div>
+                    <div class="mb-1 flex items-center justify-between font-mono text-[10px] font-extrabold tracking-widest text-[#ffd60a] uppercase">
+                      <span>1. Game Mode</span>
+                      <span class="text-slate-400">{{ GAME_MODES.find(m => m.id === selectedHostGameMode)?.shortName }}</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button
+                        v-for="mode in GAME_MODES"
+                        :key="`host-mode-${mode.id}`"
+                        type="button"
+                        data-gp-item
+                        :title="mode.description"
+                        class="flex cursor-pointer items-center gap-2 border-2 px-2.5 py-2 text-left transition duration-150"
+                        :class="
+                          selectedHostGameMode === mode.id
+                            ? 'border-[#04060f] bg-[#ff2e63] text-white shadow-[3px_3px_0_#ffd60a] -translate-y-0.5'
+                            : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-white hover:text-white'
+                        "
+                        @click="handleSelectHostDraftGameMode(mode.id)"
                       >
-                        {{ c.laps }}L
-                      </span>
-                    </button>
+                        <UIcon
+                          :name="mode.icon"
+                          class="size-4 shrink-0"
+                        />
+                        <span class="font-display truncate text-base font-black uppercase italic">{{ mode.name }}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- 2. Compatible Tracks -->
+                  <div>
+                    <div class="mb-1 font-mono text-[10px] font-extrabold tracking-widest text-[#00e5ff] uppercase">
+                      2. Track
+                    </div>
+                    <div
+                      v-if="hostCompatibleCourses.length === 0"
+                      class="party-subcard border-dashed px-3 py-3 text-center font-mono text-[11px] text-slate-400"
+                    >
+                      No tracks support this mode yet — enable it in Track Editor!
+                    </div>
+                    <div
+                      v-else
+                      class="grid grid-cols-2 gap-2"
+                    >
+                      <button
+                        v-for="c in hostCompatibleCourses"
+                        :key="c.id"
+                        type="button"
+                        data-gp-item
+                        class="flex cursor-pointer items-center justify-between border-2 px-3 py-2 text-left transition duration-150"
+                        :class="
+                          selectedCourseId === c.id
+                            ? 'border-[#04060f] bg-[#00539b] text-white shadow-[3px_3px_0_#ffd60a] -translate-y-0.5'
+                            : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#00e5ff] hover:text-white'
+                        "
+                        @click="handleHostSelectCourse(c.id, $event)"
+                      >
+                        <span class="truncate text-xs font-extrabold">{{ c.name }}</span>
+                        <span
+                          class="font-mono-num ml-1.5 shrink-0 text-[10px] font-bold"
+                          :class="selectedCourseId === c.id ? 'text-[#ffd60a]' : 'text-slate-400'"
+                        >
+                          {{ selectedHostGameMode === 'mms_klausur' ? '90s' : `${c.laps}L` }}
+                        </span>
+                      </button>
+                    </div>
                   </div>
 
                   <button
                     type="submit"
                     data-gp-item
                     :data-gp-default="sessions.length === 0 ? 'true' : undefined"
-                    :disabled="!isConnected"
+                    :disabled="!isConnected || hostCompatibleCourses.length === 0"
                     class="btn-arcade-cta font-display flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-3 text-2xl font-black tracking-wider uppercase italic disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <span
@@ -1805,6 +1981,9 @@ const waitingRacersStandings = computed(() => {
             :split-layout2-p="localSplitLayout2P"
             :speed-class="localSpeedClass"
             :mirrored="localMirrored"
+            :game-mode="localGameMode"
+            :chaos-rules="localChaosRules"
+            :bot-count="localBotCount"
             :cup-standings="localCupStandings"
             :last-race-exists="Boolean(lastLocalRaceResults)"
             @add-player="addLocalPlayer"
@@ -1816,6 +1995,9 @@ const waitingRacersStandings = computed(() => {
             @update:split-layout2-p="localSplitLayout2P = $event"
             @update:speed-class="playUiSelect(); localSpeedClass = $event"
             @update:mirrored="playUiSelect(); localMirrored = $event"
+            @update:game-mode="handleSelectLocalGameMode($event)"
+            @toggle-chaos-rule="toggleLocalChaosRule($event)"
+            @update:bot-count="playUiSelect(); localBotCount = $event"
             @auto-assign-inputs="autoAssignLocalInputs"
             @start-race="startLocalSplitscreenRace"
             @replay-podium="ceremonyResults = lastLocalRaceResults"
@@ -1902,6 +2084,9 @@ const waitingRacersStandings = computed(() => {
       :selected-course-id="selectedCourseId"
       :speed-class="activeOnlineSpeedClass"
       :mirrored="activeOnlineMirrored"
+      :game-mode="activeOnlineGameMode"
+      :chaos-rules="activeOnlineChaosRules"
+      :bot-count="onlineBotCount"
       :ghost-enabled="ghostEnabled"
       :ghost-summaries="ghostSummaries"
       :selected-ghost-id="selectedGhostId"
@@ -1926,6 +2111,9 @@ const waitingRacersStandings = computed(() => {
       @select-course="handleHostSelectCourse"
       @select-speed-class="handleHostSelectSpeedClass"
       @toggle-mirrored="handleHostToggleMirrored"
+      @select-game-mode="handleHostSelectGameMode"
+      @toggle-chaos-rule="handleHostToggleChaosRule"
+      @update:bot-count="handleHostSetBotCount"
       @toggle-ghost="playUiSelect(); ghostEnabled = !ghostEnabled"
       @select-ghost="playUiSelect(); selectedGhostId = $event"
       @add-local-guest="handleAddOnlineLocalGuest"
@@ -1962,11 +2150,13 @@ const waitingRacersStandings = computed(() => {
       :hazards="spectatorHazards"
       :vr-beams="spectatorVrBeams"
       :incoming-reaction="lastSpectatorReaction"
+      :active-poll="room?.race?.activePoll ?? null"
       :car-name-by-id="carNameById"
       @select-face="selectFace"
       @select-suit="selectSuitCombo"
       @send-chat="sendChatMessage"
       @send-reaction="sendSpectatorReaction"
+      @vote-klausuraufsicht="voteKlausuraufsicht($event.pollId, $event.eventId)"
       @leave="playUiBack(); leaveSession()"
     />
 
@@ -2002,6 +2192,10 @@ const waitingRacersStandings = computed(() => {
           :split-layout2-p="localSplitLayout2P"
           :speed-class="activeOnlineSpeedClass"
           :mirrored="activeOnlineMirrored"
+          :game-mode="activeOnlineGameMode"
+          :mms-state="onlineMmsState"
+          :mms-holder-name="onlineMmsHolderName"
+          :bots="onlineBotSnapshots"
           :countdown-label="countdownLabel"
           :finish-countdown-ms="raceEndRemainingMs"
           :race-elapsed-ms="raceElapsedMs"
@@ -2031,6 +2225,10 @@ const waitingRacersStandings = computed(() => {
                     :split-layout2-p="localSplitLayout2P"
                     :speed-class="activeOnlineSpeedClass"
                     :mirrored="activeOnlineMirrored"
+                    :game-mode="activeOnlineGameMode"
+                    :chaos-rules="activeOnlineChaosRules"
+                    :ai-bots="onlineHostAiBots"
+                    :mms-state="onlineMmsState"
                     :race-id="room?.race?.raceId || currentCourseId || 'online-split'"
                     is-online-mode
                     :remote-players="remotePlayers"
@@ -2043,6 +2241,8 @@ const waitingRacersStandings = computed(() => {
                     @hazard-hit="sendHazardHit($event)"
                     @rammbock-hit="sendRammbockHit($event)"
                     @race-event="handleOnlineRaceEvent($event)"
+                    @mms-tag-pass="sendMmsTagPass($event.fromId, $event.toId)"
+                    @bots-snapshot="onlineBotSnapshots = $event"
                   />
                 </Suspense>
               </TresCanvas>
@@ -2068,6 +2268,10 @@ const waitingRacersStandings = computed(() => {
           :is-touch-hud-visible="isTouchHudVisible"
           :speed-class="activeOnlineSpeedClass"
           :mirrored="activeOnlineMirrored"
+          :game-mode="activeOnlineGameMode"
+          :mms-state="onlineMmsState"
+          :mms-holder-name="onlineMmsHolderName"
+          :my-player-id="myPeerId"
           :race-events="raceEvents"
           :active-ghost="activeRaceGhost"
           @toggle-touch="toggleTouchControls"
@@ -2096,6 +2300,10 @@ const waitingRacersStandings = computed(() => {
                   :can-drive="canDriveNow"
                   :speed-class="activeOnlineSpeedClass"
                   :mirrored="activeOnlineMirrored"
+                  :game-mode="activeOnlineGameMode"
+                  :chaos-rules="activeOnlineChaosRules"
+                  :ai-bots="onlineHostAiBots"
+                  :mms-state="onlineMmsState"
                   :ghost-recording="activeRaceGhost"
                   :show-ghost="Boolean(activeRaceGhost)"
                   is-multiplayer-race
@@ -2108,6 +2316,10 @@ const waitingRacersStandings = computed(() => {
                   @hazard-hit="sendHazardHit($event)"
                   @rammbock-hit="sendRammbockHit($event)"
                   @race-event="handleOnlineRaceEvent($event)"
+                  @mms-tag-pass="sendMmsTagPass($event.fromId, $event.toId)"
+                  @bot-sync-transform="sendTransform($event)"
+                  @bot-lap-progress="sendRaceProgress($event.lap, $event.checkpoint, $event.bestLapMs, $event.playerId)"
+                  @bot-player-finish="notifyPlayerFinished($event.timeMs, $event.bestLapMs, $event.playerId)"
                 />
               </Suspense>
             </TresCanvas>

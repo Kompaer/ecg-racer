@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getAvatarFace, getSuitCombo } from '~/types/avatar'
 import type { FaceSoundEvent } from '~/types/avatar'
-import { formatRaceTime, ordinal } from '~/types/race'
+import { formatMmsHoldTime, formatRaceTime, ordinal } from '~/types/race'
 import type { RaceResultEntry, RaceResults } from '~/types/race'
 import { useRaceAudio } from '~/composables/useRaceAudio'
 import { useFaceSounds } from '~/composables/useFaceSounds'
@@ -38,6 +38,22 @@ const bouncedPlayerId = ref<string | null>(null)
 const sortedEntries = computed<RaceResultEntry[]>(() => {
   return [...props.results.entries].sort((a, b) => a.position - b.position)
 })
+
+const isMmsMode = computed(() => props.results.gameMode === 'mms_klausur')
+
+function formatEntryPrimaryStat(entry: RaceResultEntry): string {
+  if (isMmsMode.value) {
+    return `${formatMmsHoldTime(entry.mmsHoldMs ?? entry.timeMs)} gehalten`
+  }
+  return entry.finished ? formatRaceTime(entry.timeMs) : 'DNF'
+}
+
+function formatEntryScoreBadge(entry: RaceResultEntry): string {
+  if (isMmsMode.value) {
+    return `NOTE ${entry.grade || '4,0'}`
+  }
+  return `+${entry.points} PTS`
+}
 
 const firstEntry = computed(() => sortedEntries.value[0] ?? null)
 const secondEntry = computed(() => sortedEntries.value[1] ?? null)
@@ -612,10 +628,10 @@ onUnmounted(() => {
       >
         <div class="finish-ribbon mb-4 h-4 w-[120vw] -rotate-3" />
         <h1 class="finish-slam font-display -skew-x-12 text-7xl leading-none font-black tracking-wider text-white uppercase italic drop-shadow-[8px_8px_0_#ff2e63] sm:text-9xl">
-          FINISH<span class="text-[#ffd60a]">!</span>
+          {{ isMmsMode ? 'ABGABE' : 'FINISH' }}<span class="text-[#ffd60a]">!</span>
         </h1>
         <p class="mt-3 font-mono text-xs font-extrabold tracking-[0.38em] text-[#00e5ff] uppercase sm:text-sm">
-          {{ results.courseName }} &bull; {{ results.laps }} LAPS
+          {{ results.courseName }} &bull; {{ isMmsMode ? 'MMS-KLAUSUR AUSWERTUNG' : `${results.laps} LAPS` }}
         </p>
         <div class="finish-ribbon mt-4 h-4 w-[120vw] -rotate-3" />
       </div>
@@ -631,19 +647,22 @@ onUnmounted(() => {
         <div class="inline-flex items-center gap-2.5">
           <span class="checkered-stripe h-2.5 w-10 -skew-x-12 sm:w-16" />
           <span class="font-mono text-[11px] font-bold tracking-[0.36em] text-amber-300 uppercase sm:text-xs">
-            {{ results.courseName }} &bull; {{ results.laps }} LAPS
+            {{ results.courseName }} &bull; {{ isMmsMode ? 'MMS-KLAUSUR (MINIGAME)' : `${results.laps} LAPS` }}
           </span>
           <span class="checkered-stripe h-2.5 w-10 -skew-x-12 sm:w-16" />
         </div>
         <h2 class="mt-1 font-display -skew-x-10 text-4xl leading-none font-black tracking-wider text-white uppercase italic drop-shadow-[0_8px_28px_rgba(0,0,0,0.9)] sm:text-6xl">
-          <template v-if="didLocalWin">
+          <template v-if="isMmsMode && didLocalWin">
+            KLAUSUR <span class="text-[#f5b700]">BESTANDEN!</span>
+          </template>
+          <template v-else-if="didLocalWin">
             VICTORY <span class="text-[#f5b700]">CHAMPION!</span>
           </template>
           <template v-else-if="firstEntry">
-            {{ firstEntry.name }} <span class="text-[#f5b700]">WINS!</span>
+            {{ firstEntry.name }} <span class="text-[#f5b700]">{{ isMmsMode ? 'BESTE NOTE!' : 'WINS!' }}</span>
           </template>
           <template v-else>
-            RACE <span class="text-[#f5b700]">RESULTS</span>
+            {{ isMmsMode ? 'MMS-KLAUSUR' : 'RACE' }} <span class="text-[#f5b700]">RESULTS</span>
           </template>
         </h2>
         <p
@@ -651,8 +670,8 @@ onUnmounted(() => {
           class="mt-1.5 font-mono text-xs font-bold tracking-[0.22em] text-stone-300 uppercase"
         >
           You finished {{ ordinal(myEntry.position) }}
-          <span v-if="myEntry.finished">&bull; {{ formatRaceTime(myEntry.timeMs) }}</span>
-          &bull; +{{ myEntry.points }} PTS
+          <span v-if="isMmsMode || myEntry.finished">&bull; {{ formatEntryPrimaryStat(myEntry) }}</span>
+          &bull; {{ formatEntryScoreBadge(myEntry) }}
         </p>
       </div>
 
@@ -696,14 +715,14 @@ onUnmounted(() => {
                   {{ secondEntry.name }}
                 </div>
                 <div class="font-mono text-[10px] font-bold text-stone-300 sm:text-xs">
-                  {{ secondEntry.finished ? formatRaceTime(secondEntry.timeMs) : 'DNF' }}
+                  {{ formatEntryPrimaryStat(secondEntry) }}
                 </div>
               </div>
 
               <!-- Silver Pedestal Block -->
               <div class="pedestal-silver flex h-24 w-full flex-col items-center justify-between rounded-t border-t-4 border-stone-200 px-2 py-2.5 sm:h-32">
                 <span class="font-display text-4xl leading-none font-black text-stone-200/85 italic sm:text-5xl">2</span>
-                <span class="font-mono text-[11px] font-bold text-stone-200">+{{ secondEntry.points }} PTS</span>
+                <span class="font-mono text-[11px] font-bold text-stone-200">{{ formatEntryScoreBadge(secondEntry) }}</span>
               </div>
             </div>
           </Transition>
@@ -760,9 +779,9 @@ onUnmounted(() => {
                   {{ firstEntry.name }}
                 </div>
                 <div class="font-mono text-[11px] font-bold text-white sm:text-xs">
-                  {{ firstEntry.finished ? formatRaceTime(firstEntry.timeMs) : 'DNF' }}
+                  {{ formatEntryPrimaryStat(firstEntry) }}
                   <span
-                    v-if="firstEntry.bestLapMs"
+                    v-if="!isMmsMode && firstEntry.bestLapMs"
                     class="text-amber-300"
                   >
                     &bull; Best {{ formatRaceTime(firstEntry.bestLapMs) }}
@@ -776,7 +795,7 @@ onUnmounted(() => {
               <!-- Towering Gold Championship Pedestal -->
               <div class="pedestal-gold relative z-10 flex h-32 w-full flex-col items-center justify-between rounded-t border-t-4 border-[#ffe58f] px-3 py-3 sm:h-44">
                 <span class="font-display text-5xl leading-none font-black text-[#fff3bf] italic drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)] sm:text-7xl">1</span>
-                <span class="font-mono text-xs font-extrabold tracking-wider text-[#fff3bf] sm:text-sm">+{{ firstEntry.points }} PTS</span>
+                <span class="font-mono text-xs font-extrabold tracking-wider text-[#fff3bf] sm:text-sm">{{ formatEntryScoreBadge(firstEntry) }}</span>
               </div>
             </div>
           </Transition>
@@ -819,14 +838,14 @@ onUnmounted(() => {
                   {{ thirdEntry.name }}
                 </div>
                 <div class="font-mono text-[10px] font-bold text-stone-300 sm:text-xs">
-                  {{ thirdEntry.finished ? formatRaceTime(thirdEntry.timeMs) : 'DNF' }}
+                  {{ formatEntryPrimaryStat(thirdEntry) }}
                 </div>
               </div>
 
               <!-- Bronze Pedestal Block -->
               <div class="pedestal-bronze flex h-18 w-full flex-col items-center justify-between rounded-t border-t-4 border-amber-500/80 px-2 py-2 sm:h-24">
                 <span class="font-display text-3xl leading-none font-black text-amber-200/85 italic sm:text-4xl">3</span>
-                <span class="font-mono text-[11px] font-bold text-amber-200">+{{ thirdEntry.points }} PTS</span>
+                <span class="font-mono text-[11px] font-bold text-amber-200">{{ formatEntryScoreBadge(thirdEntry) }}</span>
               </div>
             </div>
           </Transition>
@@ -861,7 +880,7 @@ onUnmounted(() => {
                 {{ entry.name }}
               </div>
               <div class="font-mono text-[10px] text-stone-400">
-                {{ entry.finished ? formatRaceTime(entry.timeMs) : 'DNF' }} &bull; +{{ entry.points }}
+                {{ formatEntryPrimaryStat(entry) }} &bull; {{ formatEntryScoreBadge(entry) }}
               </div>
             </div>
           </button>

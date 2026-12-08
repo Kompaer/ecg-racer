@@ -4,8 +4,11 @@ import * as THREE from 'three'
 import { TresCanvas } from '@tresjs/core'
 import {
   createDefaultCourse,
-  createIdentityTransform
+  createIdentityTransform,
+  getCourseSupportedModes
 } from '~/types/course'
+import { GAME_MODES } from '~/types/gameModes'
+import type { GameModeId } from '~/types/gameModes'
 import type {
   CourseData,
   EditorCategory,
@@ -352,6 +355,19 @@ const fetchCoursesList = async () => {
   }
 }
 
+const toggleCourseSupportedMode = (modeId: GameModeId) => {
+  const current = getCourseSupportedModes(course.value.meta)
+  if (current.includes(modeId)) {
+    if (current.length <= 1) {
+      showNotice('A track must support at least one game mode.')
+      return
+    }
+    course.value.meta.supportedModes = current.filter(m => m !== modeId)
+  } else {
+    course.value.meta.supportedModes = [...current, modeId]
+  }
+}
+
 const saveCourseToServer = async () => {
   isSaving.value = true
   try {
@@ -564,6 +580,21 @@ const formattedJson = computed(() => JSON.stringify(course.value, null, 2))
             size="xs"
             class="w-14"
           />
+        </div>
+
+        <div class="flex items-center gap-1 border-l border-default pl-3 text-xs">
+          <span class="text-muted">Modes:</span>
+          <UButton
+            v-for="m in GAME_MODES"
+            :key="m.id"
+            size="xs"
+            :color="getCourseSupportedModes(course.meta).includes(m.id) ? 'primary' : 'neutral'"
+            :variant="getCourseSupportedModes(course.meta).includes(m.id) ? 'solid' : 'outline'"
+            :icon="m.icon"
+            @click="toggleCourseSupportedMode(m.id)"
+          >
+            {{ m.shortName }}
+          </UButton>
         </div>
 
         <!-- Gizmo Controls (only when editing) -->

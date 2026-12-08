@@ -16,6 +16,9 @@ import {
 import { ordinal } from '~/types/race'
 import { RACE_SPEED_CLASSES } from '~/types/items'
 import type { RaceSpeedClass } from '~/types/items'
+import { CHAOS_RULES, GAME_MODES } from '~/types/gameModes'
+import type { ChaosRuleId, GameModeId } from '~/types/gameModes'
+import { isCourseCompatibleWithMode } from '~/types/course'
 
 export interface LocalCupStanding {
   playerId: string
@@ -31,6 +34,7 @@ interface CourseSummary {
   id: string
   name: string
   laps: number
+  supportedModes?: GameModeId[]
 }
 
 interface CarSummary {
@@ -46,6 +50,9 @@ const props = defineProps<{
   splitLayout2P: 'horizontal' | 'vertical'
   speedClass: RaceSpeedClass
   mirrored: boolean
+  gameMode: GameModeId
+  chaosRules: ChaosRuleId[]
+  botCount: number
   cupStandings: LocalCupStanding[]
   lastRaceExists: boolean
 }>()
@@ -60,6 +67,9 @@ const emit = defineEmits<{
   'update:splitLayout2P': [layout: 'horizontal' | 'vertical']
   'update:speedClass': [speedClass: RaceSpeedClass]
   'update:mirrored': [mirrored: boolean]
+  'update:gameMode': [mode: GameModeId]
+  'toggle-chaos-rule': [rule: ChaosRuleId]
+  'update:botCount': [count: number]
   'auto-assign-inputs': []
   'start-race': []
   'replay-podium': []
@@ -95,6 +105,10 @@ const duplicateBindings = computed(() => {
 })
 
 const hasDuplicateBinding = computed(() => duplicateBindings.value.size > 0)
+
+const compatibleCourses = computed(() =>
+  props.availableCourses.filter(c => isCourseCompatibleWithMode(c, props.gameMode))
+)
 
 function isBindingConnected(binding: Exclude<ControlBinding, 'all'>): boolean {
   const info = getControlBindingInfo(binding)
@@ -407,73 +421,126 @@ function getBindingUsedBySlot(binding: Exclude<ControlBinding, 'all'>, selfId: s
 
     <!-- Bottom Row: Track Selector + Split Options + Local Cup Standings + START CTA -->
     <div class="grid gap-5 lg:grid-cols-12">
-      <!-- Track & Layout -->
+      <!-- Mode-First + Track & Layout -->
       <div class="party-card-yellow flex flex-col gap-4 p-4 lg:col-span-7">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-display text-2xl font-black tracking-wider text-white uppercase italic">
-            Select Track
-          </h3>
-
-          <!-- 2P Split Orientation Toggle -->
-          <div
-            v-if="players.length === 2"
-            class="flex items-center gap-1.5"
-          >
-            <span class="font-mono text-[10px] font-extrabold text-slate-400 uppercase">2P Split:</span>
+        <!-- STEP 1: Game Mode FIRST -->
+        <div>
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-display text-2xl font-black tracking-wider text-white uppercase italic">
+              1. Game Mode
+            </h3>
+            <span class="font-mono text-[10px] font-bold text-slate-400">
+              {{ GAME_MODES.find(m => m.id === gameMode)?.subtitle }}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
             <button
+              v-for="mode in GAME_MODES"
+              :key="mode.id"
               type="button"
-              class="cursor-pointer border-2 px-2.5 py-1 font-mono text-[10px] font-black uppercase transition"
+              :title="mode.description"
+              class="flex cursor-pointer items-center gap-2 border-2 px-3 py-2 text-left transition"
               :class="
-                splitLayout2P === 'horizontal'
-                  ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a]'
-                  : 'border-[#2b3663] bg-[#0c1024] text-slate-300 hover:border-white'
+                gameMode === mode.id
+                  ? 'border-[#04060f] bg-[#ff2e63] text-white shadow-[3px_3px_0_#04060f]'
+                  : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-white'
               "
-              @click="emit('update:splitLayout2P', 'horizontal')"
+              @click="emit('update:gameMode', mode.id)"
             >
-              Top / Bottom
-            </button>
-            <button
-              type="button"
-              class="cursor-pointer border-2 px-2.5 py-1 font-mono text-[10px] font-black uppercase transition"
-              :class="
-                splitLayout2P === 'vertical'
-                  ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a]'
-                  : 'border-[#2b3663] bg-[#0c1024] text-slate-300 hover:border-white'
-              "
-              @click="emit('update:splitLayout2P', 'vertical')"
-            >
-              Side-by-Side
+              <UIcon
+                :name="mode.icon"
+                class="size-4 shrink-0"
+              />
+              <div class="min-w-0 leading-tight">
+                <div class="font-display truncate text-base font-black uppercase italic">
+                  {{ mode.name }}
+                </div>
+                <div class="truncate font-mono text-[9px] font-bold uppercase opacity-80">
+                  {{ mode.shortName }}
+                </div>
+              </div>
             </button>
           </div>
-          <span
-            v-else
-            class="border border-[#04060f] bg-[#00e5ff] px-2 py-0.5 font-mono text-[10px] font-black text-[#090b1a] uppercase"
-          >
-            2×2 Quad Splitscreen
-          </span>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <button
-            v-for="c in availableCourses"
-            :key="`local-course-${c.id}`"
-            type="button"
-            class="flex cursor-pointer items-center justify-between border-2 px-3 py-2.5 text-left transition"
-            :class="
-              selectedCourseId === c.id
-                ? 'border-[#04060f] bg-[#00539b] text-white shadow-[4px_4px_0_#ffd60a] -translate-y-0.5'
-                : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#00e5ff] hover:text-white'
-            "
-            @click="emit('select-course', c.id)"
-          >
-            <span class="truncate text-xs font-black">{{ c.name }}</span>
-            <span
-              class="font-mono-num ml-1.5 shrink-0 text-[10px] font-bold"
-              :class="selectedCourseId === c.id ? 'text-[#ffd60a]' : 'text-slate-400'"
+        <!-- STEP 2: Compatible Tracks -->
+        <div class="border-t-2 border-[#232d54] pt-3">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-display text-xl font-black tracking-wider text-white uppercase italic">
+              2. Select Track
+            </h3>
+
+            <!-- 2P Split Orientation Toggle -->
+            <div
+              v-if="players.length === 2"
+              class="flex items-center gap-1.5"
             >
-              {{ c.laps }}L
+              <span class="font-mono text-[10px] font-extrabold text-slate-400 uppercase">2P Split:</span>
+              <button
+                type="button"
+                class="cursor-pointer border-2 px-2.5 py-1 font-mono text-[10px] font-black uppercase transition"
+                :class="
+                  splitLayout2P === 'horizontal'
+                    ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a]'
+                    : 'border-[#2b3663] bg-[#0c1024] text-slate-300 hover:border-white'
+                "
+                @click="emit('update:splitLayout2P', 'horizontal')"
+              >
+                Top / Bottom
+              </button>
+              <button
+                type="button"
+                class="cursor-pointer border-2 px-2.5 py-1 font-mono text-[10px] font-black uppercase transition"
+                :class="
+                  splitLayout2P === 'vertical'
+                    ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a]'
+                    : 'border-[#2b3663] bg-[#0c1024] text-slate-300 hover:border-white'
+                "
+                @click="emit('update:splitLayout2P', 'vertical')"
+              >
+                Side-by-Side
+              </button>
+            </div>
+            <span
+              v-else
+              class="border border-[#04060f] bg-[#00e5ff] px-2 py-0.5 font-mono text-[10px] font-black text-[#090b1a] uppercase"
+            >
+              2×2 Quad Splitscreen
             </span>
-          </button>
+          </div>
+
+          <div
+            v-if="compatibleCourses.length === 0"
+            class="party-subcard border-dashed px-3 py-4 text-center font-mono text-xs text-slate-400"
+          >
+            No tracks are enabled for this game mode yet — enable it in the Track Editor!
+          </div>
+
+          <div
+            v-else
+            class="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          >
+            <button
+              v-for="c in compatibleCourses"
+              :key="`local-course-${c.id}`"
+              type="button"
+              class="flex cursor-pointer items-center justify-between border-2 px-3 py-2.5 text-left transition"
+              :class="
+                selectedCourseId === c.id
+                  ? 'border-[#04060f] bg-[#00539b] text-white shadow-[4px_4px_0_#ffd60a] -translate-y-0.5'
+                  : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#00e5ff] hover:text-white'
+              "
+              @click="emit('select-course', c.id)"
+            >
+              <span class="truncate text-xs font-black">{{ c.name }}</span>
+              <span
+                class="font-mono-num ml-1.5 shrink-0 text-[10px] font-bold"
+                :class="selectedCourseId === c.id ? 'text-[#ffd60a]' : 'text-slate-400'"
+              >
+                {{ gameMode === 'mms_klausur' ? '90s' : `${c.laps}L` }}
+              </span>
+            </button>
+          </div>
         </div>
 
         <!-- Engine Class (50cc / 100cc / 200cc) + Mirrored Toggle -->
@@ -527,16 +594,88 @@ function getBindingUsedBySlot(binding: Exclude<ControlBinding, 'all'>, selfId: s
           </div>
         </div>
 
+        <!-- AI Bots + Chaos Rules -->
+        <div class="grid gap-3 border-t-2 border-[#232d54] pt-3 sm:grid-cols-12">
+          <div class="sm:col-span-5">
+            <div class="mb-1.5 font-mono text-[10px] font-extrabold tracking-widest text-[#a855f7] uppercase">
+              Campus AI Bots
+            </div>
+            <div class="flex items-center justify-between border border-[#232d54] bg-[#0c1024] px-2.5 py-2">
+              <span class="flex items-center gap-1.5 font-mono text-[10px] font-black text-[#a855f7] uppercase">
+                <UIcon
+                  name="i-lucide-bot"
+                  class="size-3.5"
+                />
+                AI Bots
+              </span>
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  :disabled="botCount <= 0"
+                  class="flex size-6 cursor-pointer items-center justify-center border border-[#2b3663] bg-[#161d3d] font-mono text-xs font-black text-white hover:border-[#ffd60a] disabled:opacity-40"
+                  @click="emit('update:botCount', Math.max(0, botCount - 1))"
+                >
+                  -
+                </button>
+                <span class="font-mono-num min-w-8 text-center text-xs font-black text-white">
+                  {{ botCount }}
+                </span>
+                <button
+                  type="button"
+                  :disabled="botCount >= 5"
+                  class="flex size-6 cursor-pointer items-center justify-center border border-[#2b3663] bg-[#161d3d] font-mono text-xs font-black text-white hover:border-[#ffd60a] disabled:opacity-40"
+                  @click="emit('update:botCount', Math.min(5, botCount + 1))"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sm:col-span-7">
+            <div class="mb-1.5 flex items-center justify-between">
+              <span class="font-mono text-[10px] font-extrabold tracking-widest text-[#00e5ff] uppercase">
+                Chaos Rules
+              </span>
+              <span class="font-mono text-[9px] text-slate-400">
+                {{ chaosRules.length === 0 ? 'Standard' : `${chaosRules.length} active` }}
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-1 sm:grid-cols-3">
+              <button
+                v-for="rule in CHAOS_RULES"
+                :key="rule.id"
+                type="button"
+                :title="rule.description"
+                class="flex cursor-pointer items-center gap-1.5 border px-2 py-1.5 text-left font-mono text-[9px] font-black uppercase transition"
+                :class="
+                  chaosRules.includes(rule.id)
+                    ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a] shadow-[2px_2px_0_#04060f]'
+                    : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#00e5ff]'
+                "
+                @click="emit('toggle-chaos-rule', rule.id)"
+              >
+                <UIcon
+                  :name="rule.icon"
+                  class="size-3 shrink-0"
+                />
+                <span class="truncate">{{ rule.shortName }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <button
           type="button"
-          class="btn-arcade-cta font-display mt-auto flex w-full cursor-pointer items-center justify-center gap-3 px-5 py-3.5 text-3xl font-black tracking-wider uppercase italic"
+          :disabled="compatibleCourses.length === 0"
+          class="btn-arcade-cta font-display mt-auto flex w-full cursor-pointer items-center justify-center gap-3 px-5 py-3.5 text-3xl font-black tracking-wider uppercase italic disabled:cursor-not-allowed disabled:opacity-45"
           @click="emit('start-race')"
         >
           <UIcon
-            name="i-lucide-flag"
+            :name="gameMode === 'mms_klausur' ? 'i-lucide-flame' : 'i-lucide-flag'"
             class="size-6"
           />
-          <span>Start {{ players.length }}P Splitscreen Race!</span>
+          <span>Start {{ players.length }}P {{ gameMode === 'mms_klausur' ? 'MMS-Klausur!' : 'Splitscreen Race!' }}</span>
         </button>
       </div>
 

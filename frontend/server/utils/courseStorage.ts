@@ -1,12 +1,14 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { CourseData } from '../../app/types/course'
-import { createDefaultCourse } from '../../app/types/course'
+import { createDefaultCourse, getCourseSupportedModes } from '../../app/types/course'
+import type { GameModeId } from '../../app/types/gameModes'
 
 export interface CourseListSummary {
   id: string
   name: string
   laps: number
+  supportedModes: GameModeId[]
   updatedAt: string
   counts: {
     meshes: number
@@ -56,6 +58,7 @@ export async function listStoredCourses(): Promise<CourseListSummary[]> {
         id,
         name: data.meta?.name || id,
         laps: Number(data.meta?.laps) || 3,
+        supportedModes: getCourseSupportedModes(data.meta),
         updatedAt: data.meta?.updatedAt || stats.mtime.toISOString(),
         counts: {
           meshes: Array.isArray(data.meshes) ? data.meshes.length : 0,
@@ -114,6 +117,7 @@ export async function saveStoredCourse(course: CourseData): Promise<CourseData> 
       name: course.meta?.name?.trim() || 'Untitled Course',
       laps: Math.max(1, Number(course.meta?.laps) || 3),
       gravity: course.meta?.gravity ?? [0, -9.81, 0],
+      supportedModes: getCourseSupportedModes(course.meta),
       updatedAt: new Date().toISOString()
     }
   }

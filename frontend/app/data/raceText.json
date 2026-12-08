@@ -6,7 +6,9 @@
     "overhead_projector": "Overhead-Projektor",
     "rammbock": "Drehstuhl-Rammbock",
     "vr_teleport": "VR-Teleport",
-    "fanta_bottle": "Fanta-Flasche"
+    "fanta_bottle": "Fanta-Flasche",
+    "eduroam_lag": "Eduroam-Lag",
+    "kaffee_flatrate": "Kaffee-Flatrate"
   },
   "klausurenQuotes": [
     {
@@ -83,6 +85,11 @@
     "fantaDrop": "{actor} wirft eine Fanta-Flasche auf die Strecke!",
     "fantaSlip": "{victim} rutscht auf {actor}s Fanta-Flasche aus und bringt Pfand weg!",
     "fantaSmash": "{victim} zertrümmert {actor}s Fanta-Flasche mit dem Rammbock! Dafür gibt es keinen Pfand mehr...",
+    "eduroamHit": "{actor} kappt {target} das Eduroam-WLAN — 999 ms Ping!",
+    "eduroamSolo": "{actor} testet das Eduroam-WLAN im Keller von Gebäude LE...",
+    "kaffeeFlatrate": "{actor} bucht die Kaffee-Flatrate — UNENDLICHER TURBO!",
+    "mmsPass": "{actor} drückt {target} die MMS-Klausur aufs Auge! Lauf!!",
+    "mmsExplode": "DRITTVERSUCH GEPLATZT! {actor} kassiert +8s Strafzeit bei der MMS-Klausur!",
     "finalLap": "LETZTE RUNDE für {actor}!",
     "ghostNewRecord": "NEUER STRECKENREKORD! {actor} schlägt den Ghost ({time})!"
   },
