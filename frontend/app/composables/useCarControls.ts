@@ -8,6 +8,7 @@ import {
   triggerGamepadRumbleForSlot
 } from '~/composables/useGamepad'
 import { pollTouchControls } from '~/composables/useTouchControls'
+import { getUserSettingsSnapshot } from '~/composables/useUserSettings'
 
 export type ControlBinding =
   | 'all'
@@ -513,6 +514,7 @@ export function createKartDriverController(
   }
 
   const rumble = (durationMs = 140, weak = 0.35, strong = 0.25) => {
+    if (!getUserSettingsSnapshot().rumbleEnabled) return
     if (gamepadSlot !== null) {
       triggerGamepadRumbleForSlot(gamepadSlot, durationMs, weak, strong)
     } else if (binding === 'all') {

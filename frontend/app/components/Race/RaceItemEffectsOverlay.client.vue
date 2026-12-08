@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { getKlausurenQuotes } from '~/types/items'
 import type { ActiveItemEffectsState, KlausurQuote } from '~/types/items'
+import { useUserSettings } from '~/composables/useUserSettings'
 
 /**
  * Per-viewport screen effects for Campus Chaos items:
@@ -28,14 +29,17 @@ const projectorProgress = computed(() => {
   return Math.max(0, Math.min(1, 1 - e.projectorBlindRemaining / total))
 })
 
+const { reducedFlash } = useUserSettings()
+
 /** Blinding whiteout brightness curve (0..0.95): ramps sharply when bulb flips ON, then fades. */
 const projectorWhiteoutOpacity = computed(() => {
   const p = projectorProgress.value
   if (p === null) return 0
-  if (p < 0.12) return (p / 0.12) * 0.25
-  if (p < 0.22) return 0.25 + ((p - 0.12) / 0.1) * 0.72
-  if (p < 0.68) return 0.94 + Math.sin(p * 42) * 0.03
-  return Math.max(0, 0.94 * (1 - (p - 0.68) / 0.32))
+  const cap = reducedFlash.value ? 0.38 : 1
+  if (p < 0.12) return (p / 0.12) * 0.25 * cap
+  if (p < 0.22) return (0.25 + ((p - 0.12) / 0.1) * 0.72) * cap
+  if (p < 0.68) return (0.94 + Math.sin(p * 42) * 0.03) * cap
+  return Math.max(0, 0.94 * (1 - (p - 0.68) / 0.32) * cap)
 })
 
 /** Projector floats up smoothly from below, hovers while blasting light, then drops back down. */

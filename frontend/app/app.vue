@@ -2,11 +2,13 @@
 import { computed, ref } from "vue";
 import { useAsyncData, useRequestURL, useRoute } from "#imports";
 import { useVaultAuth } from "~/composables/useVaultAuth";
+import { useUserSettings } from "~/composables/useUserSettings";
 import AdventVaultLanding from "~/components/Landing/AdventVaultLanding.client.vue";
 
 const route = useRoute();
 const requestUrl = useRequestURL();
 const { unlocked, pinLength, fetchAuthStatus, markUnlocked } = useVaultAuth();
+useUserSettings();
 
 await useAsyncData("ecg-vault-auth", () => fetchAuthStatus());
 

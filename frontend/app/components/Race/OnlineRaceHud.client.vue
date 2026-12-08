@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
+import GameSettingsPopover from '~/components/Settings/GameSettingsPopover.client.vue'
 import RaceJuiceOverlay from '~/components/Race/RaceJuiceOverlay.client.vue'
 import RaceItemEffectsOverlay from '~/components/Race/RaceItemEffectsOverlay.client.vue'
 import RaceEventFeed from '~/components/Race/RaceEventFeed.client.vue'
 import RaceMinimap from '~/components/Race/RaceMinimap.client.vue'
 import TouchControlsOverlay from '~/components/Race/TouchControlsOverlay.client.vue'
 import type { PlaytestHudState } from '~/components/CourseEditor/CoursePlaytest.client.vue'
+import { useUserSettings } from '~/composables/useUserSettings'
 import { animatePop, animateSlam } from '~/utils/uiMotion'
 import { formatRaceTime, ordinal } from '~/types/race'
 import { getItemDefinition } from '~/types/items'
@@ -53,6 +55,7 @@ const statusBannerElRef = ref<HTMLElement | null>(null)
 const positionBadgeRef = ref<HTMLElement | null>(null)
 
 const heldItemDef = computed(() => getItemDefinition(props.raceHud.heldItemId))
+const { showMinimap, showEventFeed, reducedFlash, speedUnitLabel, formatSpeedValue } = useUserSettings()
 
 watch(
   () => props.countdownLabel,
@@ -85,7 +88,7 @@ watch(
     :speed-ratio="raceHud.speedRatio"
     :boost-active="raceHud.boostActive"
     :boost-intensity="raceHud.boostIntensity"
-    :impact-flash="raceHud.impactFlash"
+    :impact-flash="reducedFlash ? (raceHud.impactFlash ?? 0) * 0.25 : raceHud.impactFlash"
     :drift-dir="raceHud.driftDir"
     :drift-tier="raceHud.driftTier"
     :drift-charge="raceHud.driftCharge"
@@ -98,7 +101,10 @@ watch(
   </div>
 
   <!-- Lower-Center Live Commentary & Overtake Event Feed -->
-  <RaceEventFeed :events="raceEvents" />
+  <RaceEventFeed
+    v-if="showEventFeed"
+    :events="raceEvents"
+  />
 
   <!-- Auto-Activated Mobile Multi-Touch Controls Overlay -->
   <TouchControlsOverlay
@@ -149,6 +155,7 @@ watch(
       </button>
       <ClientOnly>
         <AudioSettingsPopover compact />
+        <GameSettingsPopover compact />
       </ClientOnly>
       <button
         v-if="isHost"
@@ -226,7 +233,7 @@ watch(
 
   <!-- Live Spline Track Minimap (Bottom-Left above controls bar, or Top-Left below strip on touch) -->
   <div
-    v-if="course"
+    v-if="course && showMinimap"
     class="pointer-events-none fixed left-3 z-40 sm:left-4"
     :class="isTouchHudVisible ? 'top-20' : 'bottom-14'"
   >
@@ -293,13 +300,13 @@ watch(
       "
     >
       <div class="font-display text-3xl leading-none font-black italic transition-colors sm:text-4xl">
-        {{ raceHud.speedKmh }}
+        {{ formatSpeedValue(raceHud.speedKmh) }}
       </div>
       <div
         class="mt-0.5 font-mono text-[10px] font-black tracking-widest uppercase"
         :class="raceHud.boostActive ? 'text-[#090b1a]' : 'text-[#00e5ff]'"
       >
-        KM/H
+        {{ speedUnitLabel }}
       </div>
       <div class="mt-1 h-1.5 w-full overflow-hidden border border-[#04060f] bg-[#1a2244] sm:mt-1.5">
         <div

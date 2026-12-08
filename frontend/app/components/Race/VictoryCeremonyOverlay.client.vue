@@ -534,7 +534,7 @@ onUnmounted(() => {
 <template>
   <div
     ref="rootRef"
-    class="victory-overlay fixed inset-0 z-[75] flex flex-col overflow-hidden bg-[#080a1c]/95 text-white select-none"
+    class="victory-overlay theme-dark-surface fixed inset-0 z-[75] flex flex-col overflow-hidden bg-[#080a1c]/95 text-white select-none"
   >
     <!-- Diagonal Scrolling Participating-Player Face Ticker Backdrop -->
     <div class="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.14]">

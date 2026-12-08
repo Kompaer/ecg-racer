@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
+import GameSettingsPopover from '~/components/Settings/GameSettingsPopover.client.vue'
 import RaceItemEffectsOverlay from '~/components/Race/RaceItemEffectsOverlay.client.vue'
 import RaceEventFeed from '~/components/Race/RaceEventFeed.client.vue'
 import RaceMinimap from '~/components/Race/RaceMinimap.client.vue'
@@ -10,6 +11,7 @@ import type {
   LocalPlayerHudState
 } from '~/components/CourseEditor/LocalSplitscreenPlaytest.client.vue'
 import { getControlBindingInfo } from '~/composables/useCarControls'
+import { useUserSettings } from '~/composables/useUserSettings'
 import { getAvatarFace } from '~/types/avatar'
 import { formatRaceTime, ordinal } from '~/types/race'
 import { getItemDefinition } from '~/types/items'
@@ -51,6 +53,8 @@ const emit = defineEmits<{
   returnLobby: []
   exit: []
 }>()
+
+const { showMinimap, showEventFeed, reducedFlash, speedUnitLabel, formatSpeedValue } = useUserSettings()
 
 const hudByPlayerId = computed(() => {
   const map = new Map<string, LocalPlayerHudState>()
@@ -166,6 +170,7 @@ function posBadgeClass(pos: number): string {
       <div class="flex shrink-0 items-center gap-1.5">
         <ClientOnly>
           <AudioSettingsPopover compact />
+          <GameSettingsPopover compact />
         </ClientOnly>
         <button
           v-if="!isOnlineMode"
@@ -228,7 +233,7 @@ function posBadgeClass(pos: number): string {
           v-if="(hudByPlayerId.get(p.id)?.impactFlash ?? 0) > 0.05"
           class="pointer-events-none absolute inset-0"
           :style="{
-            opacity: Math.min(0.65, (hudByPlayerId.get(p.id)?.impactFlash ?? 0) * 0.65),
+            opacity: Math.min(0.65, (hudByPlayerId.get(p.id)?.impactFlash ?? 0) * (reducedFlash ? 0.2 : 0.65)),
             boxShadow: 'inset 0 0 46px 10px rgba(255, 46, 99, 0.85)'
           }"
         />
@@ -341,13 +346,13 @@ function posBadgeClass(pos: number): string {
             "
           >
             <div class="font-display text-2xl leading-none font-black italic">
-              {{ hudByPlayerId.get(p.id)?.speedKmh ?? 0 }}
+              {{ formatSpeedValue(hudByPlayerId.get(p.id)?.speedKmh ?? 0) }}
             </div>
             <div
               class="font-mono text-[8px] font-black tracking-widest uppercase"
               :class="hudByPlayerId.get(p.id)?.boostActive ? 'text-[#090b1a]' : 'text-[#00e5ff]'"
             >
-              KM/H
+              {{ speedUnitLabel }}
             </div>
           </div>
         </div>
@@ -405,7 +410,7 @@ function posBadgeClass(pos: number): string {
           </div>
 
           <div
-            v-if="course"
+            v-if="course && showMinimap"
             class="col-span-5 flex items-center justify-center"
           >
             <RaceMinimap
@@ -426,7 +431,7 @@ function posBadgeClass(pos: number): string {
 
     <!-- Floating Spline Minimap on Split Seam for 2P & 4P -->
         <div
-          v-if="course && players.length !== 3"
+          v-if="course && showMinimap && players.length !== 3"
           class="pointer-events-none absolute z-40"
           :class="
             players.length === 2 && splitLayout2P === 'horizontal'
@@ -443,7 +448,10 @@ function posBadgeClass(pos: number): string {
         </div>
 
         <!-- Lower-Center Live Commentary & Overtake Event Feed (for players & couch viewers!) -->
-        <RaceEventFeed :events="raceEvents" />
+        <RaceEventFeed
+          v-if="showEventFeed"
+          :events="raceEvents"
+        />
 
         <!-- Shared 3 - 2 - 1 - GO! Countdown Slam -->
         <div

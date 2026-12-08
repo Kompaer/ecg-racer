@@ -2,6 +2,7 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import { TresCanvas } from '@tresjs/core'
 import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
+import GameSettingsPopover from '~/components/Settings/GameSettingsPopover.client.vue'
 import KartPreview from '~/components/Kart/KartPreview.client.vue'
 import LeaderboardPanel from '~/components/Menu/LeaderboardPanel.client.vue'
 import LobbyChatPanel from '~/components/Lobby/LobbyChatPanel.client.vue'
@@ -161,6 +162,7 @@ function rankAccentClass(rank: number): string {
         <div class="flex items-center gap-2">
           <ClientOnly>
             <AudioSettingsPopover />
+            <GameSettingsPopover />
           </ClientOnly>
           <button
             type="button"

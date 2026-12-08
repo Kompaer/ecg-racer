@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { TresCanvas } from '@tresjs/core'
 import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
+import GameSettingsPopover from '~/components/Settings/GameSettingsPopover.client.vue'
 import KartPreview from '~/components/Kart/KartPreview.client.vue'
 import LobbyChatPanel from '~/components/Lobby/LobbyChatPanel.client.vue'
 import SpectatorRaceScene from '~/components/Race/SpectatorRaceScene.client.vue'
@@ -317,6 +318,7 @@ onUnmounted(() => {
       <div class="flex items-center gap-1.5 border-l-2 border-[#2b3663] pl-2.5">
         <ClientOnly>
           <AudioSettingsPopover compact />
+          <GameSettingsPopover compact />
         </ClientOnly>
 
         <button

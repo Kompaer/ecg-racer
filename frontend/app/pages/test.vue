@@ -38,6 +38,7 @@ import LocalSplitscreenSetup from '~/components/Race/LocalSplitscreenSetup.clien
 import LocalSplitscreenHud from '~/components/Race/LocalSplitscreenHud.client.vue'
 import VictoryCeremonyOverlay from '~/components/Race/VictoryCeremonyOverlay.client.vue'
 import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
+import GameSettingsPopover from '~/components/Settings/GameSettingsPopover.client.vue'
 import {
   AVATAR_FACES,
   AVATAR_MODEL_URL,
@@ -1162,6 +1163,20 @@ const waitingRacersStandings = computed(() => {
       @confirm="confirmNameCheckIn"
     />
 
+    <!-- Global Offline Warning Banner when disconnected mid-session -->
+    <ClientOnly>
+      <div
+        v-if="!isConnected && currentSessionId && !localRaceActive"
+        class="fixed top-3 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 border-2 border-[#04060f] bg-[#ff2e63] px-4 py-1.5 text-xs font-extrabold text-white shadow-[4px_4px_0_#04060f]"
+      >
+        <UIcon
+          name="i-lucide-wifi-off"
+          class="size-4 shrink-0 animate-pulse text-[#ffd60a]"
+        />
+        <span>Connection lost &mdash; reconnecting to server&hellip;</span>
+      </div>
+    </ClientOnly>
+
     <!-- 1. ACTIVE LOCAL MULTIPLAYER (2-4P SPLITSCREEN) 3D RACE -->
     <div
       v-if="localRaceActive"
@@ -1298,6 +1313,7 @@ const waitingRacersStandings = computed(() => {
             </button>
             <ClientOnly>
               <AudioSettingsPopover />
+              <GameSettingsPopover />
             </ClientOnly>
             <div
               v-if="isGamepadConnected"
@@ -1310,19 +1326,34 @@ const waitingRacersStandings = computed(() => {
               />
               <span class="hidden sm:inline">{{ gamepadName }}</span>
             </div>
-            <div
-              class="flex items-center gap-1.5 border-2 px-2.5 py-1 text-xs font-extrabold uppercase shadow-[3px_3px_0_#04060f]"
-              :class="isConnected ? 'border-[#04060f] bg-[#00e5ff] text-[#090b1a]' : 'border-[#04060f] bg-[#ff2e63] text-white'"
-            >
-              <span
-                class="size-2 rounded-full"
-                :class="isConnected ? 'bg-[#090b1a]' : 'animate-pulse bg-[#ffd60a]'"
-              />
-              {{ isConnected ? 'Online' : 'Offline' }}
-            </div>
           </div>
         </div>
       </header>
+
+      <ClientOnly>
+        <div
+          v-if="!isConnected"
+          class="mx-auto mt-3 w-full max-w-[1480px] px-5"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-3 border-2 border-[#04060f] bg-[#ff2e63] px-4 py-2.5 text-sm font-extrabold text-white shadow-[4px_4px_0_#04060f]">
+            <div class="flex items-center gap-2.5">
+              <UIcon
+                name="i-lucide-wifi-off"
+                class="size-4 shrink-0 animate-pulse text-[#ffd60a]"
+              />
+              <span>Offline &mdash; unable to reach the multiplayer server. Reconnecting automatically&hellip;</span>
+            </div>
+            <button
+              v-if="homeTab !== 'local'"
+              type="button"
+              class="cursor-pointer border-2 border-[#04060f] bg-[#ffd60a] px-3 py-1 font-mono text-[11px] font-black tracking-wider text-[#090b1a] uppercase shadow-[2px_2px_0_#04060f] transition hover:-translate-y-0.5"
+              @click="switchHomeTab('local')"
+            >
+              Play Local Splitscreen
+            </button>
+          </div>
+        </div>
+      </ClientOnly>
 
       <div
         v-if="errorMessage"

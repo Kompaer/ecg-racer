@@ -292,3 +292,476 @@ html[data-input-mode='gamepad'] :focus {
   border: 2px solid #3c4b85;
   color: #f8fafc;
 }
+
+/* ============================================================================
+   COLOR THEME ENGINE (neo-arcade default is untouched when data-theme is unset)
+   ============================================================================ */
+
+/* 1. UDE Campus — Bright White & Official Universität Duisburg-Essen Blue */
+html[data-theme='ude-campus'] {
+  color-scheme: light;
+  --th-bg: #eef4fb;
+  --th-bg-image:
+    radial-gradient(circle at 12% 10%, rgba(0, 76, 147, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 88% 14%, rgba(0, 158, 227, 0.14) 0%, transparent 42%),
+    radial-gradient(rgba(0, 76, 147, 0.08) 1px, transparent 1px);
+  --th-header: #ffffff;
+  --th-header-translucent: rgba(255, 255, 255, 0.94);
+  --th-card: #ffffff;
+  --th-subcard: #f3f7fc;
+  --th-elevated: #e5effa;
+  --th-border: #bdd4ec;
+  --th-border-strong: #004c93;
+  --th-shadow: #9ec0e6;
+  --th-text: #0a1f3d;
+  --th-text-muted: #2d4c73;
+  --th-text-dim: #5d7a9e;
+  --th-primary: #004c93;
+  --th-primary-hover: #005eb5;
+  --th-primary-ink: #ffffff;
+  --th-secondary: #009ee3;
+  --th-secondary-hover: #14b0f5;
+  --th-secondary-ink: #ffffff;
+  --th-danger: #003060;
+  --th-danger-hover: #004080;
+  --th-danger-ink: #ffffff;
+  --th-success: #dbeeff;
+  --th-success-ink: #004c93;
+  --th-cta-shadow: #009ee3;
+  --th-stripe: linear-gradient(90deg, #004c93 0% 50%, #009ee3 50% 82%, #b8d8f8 82% 100%);
+  --th-checkered-a: #004c93;
+  --th-checkered-b: #ffffff;
+}
+
+/* 2. Noir B&W — High-Contrast Dark Black & White Monochrome */
+html[data-theme='bw-noir'] {
+  color-scheme: dark;
+  --th-bg: #070709;
+  --th-bg-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.07) 0%, transparent 45%),
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  --th-header: #0d0d10;
+  --th-header-translucent: rgba(13, 13, 16, 0.94);
+  --th-card: #131317;
+  --th-subcard: #0b0b0e;
+  --th-elevated: #1e1e24;
+  --th-border: #3a3a42;
+  --th-border-strong: #000000;
+  --th-shadow: #000000;
+  --th-text: #fafafa;
+  --th-text-muted: #d4d4d8;
+  --th-text-dim: #8b8b96;
+  --th-primary: #ffffff;
+  --th-primary-hover: #e4e4e7;
+  --th-primary-ink: #09090b;
+  --th-secondary: #d4d4d8;
+  --th-secondary-hover: #f4f4f5;
+  --th-secondary-ink: #09090b;
+  --th-danger: #27272a;
+  --th-danger-hover: #3f3f46;
+  --th-danger-ink: #ffffff;
+  --th-success: #e4e4e7;
+  --th-success-ink: #09090b;
+  --th-cta-shadow: #52525b;
+  --th-stripe: linear-gradient(90deg, #ffffff 0% 33.3%, #71717a 33.3% 66.6%, #27272a 66.6% 100%);
+  --th-checkered-a: #ffffff;
+  --th-checkered-b: #09090b;
+}
+
+/* 3. Paper B&W — Stark Bright White & Ink Black Print */
+html[data-theme='bw-paper'] {
+  color-scheme: light;
+  --th-bg: #f4f4f5;
+  --th-bg-image:
+    radial-gradient(rgba(9, 9, 11, 0.08) 1px, transparent 1px);
+  --th-header: #ffffff;
+  --th-header-translucent: rgba(255, 255, 255, 0.95);
+  --th-card: #ffffff;
+  --th-subcard: #f4f4f5;
+  --th-elevated: #e4e4e7;
+  --th-border: #a1a1aa;
+  --th-border-strong: #09090b;
+  --th-shadow: #09090b;
+  --th-text: #09090b;
+  --th-text-muted: #3f3f46;
+  --th-text-dim: #71717a;
+  --th-primary: #09090b;
+  --th-primary-hover: #27272a;
+  --th-primary-ink: #ffffff;
+  --th-secondary: #27272a;
+  --th-secondary-hover: #3f3f46;
+  --th-secondary-ink: #ffffff;
+  --th-danger: #52525b;
+  --th-danger-hover: #3f3f46;
+  --th-danger-ink: #ffffff;
+  --th-success: #e4e4e7;
+  --th-success-ink: #09090b;
+  --th-cta-shadow: #71717a;
+  --th-stripe: linear-gradient(90deg, #09090b 0% 45%, #71717a 45% 75%, #d4d4d8 75% 100%);
+  --th-checkered-a: #09090b;
+  --th-checkered-b: #ffffff;
+}
+
+/* 4. LE Lab — Campus Computer-Lab Phosphor Terminal */
+html[data-theme='le-matrix'] {
+  color-scheme: dark;
+  --th-bg: #050d08;
+  --th-bg-image:
+    radial-gradient(circle at 18% 15%, rgba(34, 197, 94, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 82% 85%, rgba(16, 185, 129, 0.12) 0%, transparent 45%),
+    radial-gradient(rgba(74, 222, 128, 0.08) 1px, transparent 1px);
+  --th-header: #08150d;
+  --th-header-translucent: rgba(8, 21, 13, 0.94);
+  --th-card: #0b1c12;
+  --th-subcard: #07130b;
+  --th-elevated: #122c1d;
+  --th-border: #1e4d32;
+  --th-border-strong: #030805;
+  --th-shadow: #020604;
+  --th-text: #ecfdf5;
+  --th-text-muted: #a7f3d0;
+  --th-text-dim: #6ee7b7;
+  --th-primary: #22c55e;
+  --th-primary-hover: #4ade80;
+  --th-primary-ink: #031108;
+  --th-secondary: #34d399;
+  --th-secondary-hover: #6ee7b7;
+  --th-secondary-ink: #031108;
+  --th-danger: #15803d;
+  --th-danger-hover: #16a34a;
+  --th-danger-ink: #ecfdf5;
+  --th-success: #4ade80;
+  --th-success-ink: #031108;
+  --th-cta-shadow: #14532d;
+  --th-stripe: linear-gradient(90deg, #22c55e 0% 50%, #34d399 50% 80%, #bbf7d0 80% 100%);
+  --th-checkered-a: #4ade80;
+  --th-checkered-b: #050d08;
+}
+
+/* 5. Ruhr Sunset — Warm Plum, Sunset Orange & Gold */
+html[data-theme='ruhr-sunset'] {
+  color-scheme: dark;
+  --th-bg: #160a18;
+  --th-bg-image:
+    radial-gradient(circle at 14% 16%, rgba(255, 123, 0, 0.24) 0%, transparent 45%),
+    radial-gradient(circle at 86% 18%, rgba(255, 46, 99, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 70% 88%, rgba(255, 214, 10, 0.14) 0%, transparent 42%),
+    radial-gradient(rgba(255, 224, 178, 0.06) 1px, transparent 1px);
+  --th-header: #1d0d20;
+  --th-header-translucent: rgba(29, 13, 32, 0.94);
+  --th-card: #251228;
+  --th-subcard: #1a0b1d;
+  --th-elevated: #341938;
+  --th-border: #5a2b5e;
+  --th-border-strong: #0d040f;
+  --th-shadow: #0a030c;
+  --th-text: #fff7ed;
+  --th-text-muted: #fed7aa;
+  --th-text-dim: #c08497;
+  --th-primary: #ff7b00;
+  --th-primary-hover: #ff942e;
+  --th-primary-ink: #1a0700;
+  --th-secondary: #ffd60a;
+  --th-secondary-hover: #ffe247;
+  --th-secondary-ink: #1a0700;
+  --th-danger: #ff2e63;
+  --th-danger-hover: #ff4f7d;
+  --th-danger-ink: #ffffff;
+  --th-success: #fb923c;
+  --th-success-ink: #1a0700;
+  --th-cta-shadow: #ff2e63;
+  --th-stripe: linear-gradient(90deg, #ff7b00 0% 35%, #ff2e63 35% 70%, #ffd60a 70% 100%);
+  --th-checkered-a: #ffd60a;
+  --th-checkered-b: #160a18;
+}
+
+/* ============================================================================
+   UNIFIED THEME APPLICATION RULES (active for all non-default themes)
+   ============================================================================ */
+html[data-theme] .racing-bg {
+  background-color: var(--th-bg);
+  background-image: var(--th-bg-image);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 18px 18px;
+  color: var(--th-text);
+}
+
+html[data-theme] .party-card {
+  background-color: var(--th-card);
+  border-color: var(--th-border);
+  box-shadow: 5px 5px 0 var(--th-shadow);
+  color: var(--th-text);
+}
+
+html[data-theme] .party-card-yellow {
+  background-color: var(--th-card);
+  border-color: var(--th-primary);
+  box-shadow: 5px 5px 0 var(--th-shadow);
+  color: var(--th-text);
+}
+
+html[data-theme] .party-card-cyan {
+  background-color: var(--th-card);
+  border-color: var(--th-secondary);
+  box-shadow: 5px 5px 0 var(--th-shadow);
+  color: var(--th-text);
+}
+
+html[data-theme] .party-card-magenta {
+  background-color: var(--th-card);
+  border-color: var(--th-danger);
+  box-shadow: 5px 5px 0 var(--th-shadow);
+  color: var(--th-text);
+}
+
+html[data-theme] .party-subcard {
+  background-color: var(--th-subcard);
+  border-color: var(--th-border);
+  color: var(--th-text);
+}
+
+html[data-theme] .party-rainbow-bar {
+  background: var(--th-stripe);
+}
+
+html[data-theme] .checkered-bar {
+  background-image: repeating-conic-gradient(
+    var(--th-checkered-a) 0% 25%,
+    var(--th-checkered-b) 0% 50%
+  );
+}
+
+html[data-theme] .btn-arcade-cta {
+  border-color: var(--th-border-strong);
+  background-color: var(--th-primary);
+  color: var(--th-primary-ink);
+  box-shadow: 5px 5px 0 var(--th-cta-shadow), 8px 8px 0 var(--th-shadow);
+}
+
+html[data-theme] .btn-arcade-cta:hover:not(:disabled) {
+  background-color: var(--th-primary-hover);
+  box-shadow: 7px 7px 0 var(--th-secondary), 10px 10px 0 var(--th-shadow);
+}
+
+html[data-theme] .btn-party-chip {
+  border-color: var(--th-border);
+  background-color: var(--th-elevated);
+  color: var(--th-text);
+  box-shadow: 3px 3px 0 var(--th-shadow);
+}
+
+html[data-theme] .btn-party-chip:hover:not(:disabled) {
+  border-color: var(--th-primary);
+  background-color: var(--th-card);
+}
+
+html[data-theme] .roster-tile-active {
+  animation: none;
+  box-shadow: 4px 4px 0 var(--th-secondary), 0 0 0 2px var(--th-primary);
+}
+
+html[data-theme] .suit-chip-active {
+  box-shadow: 0 0 0 2px var(--th-bg), 0 0 0 4px var(--th-primary), 4px 4px 0 var(--th-shadow);
+}
+
+/* Remap arbitrary dark Tailwind surfaces across headers, cards, popovers & HUD strips */
+html[data-theme] .bg-\[\#0b0e1f\],
+html[data-theme] .bg-\[\#0b0e14\],
+html[data-theme] .bg-\[\#090c1c\] {
+  background-color: var(--th-bg);
+}
+
+html[data-theme] .bg-\[\#0e1228\] {
+  background-color: var(--th-header);
+}
+
+html[data-theme] .bg-\[\#0e1228\]\/95,
+html[data-theme] .bg-\[\#0e1228\]\/92,
+html[data-theme] .bg-\[\#0e1228\]\/90,
+html[data-theme] .bg-\[\#0b0e1f\]\/95 {
+  background-color: var(--th-header-translucent);
+}
+
+html[data-theme] .bg-\[\#131832\] {
+  background-color: var(--th-card);
+}
+
+html[data-theme] .bg-\[\#0c1024\],
+html[data-theme] .bg-\[\#0c1022\],
+html[data-theme] .bg-\[\#0c1a1e\] {
+  background-color: var(--th-subcard);
+}
+
+html[data-theme] .bg-\[\#161d3d\],
+html[data-theme] .bg-\[\#1a2246\],
+html[data-theme] .bg-\[\#1a2244\],
+html[data-theme] .bg-\[\#1b2244\],
+html[data-theme] .bg-\[\#162145\] {
+  background-color: var(--th-elevated);
+}
+
+/* Remap semantic borders & dividers */
+html[data-theme] .border-\[\#2b3663\],
+html[data-theme] .border-\[\#232d54\] {
+  border-color: var(--th-border);
+}
+
+html[data-theme] .divide-\[\#232d54\] > :not(:last-child) {
+  border-color: var(--th-border);
+}
+
+html[data-theme] .border-\[\#04060f\] {
+  border-color: var(--th-border-strong);
+}
+
+html[data-theme] .border-\[\#ffd60a\] {
+  border-color: var(--th-primary);
+}
+
+html[data-theme] .border-\[\#00e5ff\] {
+  border-color: var(--th-secondary);
+}
+
+html[data-theme] .border-\[\#ff2e63\] {
+  border-color: var(--th-danger);
+}
+
+/* Remap primary / secondary / danger / success accent fills & ink */
+html[data-theme] .bg-\[\#ffd60a\],
+html[data-theme] .bg-\[\#00539b\] {
+  background-color: var(--th-primary);
+  color: var(--th-primary-ink);
+}
+
+html[data-theme] .bg-\[\#00e5ff\] {
+  background-color: var(--th-secondary);
+  color: var(--th-secondary-ink);
+}
+
+html[data-theme] .bg-\[\#ff2e63\] {
+  background-color: var(--th-danger);
+  color: var(--th-danger-ink);
+}
+
+html[data-theme] .bg-\[\#4ade80\] {
+  background-color: var(--th-success);
+  color: var(--th-success-ink);
+}
+
+html[data-theme] .text-\[\#ffd60a\] {
+  color: var(--th-primary);
+}
+
+html[data-theme] .text-\[\#00e5ff\] {
+  color: var(--th-secondary);
+}
+
+html[data-theme] .text-\[\#ff2e63\] {
+  color: var(--th-danger);
+}
+
+html[data-theme] .text-\[\#4ade80\] {
+  color: var(--th-primary);
+}
+
+/* Light-theme typography legibility (UDE Campus & Paper B&W) */
+html[data-theme='ude-campus'] .text-white,
+html[data-theme='ude-campus'] .text-stone-100,
+html[data-theme='ude-campus'] .text-slate-100,
+html[data-theme='ude-campus'] .text-slate-200,
+html[data-theme='bw-paper'] .text-white,
+html[data-theme='bw-paper'] .text-stone-100,
+html[data-theme='bw-paper'] .text-slate-100,
+html[data-theme='bw-paper'] .text-slate-200 {
+  color: var(--th-text);
+}
+
+html[data-theme='ude-campus'] .text-slate-300,
+html[data-theme='ude-campus'] .text-stone-300,
+html[data-theme='bw-paper'] .text-slate-300,
+html[data-theme='bw-paper'] .text-stone-300 {
+  color: var(--th-text-muted);
+}
+
+html[data-theme='ude-campus'] .text-slate-400,
+html[data-theme='ude-campus'] .text-slate-500,
+html[data-theme='ude-campus'] .text-stone-400,
+html[data-theme='bw-paper'] .text-slate-400,
+html[data-theme='bw-paper'] .text-slate-500,
+html[data-theme='bw-paper'] .text-stone-400 {
+  color: var(--th-text-dim);
+}
+
+html[data-theme='ude-campus'] .text-amber-200,
+html[data-theme='bw-paper'] .text-amber-200 {
+  color: var(--th-primary);
+}
+
+/* Preserve crisp light ink on solid accent fills in light themes */
+html[data-theme='ude-campus'] .bg-\[\#ffd60a\],
+html[data-theme='ude-campus'] .bg-\[\#ffd60a\] *,
+html[data-theme='ude-campus'] .bg-\[\#00539b\],
+html[data-theme='ude-campus'] .bg-\[\#00539b\] *,
+html[data-theme='ude-campus'] .btn-arcade-cta,
+html[data-theme='ude-campus'] .btn-arcade-cta *,
+html[data-theme='bw-paper'] .bg-\[\#ffd60a\],
+html[data-theme='bw-paper'] .bg-\[\#ffd60a\] *,
+html[data-theme='bw-paper'] .bg-\[\#00539b\],
+html[data-theme='bw-paper'] .bg-\[\#00539b\] *,
+html[data-theme='bw-paper'] .btn-arcade-cta,
+html[data-theme='bw-paper'] .btn-arcade-cta * {
+  color: var(--th-primary-ink);
+}
+
+html[data-theme='ude-campus'] .bg-\[\#00e5ff\],
+html[data-theme='ude-campus'] .bg-\[\#00e5ff\] *,
+html[data-theme='bw-paper'] .bg-\[\#00e5ff\],
+html[data-theme='bw-paper'] .bg-\[\#00e5ff\] * {
+  color: var(--th-secondary-ink);
+}
+
+html[data-theme='ude-campus'] .bg-\[\#ff2e63\],
+html[data-theme='ude-campus'] .bg-\[\#ff2e63\] *,
+html[data-theme='bw-paper'] .bg-\[\#ff2e63\],
+html[data-theme='bw-paper'] .bg-\[\#ff2e63\] * {
+  color: var(--th-danger-ink);
+}
+
+html[data-theme='ude-campus'] .bg-\[\#4ade80\],
+html[data-theme='ude-campus'] .bg-\[\#4ade80\] *,
+html[data-theme='bw-paper'] .bg-\[\#4ade80\],
+html[data-theme='bw-paper'] .bg-\[\#4ade80\] * {
+  color: var(--th-success-ink);
+}
+
+/* Soften dark-mode white/10 borders inside popovers when on a light theme */
+html[data-theme='ude-campus'] .border-white\/10,
+html[data-theme='ude-campus'] .border-white\/8,
+html[data-theme='ude-campus'] .border-white\/15,
+html[data-theme='bw-paper'] .border-white\/10,
+html[data-theme='bw-paper'] .border-white\/8,
+html[data-theme='bw-paper'] .border-white\/15 {
+  border-color: var(--th-border);
+}
+
+html[data-theme='ude-campus'] .drop-shadow-\[3px_3px_0_\#04060f\],
+html[data-theme='bw-paper'] .drop-shadow-\[3px_3px_0_\#04060f\] {
+  filter: none;
+}
+
+/* Keep the 3D showroom backdrop dark behind the glossy 3D kart & neon halo */
+html[data-theme] .showroom-canvas-wrap {
+  background-color: #0c1022;
+}
+
+/* Keep intentionally dark cinematic overlays (Victory Podium) readable on light themes */
+html[data-theme='ude-campus'] .theme-dark-surface,
+html[data-theme='ude-campus'] .theme-dark-surface .text-white,
+html[data-theme='bw-paper'] .theme-dark-surface,
+html[data-theme='bw-paper'] .theme-dark-surface .text-white {
+  color: #ffffff;
+}
+
+html[data-theme='ude-campus'] .theme-dark-surface .text-slate-300,
+html[data-theme='bw-paper'] .theme-dark-surface .text-slate-300 {
+  color: #cbd5e1;
+}

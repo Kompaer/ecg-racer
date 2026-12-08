@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { getUserSettingsSnapshot } from '~/composables/useUserSettings'
 import {
   castCameraSegment,
   computeSafeCameraTarget
@@ -137,7 +138,8 @@ export function updateArcadeFollowCamera(params: FollowCameraStepParams): number
     scratchSafePos
   )
 
-  // Decay trauma & blend subtle speed/boost/offroad rumble
+  // Decay trauma & blend subtle speed/boost/offroad rumble (scaled by user Camera Shake setting)
+  const userSettings = getUserSettingsSnapshot()
   state.trauma = Math.max(0, state.trauma - dt * 2.1)
   const offroadRumble = activeSurface === 'offroad' && speedNorm > 0.25
     ? 0.27 * Math.min(1, speedNorm)
@@ -145,7 +147,7 @@ export function updateArcadeFollowCamera(params: FollowCameraStepParams): number
   const boostRumble = isBoosting ? 0.26 : 0
   const highSpeedRumble = speedNorm > 0.85 ? (speedNorm - 0.85) * 0.14 : 0
   const totalTrauma = Math.min(1, Math.max(state.trauma, offroadRumble, boostRumble, highSpeedRumble))
-  const shakeAmt = totalTrauma * totalTrauma
+  const shakeAmt = totalTrauma * totalTrauma * userSettings.cameraShake
 
   if (!state.initialized) {
     state.currentPos.copy(scratchSafePos)
@@ -193,8 +195,9 @@ export function updateArcadeFollowCamera(params: FollowCameraStepParams): number
   const shakeRoll = shakeAmt > 0.001 ? Math.sin(shakeClock * 61.3 + shakePhaseOffset) * shakeAmt * 0.03 : 0
   camera.rotateZ(state.roll + shakeRoll)
 
-  // Dynamic speed & boost FOV
-  const targetFov = baseFov + Math.min(1, speedNorm) * 11 + (isBoosting ? 12.5 : 0) + (driftDir !== 0 ? 2.5 : 0)
+  // Dynamic speed & boost FOV (with optional +10° Wide FOV user preset)
+  const fovBonus = userSettings.cameraFov === 'wide' ? 10 : 0
+  const targetFov = baseFov + fovBonus + Math.min(1, speedNorm) * 11 + (isBoosting ? 12.5 : 0) + (driftDir !== 0 ? 2.5 : 0)
   const fovRate = targetFov > state.fov ? 10 : 5.5
   state.fov += (targetFov - state.fov) * (1 - Math.exp(-fovRate * dt))
   if (camera instanceof THREE.PerspectiveCamera) {
