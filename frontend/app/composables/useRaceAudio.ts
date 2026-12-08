@@ -435,6 +435,17 @@ export function useRaceAudio() {
     playTone(480, 150, 0.24, 'sine', 0.14, 0.24)
   }
 
+  /** Stadium DJ airhorn blast for live spectator cheering! */
+  const playAirhorn = () => {
+    if (isMuted.value) return
+    const freqs = [466.16, 587.33, 698.46, 932.33]
+    for (const f of freqs) {
+      playTone(f * 0.96, f, 0.14, 'sawtooth', 0.08, 0)
+      playTone(f * 0.97, f, 0.14, 'sawtooth', 0.08, 0.16)
+      playTone(f * 0.98, f * 1.01, 0.42, 'sawtooth', 0.09, 0.32)
+    }
+  }
+
   const dispose = () => {
     try {
       engineOsc1?.stop()
@@ -484,6 +495,7 @@ export function useRaceAudio() {
     playRammbockSmash,
     playVrTeleport,
     playFantaDrop,
-    playFantaSlip
+    playFantaSlip,
+    playAirhorn
   }
 }

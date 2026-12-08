@@ -7,18 +7,21 @@ A 3D multiplayer arcade kart racing party game built with **Nuxt 4**, **Three.js
 ## Features
 
 - **3D Campus Duisburg Secret Vault Intro** — Nighttime Campus Duisburg flyover (`Gebäude LE`, hexagonal `Universitätsbibliothek`, `Gesellschaftswissenschaften`, `Heizkraftwerk` smokestack & `Duisburger Stadtwald`) with twin hydraulic blast doors, a 6-digit PIN-locked Armored Vault Safe, and a 132-unit hyperspace warp tunnel.
-- **Online Multiplayer Parties** — Real-time WebSocket lobbies (`server/utils/gameRooms.ts`), host track selection, synchronized 3-2-1-GO countdowns, live remote kart interpolation, spectator waiting room for mid-race joiners, and persistent global championship & per-track time leaderboards.
-- **2–4 Player Local Splitscreen (Couch Co-Op)** — True single-canvas WebGL scissor splitscreen inside one shared Rapier physics world:
+- **Online Multiplayer Parties, Online Splitscreen & Lobby Chat** — Real-time WebSocket lobbies (`server/utils/gameRooms.ts`), host track selection, synchronized 3-2-1-GO countdowns, live remote kart interpolation, **real-time Lobby Chat**, and **Online Couch Guests** (add up to 4 local players on the same computer to race in splitscreen inside any online party!).
+- **Live 3D Spectator / Watch Mode** — Joining a running online race drops you into an interactive 3D TV Broadcast with driver switching (click standings, `← / →`, `1–9`, or **Auto-TV Director**), 3 camera angles (**Chase TV**, **Heli Drone**, **Face Cam**), live spline minimap + event feed, toggleable Lobby Chat & Garage drawers, and live **Crowd Hype Reactions** (`📣 AIRHORN`, `🔥`, `😂`, `😱`, `🎉`) with floating bubbles and broadcast alerts.
+- **2–4 Player Local Splitscreen (Couch Co-Op)** — True single-canvas WebGL scissor splitscreen inside one shared Rapier physics world (both offline Couch Cup and online party races):
   - **2 Players**: Top/Bottom or Side-by-Side split.
   - **3 Players**: 2×2 grid with a Live Standings & Race Clock monitor in the 4th quadrant.
   - **4 Players**: Classic 2×2 quad splitscreen.
-  - Mix and match **WASD**, **Arrow Keys**, and **up to 4 connected controllers** in any combination, with a persistent **Couch Cup** scoreboard across races.
-- **Campus Chaos Item Roster (Online & Local Splitscreen)** — Position-weighted item boxes with 5 chaotic items:
+  - Mix and match **WASD**, **Arrow Keys**, and **up to 4 connected controllers** in any combination, with a persistent **Couch Cup** scoreboard across offline races.
+- **Campus Chaos Item Roster (Online & Local Splitscreen)** — Position-weighted prismatic Campus Item Boxes with 6 chaotic items:
   - **Espresso-Boost**: Instant turbo speed burst.
   - **Klausuren-Stapel**: Slaps tilted, stamped German exam sheets with editable funny quotes across the victim's screen and briefly slows them down.
   - **Overhead-Projektor**: Floats a classic classroom overhead projector into every rival's viewport and blinds them with 400W halogen light for a few seconds.
-  - **Drehstuhl-Rammbock**: Activates a spinning 3D energy shield around your kart — colliding with rivals blasts them sideways with huge knockback.
-  - **VR-Teleport**: Fires a 3D parabolic cyan VR teleportation arc with glowing ground target rings and swaps places (position + lap/checkpoint progress) with 1st place (or with last place if you're already 1st!).
+  - **Drehstuhl-Rammbock**: Activates a spinning 3D energy shield around your kart — colliding with rivals blasts them sideways with huge knockback and smashes Fanta bottles cleanly.
+  - **VR-Teleport**: Fires a 3D parabolic cyan VR teleportation arc with glowing ground target rings and swaps places (position + lap/checkpoint progress) with 1st place (or with last place if you're already 1st; when solo, safely teleports to your current checkpoint).
+  - **Fanta-Flasche**: Drops a bright German-yellow 3D PET Fanta bottle behind your kart — rivals who hit it spin out 720°!
+- **Spline-Based Live Minimap** — Smooth Catmull-Rom spline track radar built from ordered checkpoints, showing live avatar-colored markers for all racers and Ghost karts.
 - **Overtake Trash-Talk & Live Event Feed** — Automatically detects overtakes (online & local splitscreen), triggers character voice clips, and posts live commentary + item alerts in a lower-center viewer ticker. All quotes & messages live in one editable JSON file (`frontend/app/data/raceText.json`).
 - **Mario Kart Difficulty Scaling (`50cc`, `100cc`, `200cc`) & Mirrored Mode** — Selectable per online lobby or local splitscreen match; Mirrored Mode flips the 3D track horizontally and inverts steering cleanly while keeping HUD text crisp.
 - **Ghost Racer (Solo Record Replays)** — Automatically records completed runs per track, engine class, and mirror setting into `frontend/server/data/ghosts/`, and spawns a translucent holographic 3D Ghost Kart of the #1 record (or chosen top run) when playing solo.

@@ -7,6 +7,7 @@ import {
 import type { AvatarSelection } from '../../app/types/avatar'
 import { pointsForPosition } from '../../app/types/race'
 import type {
+  LobbyChatMessage,
   PlayerStatus,
   RaceInfo,
   RaceProgress,
@@ -15,7 +16,8 @@ import type {
   RaceStatus,
   RoomPhase,
   RoomPlayerInfo,
-  RoomSnapshot
+  RoomSnapshot,
+  SpectatorReactionPayload
 } from '../../app/types/race'
 import { createDefaultCourse } from '../../app/types/course'
 import type { CourseData } from '../../app/types/course'
@@ -24,7 +26,7 @@ import {
   getProjectorCaptions,
   sanitizeSpeedClass
 } from '../../app/types/items'
-import type { ItemId, RaceSpeedClass } from '../../app/types/items'
+import type { ItemId, RaceSpeedClass, TrackHazardEntry } from '../../app/types/items'
 import { getStoredCourse } from './courseStorage'
 import { recordRaceOnLeaderboard, readLeaderboard } from './leaderboardStorage'
 import { isCookieHeaderUnlocked } from './authGate'
@@ -57,6 +59,7 @@ export interface CarTransformState {
 
 export interface RoomPlayer {
   id: string
+  ownerPeerId: string
   name: string
   color: string
   kartId: string
@@ -78,6 +81,7 @@ interface ActiveRaceState {
   startAtEpochMs: number | null
   participants: string[]
   finishOrder: string[]
+  hazards: TrackHazardEntry[]
   endDeadlineEpochMs: number | null
   loadTimer: ReturnType<typeof setTimeout> | null
   endTimer: ReturnType<typeof setTimeout> | null
@@ -93,6 +97,7 @@ export interface GameSession {
   mirrored: boolean
   createdAt: number
   players: Map<string, RoomPlayer>
+  chatMessages: LobbyChatMessage[]
   race: ActiveRaceState | null
   lastResults: RaceResults | null
 }
@@ -184,6 +189,7 @@ function createInitialTransform(
 function toPlayerInfo(p: RoomPlayer): RoomPlayerInfo {
   return {
     id: p.id,
+    ownerPeerId: p.ownerPeerId,
     name: p.name,
     color: p.color,
     kartId: p.kartId,
@@ -272,14 +278,48 @@ function broadcastToAll(data: unknown) {
   }
 }
 
+function getPeerForPlayer(session: GameSession, playerId: string): Peer | undefined {
+  const player = session.players.get(playerId)
+  if (!player) return undefined
+  return connectedPeers.get(player.ownerPeerId)
+}
+
+function resolveOwnedPlayer(
+  peerId: string,
+  session: GameSession,
+  requestedPlayerId?: unknown
+): RoomPlayer | undefined {
+  if (typeof requestedPlayerId === 'string' && requestedPlayerId) {
+    const candidate = session.players.get(requestedPlayerId)
+    if (candidate && candidate.ownerPeerId === peerId) {
+      return candidate
+    }
+  }
+  return session.players.get(peerId)
+}
+
+function pushChatMessage(session: GameSession, msg: LobbyChatMessage) {
+  session.chatMessages.push(msg)
+  if (session.chatMessages.length > 60) {
+    session.chatMessages.splice(0, session.chatMessages.length - 60)
+  }
+  broadcastToSession(session.id, {
+    type: 'chat_message',
+    message: msg
+  })
+}
+
 function broadcastToSession(sessionId: string, data: unknown, excludePeerId?: string) {
   const session = sessions.get(sessionId)
   if (!session) return
 
   const raw = JSON.stringify(data)
-  for (const playerId of session.players.keys()) {
-    if (playerId === excludePeerId) continue
-    const peer = connectedPeers.get(playerId)
+  const sentPeers = new Set<string>()
+  for (const player of session.players.values()) {
+    const ownerId = player.ownerPeerId
+    if (ownerId === excludePeerId || sentPeers.has(ownerId)) continue
+    sentPeers.add(ownerId)
+    const peer = connectedPeers.get(ownerId)
     if (peer) {
       try {
         peer.send(raw)
@@ -469,10 +509,19 @@ function removePeerFromCurrentSession(peerId: string): boolean {
   const session = sessions.get(sessionId)
   if (!session) return false
 
-  session.players.delete(peerId)
+  const removedIds: string[] = []
+  for (const [pid, p] of session.players.entries()) {
+    if (p.ownerPeerId === peerId || pid === peerId) {
+      removedIds.push(pid)
+    }
+  }
+  for (const pid of removedIds) {
+    session.players.delete(pid)
+  }
 
   if (session.race) {
-    session.race.participants = session.race.participants.filter(id => id !== peerId)
+    const removedSet = new Set(removedIds)
+    session.race.participants = session.race.participants.filter(id => !removedSet.has(id))
   }
 
   if (session.players.size === 0) {
@@ -481,20 +530,22 @@ function removePeerFromCurrentSession(peerId: string): boolean {
     return true
   }
 
-  // Reassign host if the host left
+  // Reassign host to the next remaining owning peer if the host left
   if (session.hostId === peerId) {
-    const nextHost = session.players.keys().next().value
-    if (nextHost) {
-      session.hostId = nextHost
+    const firstRemaining = session.players.values().next().value
+    if (firstRemaining) {
+      session.hostId = firstRemaining.ownerPeerId
     }
   }
 
-  broadcastToSession(sessionId, {
-    type: 'player_left',
-    id: peerId,
-    hostId: session.hostId,
-    room: buildRoomSnapshot(session)
-  })
+  for (const removedId of removedIds) {
+    broadcastToSession(sessionId, {
+      type: 'player_left',
+      id: removedId,
+      hostId: session.hostId,
+      room: buildRoomSnapshot(session)
+    })
+  }
 
   if (session.phase === 'racing') {
     checkAllLoaded(session)
@@ -523,12 +574,13 @@ function joinPeerToSession(
   const assignedName = opts.playerName?.trim() || `Racer-${peer.id.slice(0, 4)}`
   const assignedKart = opts.kartId?.trim() || DEFAULT_KART_ID
 
-  // If a race is currently running, the joining player enters the waiting screen until next round
+  // If a race is currently running, the joining player enters live spectator mode until next round
   const isRaceRunning = session.phase === 'racing'
   const status: PlayerStatus = isRaceRunning ? 'waiting' : 'lobby'
 
   const roomPlayer: RoomPlayer = {
     id: peer.id,
+    ownerPeerId: peer.id,
     name: assignedName,
     color: assignedColor,
     kartId: assignedKart,
@@ -554,6 +606,8 @@ function joinPeerToSession(
     playerId: peer.id,
     player: roomPlayer,
     players: Array.from(session.players.values()),
+    chatMessages: session.chatMessages,
+    hazards: session.race?.hazards ?? [],
     room: roomSnapshot
   })
 
@@ -616,6 +670,7 @@ async function startSessionRace(session: GameSession, overrideCourseId?: string)
     startAtEpochMs: null,
     participants,
     finishOrder: [],
+    hazards: [],
     endDeadlineEpochMs: null,
     loadTimer: setTimeout(() => {
       beginRaceCountdown(session)
@@ -699,6 +754,7 @@ export const gameWebSocketHooks = {
         mirrored,
         createdAt: Date.now(),
         players: new Map(),
+        chatMessages: [],
         race: null,
         lastResults: null
       }
@@ -745,8 +801,136 @@ export const gameWebSocketHooks = {
     const sessionId = peerSessionMap.get(peer.id)
     if (!sessionId) return
     const session = sessions.get(sessionId)
-    const player = session?.players.get(peer.id)
-    if (!session || !player) return
+    const primaryPlayer = session?.players.get(peer.id)
+    if (!session || !primaryPlayer) return
+
+    // Resolve which player on this computer triggered the message (primary or local splitscreen guest)
+    const player = resolveOwnedPlayer(peer.id, session, data.payload?.playerId) ?? primaryPlayer
+
+    if (data.type === 'send_chat' && data.payload) {
+      const rawText = typeof data.payload.text === 'string' ? data.payload.text.trim() : ''
+      if (!rawText) return
+      const text = rawText.slice(0, 240)
+      pushChatMessage(session, {
+        id: `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        senderId: primaryPlayer.id,
+        senderName: primaryPlayer.name,
+        faceId: primaryPlayer.avatar.faceId,
+        color: primaryPlayer.color,
+        text,
+        timestamp: Date.now()
+      })
+      return
+    }
+
+    if (data.type === 'spectator_reaction' && data.payload) {
+      if (session.phase !== 'racing') return
+      const emoji = typeof data.payload.emoji === 'string' ? data.payload.emoji.slice(0, 8) : '🔥'
+      const label = typeof data.payload.label === 'string' ? data.payload.label.slice(0, 24) : 'HYPE!'
+      const targetName = typeof data.payload.targetName === 'string'
+        ? data.payload.targetName.trim().slice(0, 28)
+        : undefined
+
+      const reaction: SpectatorReactionPayload = {
+        id: `react-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        senderId: primaryPlayer.id,
+        senderName: primaryPlayer.name,
+        faceId: primaryPlayer.avatar.faceId,
+        emoji,
+        label,
+        targetName,
+        timestamp: Date.now()
+      }
+
+      broadcastToSession(session.id, {
+        type: 'spectator_reaction',
+        reaction
+      })
+
+      broadcastToSession(session.id, {
+        type: 'race_event',
+        event: {
+          id: reaction.id,
+          text: targetName
+            ? `${emoji} ${primaryPlayer.name}: „${label}“ für ${targetName}!`
+            : `${emoji} ${primaryPlayer.name} (Live-Zuschauer): ${label}`,
+          badge: 'LIVE CROWD',
+          icon: 'i-lucide-megaphone',
+          accent: 'cyan',
+          faceId: primaryPlayer.avatar.faceId,
+          createdAt: Date.now()
+        }
+      })
+      return
+    }
+
+    if (data.type === 'add_local_guest' && data.payload) {
+      if (session.phase !== 'lobby') return
+      const ownedCount = Array.from(session.players.values()).filter(p => p.ownerPeerId === peer.id).length
+      if (ownedCount >= 4) return
+
+      const guestId = `${peer.id}:g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 4)}`
+      const avatar = sanitizeAvatarSelection(data.payload.avatar ?? DEFAULT_AVATAR)
+      const suitCombo = getSuitCombo(avatar.suitComboId)
+      const assignedColor = typeof data.payload.color === 'string' && data.payload.color.trim()
+        ? data.payload.color.trim()
+        : suitCombo.suit1 || '#00e5ff'
+      const assignedName = typeof data.payload.playerName === 'string' && data.payload.playerName.trim()
+        ? data.payload.playerName.trim().slice(0, 24)
+        : `Player ${ownedCount + 1}`
+      const assignedKart = typeof data.payload.kartId === 'string' && data.payload.kartId.trim()
+        ? data.payload.kartId.trim()
+        : DEFAULT_KART_ID
+
+      const guestPlayer: RoomPlayer = {
+        id: guestId,
+        ownerPeerId: peer.id,
+        name: assignedName,
+        color: assignedColor,
+        kartId: assignedKart,
+        avatar,
+        status: 'lobby',
+        state: createInitialTransform(session.players.size),
+        joinedAt: Date.now(),
+        race: null
+      }
+
+      session.players.set(guestId, guestPlayer)
+      const roomSnapshot = buildRoomSnapshot(session)
+
+      broadcastToSession(session.id, {
+        type: 'player_joined',
+        id: guestId,
+        player: guestPlayer,
+        room: roomSnapshot
+      })
+      broadcastToAll({
+        type: 'sessions_list',
+        sessions: getSessionsSummary()
+      })
+      return
+    }
+
+    if (data.type === 'remove_local_guest' && data.payload) {
+      if (session.phase !== 'lobby') return
+      const guestId = typeof data.payload.playerId === 'string' ? data.payload.playerId : ''
+      if (!guestId || guestId === peer.id) return
+      const target = session.players.get(guestId)
+      if (!target || target.ownerPeerId !== peer.id) return
+
+      session.players.delete(guestId)
+      broadcastToSession(session.id, {
+        type: 'player_left',
+        id: guestId,
+        hostId: session.hostId,
+        room: buildRoomSnapshot(session)
+      })
+      broadcastToAll({
+        type: 'sessions_list',
+        sessions: getSessionsSummary()
+      })
+      return
+    }
 
     if (data.type === 'update_profile' && data.payload) {
       if (typeof data.payload.playerName === 'string' && data.payload.playerName.trim()) {
@@ -810,8 +994,12 @@ export const gameWebSocketHooks = {
     }
 
     if (data.type === 'player_loaded') {
-      if (session.phase !== 'racing' || !session.race || !player.race) return
-      player.race.loaded = true
+      if (session.phase !== 'racing' || !session.race) return
+      for (const p of session.players.values()) {
+        if (p.ownerPeerId === peer.id && p.race) {
+          p.race.loaded = true
+        }
+      }
       broadcastRoomState(session)
       checkAllLoaded(session)
       return
@@ -858,8 +1046,8 @@ export const gameWebSocketHooks = {
         }
       }
 
-      if (!session.race.finishOrder.includes(peer.id)) {
-        session.race.finishOrder.push(peer.id)
+      if (!session.race.finishOrder.includes(player.id)) {
+        session.race.finishOrder.push(player.id)
       }
 
       // Start post-first-finisher countdown if other racers are still driving
@@ -905,6 +1093,9 @@ export const gameWebSocketHooks = {
       if (session.phase !== 'racing') return
       const hazardId = typeof data.payload.hazardId === 'string' ? data.payload.hazardId : ''
       if (!hazardId) return
+      if (session.race) {
+        session.race.hazards = session.race.hazards.filter(h => h.id !== hazardId)
+      }
       broadcastToSession(session.id, {
         type: 'hazard_removed',
         hazardId
@@ -922,7 +1113,7 @@ export const gameWebSocketHooks = {
       const impulseY = Math.max(0, Math.min(18, Number(data.payload.impulseY) || 5))
       const impulseZ = Math.max(-45, Math.min(45, Number(data.payload.impulseZ) || 0))
 
-      const targetPeer = connectedPeers.get(target.id)
+      const targetPeer = getPeerForPlayer(session, target.id)
       if (targetPeer) {
         sendJson(targetPeer, {
           type: 'item_effect',
@@ -967,6 +1158,7 @@ export const gameWebSocketHooks = {
       if (item === 'overhead_projector') {
         const captions = getProjectorCaptions()
         const caption = captions[Math.floor(Math.random() * captions.length)] || 'BLINDED BY LIGHT!'
+        // Broadcast to all peers (each client blinds every local player whose id !== attackerId!)
         broadcastToSession(
           session.id,
           {
@@ -976,8 +1168,7 @@ export const gameWebSocketHooks = {
             attackerName: player.name,
             caption,
             durationSec: 3.4
-          },
-          player.id
+          }
         )
         broadcastToSession(session.id, {
           type: 'race_event',
@@ -1007,7 +1198,7 @@ export const gameWebSocketHooks = {
         }
 
         if (victim) {
-          const victimPeer = connectedPeers.get(victim.id)
+          const victimPeer = getPeerForPlayer(session, victim.id)
           if (victimPeer) {
             sendJson(victimPeer, {
               type: 'item_effect',
@@ -1066,17 +1257,21 @@ export const gameWebSocketHooks = {
 
       if (item === 'fanta_bottle') {
         const rawPos = Array.isArray(data.payload.pos) ? data.payload.pos : [player.state.x, player.state.y, player.state.z]
-        const hazard = {
+        const hazard: TrackHazardEntry = {
           id: typeof data.payload.hazardId === 'string'
             ? data.payload.hazardId
             : `fanta-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-          kind: 'fanta_bottle' as const,
+          kind: 'fanta_bottle',
           ownerId: player.id,
           ownerName: player.name,
           ownerFaceId: player.avatar.faceId,
-          pos: [Number(rawPos[0]) || 0, Number(rawPos[1]) || 0, Number(rawPos[2]) || 0] as [number, number, number],
+          pos: [Number(rawPos[0]) || 0, Number(rawPos[1]) || 0, Number(rawPos[2]) || 0],
           rotY: Number(data.payload.rotY) || 0,
           createdAtMs: Date.now()
+        }
+        session.race.hazards.push(hazard)
+        if (session.race.hazards.length > 14) {
+          session.race.hazards.shift()
         }
         broadcastToSession(session.id, {
           type: 'hazard_spawned',
@@ -1204,7 +1399,7 @@ export const gameWebSocketHooks = {
         sessionId,
         {
           type: 'peer_moved',
-          id: peer.id,
+          id: player.id,
           payload: player.state
         },
         peer.id

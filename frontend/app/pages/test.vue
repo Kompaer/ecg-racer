@@ -23,6 +23,11 @@ import { loadAndPreloadRaceAssets } from '~/utils/raceAssetLoader'
 import CourseEditorCoursePlaytest from '~/components/CourseEditor/CoursePlaytest.client.vue'
 import type { PlaytestHudState } from '~/components/CourseEditor/CoursePlaytest.client.vue'
 import LocalSplitscreenPlaytest from '~/components/CourseEditor/LocalSplitscreenPlaytest.client.vue'
+import type {
+  LocalPlayerConfig,
+  LocalPlayerHudState
+} from '~/components/CourseEditor/LocalSplitscreenPlaytest.client.vue'
+import type { ControlBinding } from '~/composables/useCarControls'
 import DriverCheckInModal from '~/components/Menu/DriverCheckInModal.client.vue'
 import ShowroomStage from '~/components/Menu/ShowroomStage.client.vue'
 import LeaderboardPanel from '~/components/Menu/LeaderboardPanel.client.vue'
@@ -37,16 +42,22 @@ import {
   AVATAR_FACES,
   AVATAR_MODEL_URL,
   SUIT_COLOR_COMBOS,
-  getAvatarFace
+  getAvatarFace,
+  getSuitCombo
 } from '~/types/avatar'
-import type { FaceSoundEvent } from '~/types/avatar'
+import type { AvatarSelection, FaceSoundEvent } from '~/types/avatar'
 import { DEFAULT_KART_ID, createDefaultOfficeChairCar } from '~/types/car'
 import type { CarData } from '~/types/car'
 import type { CourseData } from '~/types/course'
 import { formatRaceTime } from '~/types/race'
-import type { RaceResults } from '~/types/race'
+import type { RaceResults, SpectatorReactionPayload } from '~/types/race'
 import { formatRaceEventMessage } from '~/types/items'
-import type { RaceFeedEvent, RaceSpeedClass } from '~/types/items'
+import type {
+  RaceFeedEvent,
+  RaceSpeedClass,
+  TrackHazardEntry,
+  VrTeleportBeamEffect
+} from '~/types/items'
 import type { GhostFrame, GhostRecording, GhostSummary } from '~/types/ghost'
 import { preloadAssets } from '~/utils/gltfCache'
 
@@ -76,6 +87,12 @@ const panelAnimRef = ref<HTMLElement | null>(null)
 const nameInputRef = ref<HTMLInputElement | null>(null)
 const showroomRef = ref<InstanceType<typeof ShowroomStage> | null>(null)
 const onlinePlaytestRef = ref<InstanceType<typeof CourseEditorCoursePlaytest> | null>(null)
+const onlineSplitscreenPlaytestRef = ref<InstanceType<typeof LocalSplitscreenPlaytest> | null>(null)
+const onlineSplitHuds = ref<LocalPlayerHudState[]>([])
+const onlineLocalBindings = ref<Record<string, Exclude<ControlBinding, 'all'>>>({})
+const spectatorHazards = ref<TrackHazardEntry[]>([])
+const spectatorVrBeams = ref<VrTeleportBeamEffect[]>([])
+const lastSpectatorReaction = ref<SpectatorReactionPayload | null>(null)
 
 const homeTab = ref<HomeTab>('play')
 const lastTabDir = ref<-1 | 1>(1)
@@ -123,7 +140,7 @@ const raceHud = ref<PlaytestHudState>({
 const { lockVault } = useVaultAuth()
 const gameMusic = useGameMusic()
 const { playFaceSound } = useFaceSounds()
-const { playCountdown, playUiMove, playUiSelect, playUiTab, playUiBack } = useRaceAudio()
+const { playCountdown, playAirhorn, playUiMove, playUiSelect, playUiTab, playUiBack } = useRaceAudio()
 const { isTouchDevice, showTouchControls, toggleTouchControls } = useTouchControls()
 
 const {
@@ -152,7 +169,10 @@ const {
   roomPhase,
   myRoomPlayer,
   localPlayer,
+  localOwnedPlayers,
   remotePlayers,
+  chatMessages,
+  initialHazards,
   leaderboard,
   countdownRemainingMs,
   raceEndRemainingMs,
@@ -163,6 +183,10 @@ const {
   createSession,
   joinSession,
   leaveSession,
+  addLocalGuest,
+  removeLocalGuest,
+  sendChatMessage,
+  sendSpectatorReaction,
   updateProfile,
   selectCourse,
   selectRaceSettings,
@@ -180,23 +204,111 @@ const {
   onVrTeleportSwap,
   onRaceEvent,
   onHazardSpawned,
-  onHazardRemoved
+  onHazardRemoved,
+  onSpectatorReaction
 } = useMultiplayerSession()
+
+const ONLINE_SLOT_BADGE_COLORS = ['#ffd60a', '#00e5ff', '#ff2e63', '#4ade80'] as const
+const ONLINE_BINDING_ORDER: Array<Exclude<ControlBinding, 'all'>> = [
+  'kb_wasd',
+  'kb_arrows',
+  'gamepad_0',
+  'gamepad_1',
+  'gamepad_2',
+  'gamepad_3'
+]
+
+watch(
+  localOwnedPlayers,
+  (owned) => {
+    const next = { ...onlineLocalBindings.value }
+    const activeIds = new Set(owned.map(p => p.id))
+    let changed = false
+    for (const key of Object.keys(next)) {
+      if (!activeIds.has(key)) {
+        delete next[key]
+        changed = true
+      }
+    }
+    const used = new Set(Object.values(next))
+    for (const p of owned) {
+      if (!next[p.id]) {
+        const picked = ONLINE_BINDING_ORDER.find(b => !used.has(b)) ?? 'gamepad_0'
+        next[p.id] = picked
+        used.add(picked)
+        changed = true
+      }
+    }
+    if (changed) {
+      onlineLocalBindings.value = next
+    }
+  },
+  { immediate: true }
+)
+
+watch(
+  initialHazards,
+  (list) => {
+    spectatorHazards.value = [...list]
+  },
+  { immediate: true }
+)
 
 const stopItemEffect = onItemEffect((eff) => {
   onlinePlaytestRef.value?.applyIncomingItemEffect(eff)
+  onlineSplitscreenPlaytestRef.value?.applyIncomingItemEffect(eff)
 })
 const stopVrSwap = onVrTeleportSwap((swap) => {
   onlinePlaytestRef.value?.applyVrTeleportSwap(swap)
+  onlineSplitscreenPlaytestRef.value?.applyVrTeleportSwap(swap)
+
+  // Also show the 3D cyan teleport beam arc in live Spectator / Watch Mode!
+  if (myRoomPlayer.value?.status === 'waiting') {
+    const beamId = swap.beamId || `spec-vr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
+    spectatorVrBeams.value = [
+      ...spectatorVrBeams.value,
+      {
+        id: beamId,
+        from: swap.fromPos,
+        to: swap.toPos,
+        createdAtMs: performance.now(),
+        durationMs: 1450
+      }
+    ]
+    window.setTimeout(() => {
+      spectatorVrBeams.value = spectatorVrBeams.value.filter(b => b.id !== beamId)
+    }, 1550)
+  }
 })
 const stopRaceEvent = onRaceEvent((ev) => {
   pushRaceEvent(ev)
 })
 const stopHazardSpawn = onHazardSpawned((hazard) => {
   onlinePlaytestRef.value?.spawnTrackHazard(hazard)
+  onlineSplitscreenPlaytestRef.value?.spawnTrackHazard(hazard)
+  if (!spectatorHazards.value.some(h => h.id === hazard.id)) {
+    spectatorHazards.value = [...spectatorHazards.value.slice(-13), hazard]
+  }
 })
 const stopHazardRemove = onHazardRemoved((hazardId) => {
   onlinePlaytestRef.value?.removeTrackHazard(hazardId)
+  onlineSplitscreenPlaytestRef.value?.removeTrackHazard(hazardId)
+  spectatorHazards.value = spectatorHazards.value.filter(h => h.id !== hazardId)
+})
+const stopSpectatorReaction = onSpectatorReaction((reaction) => {
+  lastSpectatorReaction.value = reaction
+  if (reaction.emoji === '📣') {
+    playAirhorn()
+  }
+  const targetSuffix = reaction.targetName ? ` (${reaction.targetName})` : ''
+  pushRaceEvent({
+    id: reaction.id,
+    text: `${reaction.emoji} ${reaction.senderName}: ${reaction.label}${targetSuffix}`,
+    badge: 'CROWD',
+    icon: 'i-lucide-megaphone',
+    accent: 'yellow',
+    faceId: reaction.faceId
+  })
 })
 
 onUnmounted(() => {
@@ -205,6 +317,7 @@ onUnmounted(() => {
   stopRaceEvent()
   stopHazardSpawn()
   stopHazardRemove()
+  stopSpectatorReaction()
 })
 
 const ensureCarLoaded = async (kartId: string): Promise<CarData> => {
@@ -282,6 +395,92 @@ const isInActiveRace = computed(() => {
   )
 })
 
+const onlineSplitPlayers = computed<LocalPlayerConfig[]>(() => {
+  return localOwnedPlayers.value.map((p, idx) => ({
+    id: p.id,
+    slotIndex: idx,
+    name: p.name,
+    kartId: p.kartId || DEFAULT_KART_ID,
+    avatar: {
+      faceId: p.avatar?.faceId || AVATAR_FACES[0]!.id,
+      suitComboId: p.avatar?.suitComboId || SUIT_COLOR_COMBOS[0]!.id
+    },
+    binding: onlineLocalBindings.value[p.id] ?? ONLINE_BINDING_ORDER[idx] ?? 'gamepad_0',
+    badgeColor: ONLINE_SLOT_BADGE_COLORS[idx % ONLINE_SLOT_BADGE_COLORS.length]!
+  }))
+})
+
+const onlineGridIndicesByPlayerId = computed<Record<string, number>>(() => {
+  const map: Record<string, number> = {}
+  const participants = room.value?.race?.participants ?? []
+  participants.forEach((pid, idx) => {
+    map[pid] = idx
+  })
+  for (const p of localOwnedPlayers.value) {
+    if (typeof p.race?.gridIndex === 'number') {
+      map[p.id] = p.race.gridIndex
+    }
+  }
+  return map
+})
+
+const isOnlineSplitscreenRace = computed(() => {
+  return isInActiveRace.value && onlineSplitPlayers.value.length > 1
+})
+
+const handleAddOnlineLocalGuest = () => {
+  if (!currentSessionId.value || localOwnedPlayers.value.length >= 4) return
+  const usedNames = (room.value?.players ?? []).map(p => p.name)
+  const usedFaces = new Set(localOwnedPlayers.value.map(p => p.avatar?.faceId))
+  const usedSuits = new Set(localOwnedPlayers.value.map(p => p.avatar?.suitComboId))
+  const face = AVATAR_FACES.find(f => !usedFaces.has(f.id))
+    ?? AVATAR_FACES[localOwnedPlayers.value.length % AVATAR_FACES.length]!
+  const suit = SUIT_COLOR_COMBOS.find(s => !usedSuits.has(s.id))
+    ?? SUIT_COLOR_COMBOS[localOwnedPlayers.value.length % SUIT_COLOR_COMBOS.length]!
+  playUiSelect()
+  playFaceSound(face.id, 'select')
+  addLocalGuest({
+    playerName: pickRandomFunName(usedNames),
+    kartId: selectedKartId.value || DEFAULT_KART_ID,
+    avatar: { faceId: face.id, suitComboId: suit.id },
+    color: suit.suit1
+  })
+}
+
+const handleRemoveOnlineLocalGuest = (playerId: string) => {
+  playUiBack()
+  removeLocalGuest(playerId)
+}
+
+const handleUpdateOnlineLocalGuest = (payload: {
+  playerId: string
+  playerName?: string
+  kartId?: string
+  avatar?: AvatarSelection
+}) => {
+  if (payload.avatar?.faceId) {
+    playFaceSound(payload.avatar.faceId, 'select')
+  }
+  updateProfile({
+    playerId: payload.playerId,
+    playerName: payload.playerName,
+    kartId: payload.kartId,
+    avatar: payload.avatar,
+    color: payload.avatar ? getSuitCombo(payload.avatar.suitComboId).suit1 : undefined
+  })
+}
+
+const handleSetOnlineLocalBinding = (payload: {
+  playerId: string
+  binding: Exclude<ControlBinding, 'all'>
+}) => {
+  playUiSelect()
+  onlineLocalBindings.value = {
+    ...onlineLocalBindings.value,
+    [payload.playerId]: payload.binding
+  }
+}
+
 const desiredMusicMode = computed(() => {
   if (ceremonyResults.value) return 'finish' as const
   if (localRaceActive.value) {
@@ -290,8 +489,14 @@ const desiredMusicMode = computed(() => {
   if (!currentSessionId.value) return 'menu' as const
   if (roomPhase.value === 'lobby') return 'lobby' as const
   if (isInActiveRace.value) {
-    if (raceHud.value.finished) return 'finish' as const
+    const allFinished = isOnlineSplitscreenRace.value
+      ? onlineSplitHuds.value.length > 0 && onlineSplitHuds.value.every(h => h.finished)
+      : raceHud.value.finished
+    if (allFinished) return 'finish' as const
     if ((countdownRemainingMs.value ?? 0) > 0) return 'countdown' as const
+    return 'race' as const
+  }
+  if (roomPhase.value === 'racing' && myRoomPlayer.value?.status === 'waiting') {
     return 'race' as const
   }
   return 'lobby' as const
@@ -333,7 +538,7 @@ const cycleHomeTab = (delta: number) => {
 
 const { isGamepadConnected, gamepadName, activeInputMode } = useGamepadMenuNav({
   enabled: () =>
-    !isInActiveRace.value
+    roomPhase.value !== 'racing'
     && !localRaceActive.value
     && !ceremonyResults.value
     && !showNameCheckIn.value,
@@ -683,6 +888,9 @@ watch([isInActiveRace, currentSessionId], ([racing, sessionId], [, prevSessionId
   if (localRaceActive.value) return
   if (racing || (prevSessionId && !sessionId)) {
     ceremonyResults.value = null
+    onlineSplitHuds.value = []
+    spectatorVrBeams.value = []
+    lastSpectatorReaction.value = null
     clearRaceEvents()
   }
 })
@@ -991,37 +1199,36 @@ const waitingRacersStandings = computed(() => {
           :race-events="raceEvents"
           @restart="clearRaceEvents(); restartLocalSplitscreenRace()"
           @exit="exitLocalSplitscreenRace"
-        />
-
-        <div
-          class="h-full w-full"
-          :class="localMirrored ? '-scale-x-100' : ''"
         >
-          <ClientOnly>
-            <TresCanvas
-              :key="localRaceId"
-              shadows
-              window-size
-            >
-              <Suspense>
-                <LocalSplitscreenPlaytest
-                  :course="loadedCourseData"
-                  :players="localPlayers"
-                  :cars-by-id="carsById"
-                  :can-drive="localCanDrive"
-                  :split-layout2-p="localSplitLayout2P"
-                  :speed-class="localSpeedClass"
-                  :mirrored="localMirrored"
-                  :race-id="localRaceId"
-                  @huds-update="localHuds = $event"
-                  @finish-countdown="localFinishCountdownMs = $event"
-                  @race-complete="handleLocalRaceComplete"
-                  @race-event="pushRaceEvent($event)"
-                />
-              </Suspense>
-            </TresCanvas>
-          </ClientOnly>
-        </div>
+          <div
+            class="h-full w-full"
+            :class="localMirrored ? '-scale-x-100' : ''"
+          >
+            <ClientOnly>
+              <TresCanvas
+                :key="localRaceId"
+                shadows
+              >
+                <Suspense>
+                  <LocalSplitscreenPlaytest
+                    :course="loadedCourseData"
+                    :players="localPlayers"
+                    :cars-by-id="carsById"
+                    :can-drive="localCanDrive"
+                    :split-layout2-p="localSplitLayout2P"
+                    :speed-class="localSpeedClass"
+                    :mirrored="localMirrored"
+                    :race-id="localRaceId"
+                    @huds-update="localHuds = $event"
+                    @finish-countdown="localFinishCountdownMs = $event"
+                    @race-complete="handleLocalRaceComplete"
+                    @race-event="pushRaceEvent($event)"
+                  />
+                </Suspense>
+              </TresCanvas>
+            </ClientOnly>
+          </div>
+        </LocalSplitscreenHud>
       </template>
     </div>
 
@@ -1672,12 +1879,16 @@ const waitingRacersStandings = computed(() => {
       :leaderboard="leaderboard"
       :leaderboard-tab="leaderboardTab"
       :leaderboard-course-filter="leaderboardCourseFilter"
+      :chat-messages="chatMessages"
+      :local-bindings="onlineLocalBindings"
+      :split-layout2-p="localSplitLayout2P"
       :course-name-by-id="courseNameById"
       :car-name-by-id="carNameById"
       @update:show-customizer="playUiTab(); showLobbyCustomizer = $event"
       @update:player-name="playerName = $event"
       @update:leaderboard-tab="playUiTab(); leaderboardTab = $event"
       @update:leaderboard-course-filter="playUiSelect(); leaderboardCourseFilter = $event"
+      @update:split-layout2-p="playUiSelect(); localSplitLayout2P = $event"
       @select-face="selectFace"
       @select-suit="selectSuitCombo"
       @select-kart="selectKart"
@@ -1686,6 +1897,11 @@ const waitingRacersStandings = computed(() => {
       @toggle-mirrored="handleHostToggleMirrored"
       @toggle-ghost="playUiSelect(); ghostEnabled = !ghostEnabled"
       @select-ghost="playUiSelect(); selectedGhostId = $event"
+      @add-local-guest="handleAddOnlineLocalGuest"
+      @remove-local-guest="handleRemoveOnlineLocalGuest"
+      @update-local-guest="handleUpdateOnlineLocalGuest"
+      @set-local-binding="handleSetOnlineLocalBinding"
+      @send-chat="sendChatMessage"
       @roll-name="pickRandomDriverName"
       @taunt="triggerPartyTaunt"
       @start-race="handleHostStartRace"
@@ -1694,21 +1910,36 @@ const waitingRacersStandings = computed(() => {
       @refresh-leaderboard="playUiSelect(); refreshLeaderboard()"
     />
 
-    <!-- 4. ONLINE WAITING ROOM (Joined Mid-Race) -->
+    <!-- 4. LIVE 3D SPECTATOR / WATCH MODE (Joined Mid-Race) -->
     <WaitingRoomView
       v-else-if="roomPhase === 'racing' && myRoomPlayer?.status === 'waiting'"
+      :course="loadedCourseData"
       :session-name="currentSessionName"
       :course-name="room?.race?.courseName || courseNameById(currentCourseId)"
       :total-laps="room?.race?.laps || 3"
+      :speed-class="activeOnlineSpeedClass"
+      :mirrored="activeOnlineMirrored"
+      :race-elapsed-ms="raceElapsedMs"
       :standings="waitingRacersStandings"
+      :remote-players="remotePlayers"
+      :cars-by-id="carsById"
       :preview-car-data="previewCarData"
       :selected-avatar="selectedAvatar"
+      :my-peer-id="myPeerId"
+      :chat-messages="chatMessages"
+      :race-events="raceEvents"
+      :hazards="spectatorHazards"
+      :vr-beams="spectatorVrBeams"
+      :incoming-reaction="lastSpectatorReaction"
+      :car-name-by-id="carNameById"
       @select-face="selectFace"
       @select-suit="selectSuitCombo"
+      @send-chat="sendChatMessage"
+      @send-reaction="sendSpectatorReaction"
       @leave="playUiBack(); leaveSession()"
     />
 
-    <!-- 5. ACTIVE ONLINE 3D RACE SCENE + BROADCAST HUD -->
+    <!-- 5. ACTIVE ONLINE 3D RACE SCENE + BROADCAST HUD (Single-Player OR 2-4P Online Splitscreen!) -->
     <div
       v-else
       class="relative h-screen w-full overflow-hidden bg-[#0b0e1f]"
@@ -1729,6 +1960,67 @@ const waitingRacersStandings = computed(() => {
         </p>
       </div>
 
+      <!-- 5A. Online 2-4P Couch Splitscreen Mode -->
+      <template v-else-if="isOnlineSplitscreenRace">
+        <LocalSplitscreenHud
+          :course="loadedCourseData"
+          :players="onlineSplitPlayers"
+          :huds="onlineSplitHuds"
+          :course-name="room?.race?.courseName || loadedCourseData.meta.name"
+          :total-laps="room?.race?.laps || Math.max(1, loadedCourseData.meta.laps || 3)"
+          :split-layout2-p="localSplitLayout2P"
+          :speed-class="activeOnlineSpeedClass"
+          :mirrored="activeOnlineMirrored"
+          :countdown-label="countdownLabel"
+          :finish-countdown-ms="raceEndRemainingMs"
+          :race-elapsed-ms="raceElapsedMs"
+          :race-events="raceEvents"
+          is-online-mode
+          :is-host="isHost"
+          :remote-players="remotePlayers"
+          @return-lobby="returnToLobby"
+          @exit="leaveSession"
+        >
+          <div
+            class="h-full w-full"
+            :class="activeOnlineMirrored ? '-scale-x-100' : ''"
+          >
+            <ClientOnly>
+              <TresCanvas
+                :key="`online-split-${room?.race?.raceId || currentCourseId}`"
+                shadows
+              >
+                <Suspense>
+                  <LocalSplitscreenPlaytest
+                    ref="onlineSplitscreenPlaytestRef"
+                    :course="loadedCourseData"
+                    :players="onlineSplitPlayers"
+                    :cars-by-id="carsById"
+                    :can-drive="canDriveNow"
+                    :split-layout2-p="localSplitLayout2P"
+                    :speed-class="activeOnlineSpeedClass"
+                    :mirrored="activeOnlineMirrored"
+                    :race-id="room?.race?.raceId || currentCourseId || 'online-split'"
+                    is-online-mode
+                    :remote-players="remotePlayers"
+                    :grid-indices-by-player-id="onlineGridIndicesByPlayerId"
+                    @huds-update="onlineSplitHuds = $event"
+                    @sync-transform="sendTransform($event)"
+                    @lap-progress="sendRaceProgress($event.lap, $event.checkpoint, $event.bestLapMs, $event.playerId)"
+                    @player-finish="notifyPlayerFinished($event.timeMs, $event.bestLapMs, $event.playerId)"
+                    @use-item="sendUseItem($event)"
+                    @hazard-hit="sendHazardHit($event)"
+                    @rammbock-hit="sendRammbockHit($event)"
+                    @race-event="handleOnlineRaceEvent($event)"
+                  />
+                </Suspense>
+              </TresCanvas>
+            </ClientOnly>
+          </div>
+        </LocalSplitscreenHud>
+      </template>
+
+      <!-- 5B. Standard Single-Driver Online Mode -->
       <template v-else>
         <OnlineRaceHud
           :course="loadedCourseData"

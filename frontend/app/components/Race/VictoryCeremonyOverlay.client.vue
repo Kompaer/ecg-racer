@@ -484,7 +484,10 @@ function runCeremonySequence() {
 function celebratePlayerClick(entry: RaceResultEntry) {
   bouncedPlayerId.value = entry.playerId
   const soundEvent: FaceSoundEvent = entry.position === 1 ? 'win' : 'select'
-  playFaceSound(entry.avatar.faceId, soundEvent)
+  const played = playFaceSound(entry.avatar.faceId, soundEvent)
+  if (!played && soundEvent !== 'select') {
+    playFaceSound(entry.avatar.faceId, 'select')
+  }
   spawnFaceCannonBurst(entry, entry.position === 1 ? 10 : 6)
   spawnConfettiBurst(0.5, 0.48, 24, false)
   triggerGamepadRumble(90, 0.35, 0.22)
@@ -658,7 +661,7 @@ onUnmounted(() => {
         <!-- 2ND PLACE (SILVER - LEFT) -->
         <div
           v-if="secondEntry"
-          class="flex w-[30%] max-w-[230px] flex-col items-center"
+          class="relative z-20 flex w-[30%] max-w-[230px] flex-col items-center"
         >
           <Transition name="podium-rise">
             <div
@@ -709,7 +712,7 @@ onUnmounted(() => {
         <!-- 1ST PLACE CHAMPION (GOLD - CENTER, TOWERING!) -->
         <div
           v-if="firstEntry"
-          class="flex w-[38%] max-w-[290px] flex-col items-center"
+          class="relative z-20 flex w-[38%] max-w-[290px] flex-col items-center"
         >
           <Transition name="champion-slam">
             <div
@@ -717,7 +720,7 @@ onUnmounted(() => {
               class="relative flex w-full flex-col items-center"
             >
               <!-- Dual Expanding Championship Shockwaves + Spinning Sunburst Rays -->
-              <span class="champ-shockwave" />
+              <span class="champ-shockwave pointer-events-none" />
               <span class="champ-sunburst pointer-events-none" />
 
               <!-- Interactive Dancing Champion Face + Tilted Golden Crown -->
@@ -1044,6 +1047,7 @@ onUnmounted(() => {
 }
 
 .champ-shockwave {
+  pointer-events: none;
   position: absolute;
   top: 24px;
   left: 50%;

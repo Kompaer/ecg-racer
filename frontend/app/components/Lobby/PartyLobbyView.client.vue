@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { TresCanvas } from '@tresjs/core'
 import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
 import KartPreview from '~/components/Kart/KartPreview.client.vue'
 import LeaderboardPanel from '~/components/Menu/LeaderboardPanel.client.vue'
+import LobbyChatPanel from '~/components/Lobby/LobbyChatPanel.client.vue'
+import { LOCAL_CONTROL_BINDINGS, getControlBindingInfo } from '~/composables/useCarControls'
+import type { ControlBinding } from '~/composables/useCarControls'
 import { animateStaggerIn, animateTabSweep } from '~/utils/uiMotion'
 import {
   AVATAR_FACES,
@@ -14,7 +17,7 @@ import {
 import type { AvatarSelection } from '~/types/avatar'
 import type { CarData } from '~/types/car'
 import { formatRaceTime, ordinal } from '~/types/race'
-import type { LeaderboardResponse, RaceResults, RoomSnapshot } from '~/types/race'
+import type { LeaderboardResponse, LobbyChatMessage, RaceResults, RoomPlayerInfo, RoomSnapshot } from '~/types/race'
 import { RACE_SPEED_CLASSES } from '~/types/items'
 import type { RaceSpeedClass } from '~/types/items'
 import type { GhostSummary } from '~/types/ghost'
@@ -52,6 +55,9 @@ const props = defineProps<{
   leaderboard: LeaderboardResponse | null
   leaderboardTab: 'overall' | 'tracks'
   leaderboardCourseFilter: string
+  chatMessages: LobbyChatMessage[]
+  localBindings: Record<string, Exclude<ControlBinding, 'all'>>
+  splitLayout2P: 'horizontal' | 'vertical'
   courseNameById: (id?: string | null) => string
   carNameById: (id?: string | null) => string
 }>()
@@ -61,6 +67,7 @@ const emit = defineEmits<{
   'update:playerName': [name: string]
   'update:leaderboardTab': [tab: 'overall' | 'tracks']
   'update:leaderboardCourseFilter': [courseId: string]
+  'update:splitLayout2P': [layout: 'horizontal' | 'vertical']
   'select-face': [faceId: string, ev: MouseEvent]
   'select-suit': [comboId: string, ev: MouseEvent]
   'select-kart': [kartId: string, ev: MouseEvent]
@@ -69,6 +76,11 @@ const emit = defineEmits<{
   'toggle-mirrored': []
   'toggle-ghost': []
   'select-ghost': [ghostId: string]
+  'add-local-guest': []
+  'remove-local-guest': [playerId: string]
+  'update-local-guest': [payload: { playerId: string, playerName?: string, kartId?: string, avatar?: AvatarSelection }]
+  'set-local-binding': [payload: { playerId: string, binding: Exclude<ControlBinding, 'all'> }]
+  'send-chat': [text: string]
   'roll-name': [ev: MouseEvent]
   'taunt': [ev: MouseEvent]
   'start-race': []
@@ -80,6 +92,26 @@ const emit = defineEmits<{
 const lobbyMainRef = ref<HTMLElement | null>(null)
 const lobbyDrawerRef = ref<HTMLElement | null>(null)
 const editingLobbyName = ref(false)
+const editingGuestId = ref<string | null>(null)
+
+const localOwnedPlayers = computed<RoomPlayerInfo[]>(() => {
+  if (!props.room || !props.myPeerId) return []
+  return props.room.players.filter(p => (p.ownerPeerId || p.id) === props.myPeerId)
+})
+
+function isLocalOwned(p: RoomPlayerInfo): boolean {
+  if (!props.myPeerId) return false
+  return p.id === props.myPeerId || p.ownerPeerId === props.myPeerId
+}
+
+function getLocalSlotNumber(playerId: string): number {
+  const idx = localOwnedPlayers.value.findIndex(p => p.id === playerId)
+  return idx >= 0 ? idx + 1 : 1
+}
+
+function getPlayerBinding(playerId: string): Exclude<ControlBinding, 'all'> {
+  return props.localBindings[playerId] ?? 'kb_wasd'
+}
 
 watch(
   () => props.showCustomizer,
@@ -366,131 +398,328 @@ function rankAccentClass(rank: number): string {
           data-anim-item
           class="party-card-cyan p-4 md:col-span-7"
         >
-          <div class="mb-3 flex items-center justify-between">
-            <h2 class="font-display text-2xl font-black tracking-wider text-white uppercase italic">
-              Starting Grid
-            </h2>
-            <span class="font-mono-num border border-[#04060f] bg-[#00e5ff] px-2 py-0.5 text-xs font-black text-[#090b1a]">
-              {{ room?.players.length || 1 }} READY
-            </span>
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <h2 class="font-display text-2xl font-black tracking-wider text-white uppercase italic">
+                Starting Grid
+              </h2>
+              <span class="font-mono-num border border-[#04060f] bg-[#00e5ff] px-2 py-0.5 text-xs font-black text-[#090b1a]">
+                {{ room?.players.length || 1 }} READY
+              </span>
+            </div>
+
+            <button
+              v-if="localOwnedPlayers.length < 4"
+              type="button"
+              data-gp-item
+              class="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[#04060f] bg-[#4ade80] px-2.5 py-1 font-mono text-[10px] font-black tracking-wider text-[#090b1a] uppercase shadow-[3px_3px_0_#04060f] transition hover:-translate-y-0.5 hover:bg-[#86efac]"
+              title="Add another local player on this computer (Splitscreen Online!)"
+              @click="emit('add-local-guest')"
+            >
+              <UIcon
+                name="i-lucide-user-plus"
+                class="size-3.5"
+              />
+              <span>+ Local P{{ localOwnedPlayers.length + 1 }}</span>
+            </button>
           </div>
 
           <div class="space-y-2.5">
             <div
               v-for="(p, idx) in room?.players || []"
               :key="p.id"
-              class="flex items-center justify-between gap-3 border-2 px-3.5 py-2.5 transition duration-150"
+              class="border-2 transition duration-150"
               :class="
-                p.id === myPeerId
+                isLocalOwned(p)
                   ? 'border-[#ffd60a] bg-[#1a2246] shadow-[4px_4px_0_#04060f]'
                   : 'border-[#232d54] bg-[#0c1024]'
               "
             >
-              <div class="flex min-w-0 flex-1 items-center gap-3">
-                <span
-                  class="font-display w-7 text-center text-xl font-black italic"
-                  :class="p.id === myPeerId ? 'text-[#ffd60a]' : 'text-slate-500'"
-                >
-                  #{{ idx + 1 }}
-                </span>
-                <img
-                  :src="getAvatarFace(p.avatar?.faceId).texture"
-                  :alt="p.avatar?.faceId"
-                  class="size-12 shrink-0 border-2 object-cover shadow-[2px_2px_0_#04060f]"
-                  :style="{ borderColor: getSuitCombo(p.avatar?.suitComboId).suit1 }"
-                >
-                <div class="min-w-0 flex-1">
-                  <div
-                    v-if="p.id === myPeerId && editingLobbyName"
-                    class="flex items-center gap-1.5"
+              <div class="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                <div class="flex min-w-0 flex-1 items-center gap-3">
+                  <span
+                    class="font-display w-7 text-center text-xl font-black italic"
+                    :class="isLocalOwned(p) ? 'text-[#ffd60a]' : 'text-slate-500'"
                   >
-                    <input
-                      :value="playerName"
-                      type="text"
-                      maxlength="24"
-                      placeholder="Your name..."
-                      class="font-display w-full max-w-[200px] border-2 border-[#00e5ff] bg-[#090c1c] px-2 py-0.5 text-lg font-black text-white uppercase focus:outline-none"
-                      @input="emit('update:playerName', ($event.target as HTMLInputElement).value)"
-                      @keydown.enter.prevent="editingLobbyName = false"
-                      @blur="editingLobbyName = false"
+                    #{{ idx + 1 }}
+                  </span>
+                  <img
+                    :src="getAvatarFace(p.avatar?.faceId).texture"
+                    :alt="p.avatar?.faceId"
+                    class="size-12 shrink-0 border-2 object-cover shadow-[2px_2px_0_#04060f]"
+                    :style="{ borderColor: getSuitCombo(p.avatar?.suitComboId).suit1 }"
+                  >
+                  <div class="min-w-0 flex-1">
+                    <div
+                      v-if="p.id === myPeerId && editingLobbyName"
+                      class="flex items-center gap-1.5"
                     >
-                    <button
-                      type="button"
-                      class="btn-party-chip flex size-8 shrink-0 cursor-pointer items-center justify-center text-[#00e5ff]"
-                      @mousedown.prevent="emit('roll-name', $event)"
+                      <input
+                        :value="playerName"
+                        type="text"
+                        maxlength="24"
+                        placeholder="Your name..."
+                        class="font-display w-full max-w-[200px] border-2 border-[#00e5ff] bg-[#090c1c] px-2 py-0.5 text-lg font-black text-white uppercase focus:outline-none"
+                        @input="emit('update:playerName', ($event.target as HTMLInputElement).value)"
+                        @keydown.enter.prevent="editingLobbyName = false"
+                        @blur="editingLobbyName = false"
+                      >
+                      <button
+                        type="button"
+                        class="btn-party-chip flex size-8 shrink-0 cursor-pointer items-center justify-center text-[#00e5ff]"
+                        @mousedown.prevent="emit('roll-name', $event)"
+                      >
+                        <UIcon
+                          name="i-lucide-dices"
+                          class="size-4"
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        class="cursor-pointer border-2 border-[#04060f] bg-[#ffd60a] px-2 py-1 text-[10px] font-black text-[#090b1a] uppercase"
+                        @mousedown.prevent="editingLobbyName = false"
+                      >
+                        Done
+                      </button>
+                    </div>
+
+                    <div
+                      v-else
+                      class="flex flex-wrap items-center gap-1.5"
                     >
-                      <UIcon
-                        name="i-lucide-dices"
-                        class="size-4"
+                      <span class="truncate font-extrabold text-white">{{ p.name }}</span>
+                      <span
+                        v-if="p.id === room?.hostId"
+                        class="border border-[#04060f] bg-[#ffd60a] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#090b1a] uppercase"
+                      >
+                        Host
+                      </span>
+                      <span
+                        v-if="p.id === myPeerId"
+                        class="border border-[#04060f] bg-[#00e5ff] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#090b1a] uppercase"
+                      >
+                        {{ localOwnedPlayers.length > 1 ? 'P1' : 'You' }}
+                      </span>
+                      <span
+                        v-else-if="isLocalOwned(p)"
+                        class="border border-[#04060f] bg-[#4ade80] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#090b1a] uppercase"
+                      >
+                        Local P{{ getLocalSlotNumber(p.id) }}
+                      </span>
+                      <span
+                        v-if="isLocalOwned(p) && localOwnedPlayers.length > 1"
+                        class="border border-[#2b3663] bg-[#0b0e1f] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#00e5ff] uppercase"
+                      >
+                        {{ getControlBindingInfo(getPlayerBinding(p.id)).shortLabel }}
+                      </span>
+                    </div>
+
+                    <div class="mt-0.5 flex items-center gap-2 text-xs text-slate-300">
+                      <span class="font-semibold">{{ carNameById(p.kartId) }}</span>
+                      <span
+                        class="inline-block size-3.5 rounded-full border-2 border-[#04060f]"
+                        :style="{
+                          background: `linear-gradient(135deg, ${getSuitCombo(p.avatar?.suitComboId).suit1} 50%, ${getSuitCombo(p.avatar?.suitComboId).suit2} 50%)`
+                        }"
                       />
-                    </button>
-                    <button
-                      type="button"
-                      class="cursor-pointer border-2 border-[#04060f] bg-[#ffd60a] px-2 py-1 text-[10px] font-black text-[#090b1a] uppercase"
-                      @mousedown.prevent="editingLobbyName = false"
-                    >
-                      Done
-                    </button>
+                    </div>
                   </div>
+                </div>
 
-                  <div
-                    v-else
-                    class="flex flex-wrap items-center gap-2"
+                <div
+                  v-if="p.id === myPeerId"
+                  class="flex shrink-0 items-center gap-1.5"
+                >
+                  <button
+                    v-if="localOwnedPlayers.length > 1"
+                    type="button"
+                    title="Change P1 controls"
+                    class="btn-party-chip flex size-8 cursor-pointer items-center justify-center text-[#00e5ff]"
+                    @click="editingGuestId = editingGuestId === p.id ? null : p.id"
                   >
-                    <span class="truncate font-extrabold text-white">{{ p.name }}</span>
-                    <span
-                      v-if="p.id === room?.hostId"
-                      class="border border-[#04060f] bg-[#ffd60a] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#090b1a] uppercase"
-                    >
-                      Host
-                    </span>
-                    <span
-                      v-if="p.id === myPeerId"
-                      class="border border-[#04060f] bg-[#00e5ff] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#090b1a] uppercase"
-                    >
-                      You
-                    </span>
-                  </div>
-
-                  <div class="mt-0.5 flex items-center gap-2 text-xs text-slate-300">
-                    <span class="font-semibold">{{ carNameById(p.kartId) }}</span>
-                    <span
-                      class="inline-block size-3.5 rounded-full border-2 border-[#04060f]"
-                      :style="{
-                        background: `linear-gradient(135deg, ${getSuitCombo(p.avatar?.suitComboId).suit1} 50%, ${getSuitCombo(p.avatar?.suitComboId).suit2} 50%)`
-                      }"
+                    <UIcon
+                      name="i-lucide-gamepad-2"
+                      class="size-3.5"
                     />
-                  </div>
+                  </button>
+                  <button
+                    type="button"
+                    title="Change your driver name"
+                    class="btn-party-chip flex size-8 cursor-pointer items-center justify-center text-slate-200 hover:text-[#ffd60a]"
+                    @click="editingLobbyName = !editingLobbyName"
+                  >
+                    <UIcon
+                      name="i-lucide-pencil"
+                      class="size-3.5"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    title="Play voice taunt"
+                    class="flex size-8 cursor-pointer items-center justify-center border-2 border-[#04060f] bg-[#ff2e63] text-white shadow-[2px_2px_0_#04060f] transition hover:-translate-y-0.5"
+                    @click="emit('taunt', $event)"
+                  >
+                    <UIcon
+                      name="i-lucide-megaphone"
+                      class="size-3.5"
+                    />
+                  </button>
+                </div>
+
+                <!-- Controls for Local Splitscreen Guests (P2-P4) -->
+                <div
+                  v-else-if="isLocalOwned(p)"
+                  class="flex shrink-0 items-center gap-1.5"
+                >
+                  <button
+                    type="button"
+                    title="Customize local player"
+                    class="btn-party-chip flex size-8 cursor-pointer items-center justify-center text-[#ffd60a]"
+                    @click="editingGuestId = editingGuestId === p.id ? null : p.id"
+                  >
+                    <UIcon
+                      name="i-lucide-sliders-horizontal"
+                      class="size-3.5"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    title="Remove local player"
+                    class="flex size-8 cursor-pointer items-center justify-center border-2 border-[#04060f] bg-[#ff2e63] text-white shadow-[2px_2px_0_#04060f] hover:bg-[#ff4778]"
+                    @click="emit('remove-local-guest', p.id)"
+                  >
+                    <UIcon
+                      name="i-lucide-x"
+                      class="size-3.5"
+                    />
+                  </button>
                 </div>
               </div>
 
+              <!-- Inline Local Splitscreen Player Config Drawer -->
               <div
-                v-if="p.id === myPeerId"
-                class="flex shrink-0 items-center gap-1.5"
+                v-if="isLocalOwned(p) && editingGuestId === p.id"
+                class="space-y-2.5 border-t-2 border-[#2b3663] bg-[#0c1024] px-3.5 py-3"
               >
-                <button
-                  type="button"
-                  title="Change your driver name"
-                  class="btn-party-chip flex size-8 cursor-pointer items-center justify-center text-slate-200 hover:text-[#ffd60a]"
-                  @click="editingLobbyName = !editingLobbyName"
+                <div
+                  v-if="p.id !== myPeerId"
+                  class="flex items-center gap-2"
                 >
-                  <UIcon
-                    name="i-lucide-pencil"
-                    class="size-3.5"
-                  />
-                </button>
-                <button
-                  type="button"
-                  title="Play voice taunt"
-                  class="flex size-8 cursor-pointer items-center justify-center border-2 border-[#04060f] bg-[#ff2e63] text-white shadow-[2px_2px_0_#04060f] transition hover:-translate-y-0.5"
-                  @click="emit('taunt', $event)"
-                >
-                  <UIcon
-                    name="i-lucide-megaphone"
-                    class="size-3.5"
-                  />
-                </button>
+                  <span class="font-mono text-[10px] font-black text-slate-400 uppercase">Name</span>
+                  <input
+                    :value="p.name"
+                    type="text"
+                    maxlength="20"
+                    class="font-display min-w-0 flex-1 border-2 border-[#2b3663] bg-[#0b0e1f] px-2.5 py-1 text-base font-black text-white uppercase focus:border-[#ffd60a] focus:outline-none"
+                    @input="emit('update-local-guest', { playerId: p.id, playerName: ($event.target as HTMLInputElement).value })"
+                  >
+                </div>
+
+                <div>
+                  <div class="mb-1 flex items-center justify-between font-mono text-[9px] font-black text-slate-400 uppercase">
+                    <span>Input Device</span>
+                    <span class="text-[#00e5ff]">
+                      {{ getControlBindingInfo(getPlayerBinding(p.id)).driveHint }} &bull; Item: {{ getControlBindingInfo(getPlayerBinding(p.id)).itemHint }}
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1 sm:grid-cols-6">
+                    <button
+                      v-for="opt in LOCAL_CONTROL_BINDINGS"
+                      :key="`${p.id}-bind-${opt.id}`"
+                      type="button"
+                      class="cursor-pointer border px-1.5 py-1 font-mono text-[9px] font-black uppercase transition"
+                      :class="
+                        getPlayerBinding(p.id) === opt.id
+                          ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a]'
+                          : 'border-[#2b3663] bg-[#131832] text-slate-300 hover:border-[#00e5ff]'
+                      "
+                      @click="emit('set-local-binding', { playerId: p.id, binding: opt.id })"
+                    >
+                      {{ opt.shortLabel }}
+                    </button>
+                  </div>
+                </div>
+
+                <template v-if="p.id !== myPeerId">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button
+                      v-for="face in AVATAR_FACES"
+                      :key="`${p.id}-f-${face.id}`"
+                      type="button"
+                      class="size-9 cursor-pointer overflow-hidden border-2 bg-[#0b0e1f] p-0.5"
+                      :class="p.avatar?.faceId === face.id ? 'border-[#ffd60a]' : 'border-[#2b3663] opacity-75 hover:opacity-100'"
+                      @click="emit('update-local-guest', { playerId: p.id, avatar: { ...(p.avatar || { faceId: face.id, suitComboId: 'classic-red' }), faceId: face.id } })"
+                    >
+                      <img
+                        :src="face.thumbnail || face.texture"
+                        :alt="face.name"
+                        class="size-full object-cover"
+                      >
+                    </button>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap gap-1.5">
+                      <button
+                        v-for="combo in SUIT_COLOR_COMBOS.slice(0, 8)"
+                        :key="`${p.id}-s-${combo.id}`"
+                        type="button"
+                        class="size-6 cursor-pointer overflow-hidden rounded-full border-2 border-[#04060f]"
+                        :class="p.avatar?.suitComboId === combo.id ? 'ring-2 ring-[#ffd60a]' : 'opacity-80'"
+                        @click="emit('update-local-guest', { playerId: p.id, avatar: { ...(p.avatar || { faceId: 'david', suitComboId: combo.id }), suitComboId: combo.id } })"
+                      >
+                        <span
+                          class="block size-full"
+                          :style="{ background: `linear-gradient(135deg, ${combo.suit1} 50%, ${combo.suit2} 50%)` }"
+                        />
+                      </button>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                      <button
+                        v-for="car in availableCars"
+                        :key="`${p.id}-c-${car.id}`"
+                        type="button"
+                        class="cursor-pointer border px-2 py-0.5 text-[10px] font-black uppercase"
+                        :class="p.kartId === car.id ? 'border-[#04060f] bg-[#00e5ff] text-[#090b1a]' : 'border-[#2b3663] bg-[#131832] text-slate-300'"
+                        @click="emit('update-local-guest', { playerId: p.id, kartId: car.id })"
+                      >
+                        {{ car.name }}
+                      </button>
+                    </div>
+                  </div>
+                </template>
               </div>
+            </div>
+          </div>
+
+          <!-- Splitscreen Online Banner (when 2+ players are active on this computer) -->
+          <div
+            v-if="localOwnedPlayers.length > 1"
+            class="mt-3 flex flex-wrap items-center justify-between gap-2 border-2 border-[#4ade80]/70 bg-[#0c1a1e] px-3 py-2 text-xs"
+          >
+            <span class="font-mono text-[10px] font-black text-[#4ade80] uppercase">
+              Splitscreen Online Active &bull; {{ localOwnedPlayers.length }} Players on This PC
+            </span>
+            <div
+              v-if="localOwnedPlayers.length === 2"
+              class="flex items-center gap-1"
+            >
+              <button
+                type="button"
+                class="cursor-pointer border px-2 py-0.5 font-mono text-[9px] font-black uppercase"
+                :class="splitLayout2P === 'horizontal' ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a]' : 'border-[#2b3663] text-slate-300'"
+                @click="emit('update:splitLayout2P', 'horizontal')"
+              >
+                Top/Bottom
+              </button>
+              <button
+                type="button"
+                class="cursor-pointer border px-2 py-0.5 font-mono text-[9px] font-black uppercase"
+                :class="splitLayout2P === 'vertical' ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a]' : 'border-[#2b3663] text-slate-300'"
+                @click="emit('update:splitLayout2P', 'vertical')"
+              >
+                Side-by-Side
+              </button>
             </div>
           </div>
         </section>
@@ -690,19 +919,34 @@ function rankAccentClass(rank: number): string {
         </section>
       </div>
 
-      <!-- Compact Global Standings inside Lobby -->
-      <LeaderboardPanel
-        compact
-        :leaderboard="leaderboard"
-        :leaderboard-tab="leaderboardTab"
-        :course-filter="leaderboardCourseFilter"
-        :available-courses="availableCourses"
-        :course-name-by-id="courseNameById"
-        :is-gamepad-connected="isGamepadConnected"
-        @update:leaderboard-tab="emit('update:leaderboardTab', $event)"
-        @update:course-filter="emit('update:leaderboardCourseFilter', $event)"
-        @refresh="emit('refresh-leaderboard')"
-      />
+      <!-- Party Chat + Compact Global Standings -->
+      <div class="grid gap-5 md:grid-cols-12">
+        <div
+          data-anim-item
+          class="md:col-span-5"
+        >
+          <LobbyChatPanel
+            :messages="chatMessages"
+            :my-peer-id="myPeerId"
+            @send="emit('send-chat', $event)"
+          />
+        </div>
+
+        <div class="md:col-span-7">
+          <LeaderboardPanel
+            compact
+            :leaderboard="leaderboard"
+            :leaderboard-tab="leaderboardTab"
+            :course-filter="leaderboardCourseFilter"
+            :available-courses="availableCourses"
+            :course-name-by-id="courseNameById"
+            :is-gamepad-connected="isGamepadConnected"
+            @update:leaderboard-tab="emit('update:leaderboardTab', $event)"
+            @update:course-filter="emit('update:leaderboardCourseFilter', $event)"
+            @refresh="emit('refresh-leaderboard')"
+          />
+        </div>
+      </div>
     </main>
 
     <footer

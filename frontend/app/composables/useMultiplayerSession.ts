@@ -3,11 +3,13 @@ import { DEFAULT_AVATAR, getSuitCombo, sanitizeAvatarSelection } from '~/types/a
 import type { AvatarSelection } from '~/types/avatar'
 import type {
   LeaderboardResponse,
+  LobbyChatMessage,
   PlayerStatus,
   RaceProgress,
   RoomPhase,
   RoomPlayerInfo,
-  RoomSnapshot
+  RoomSnapshot,
+  SpectatorReactionPayload
 } from '~/types/race'
 import type { ItemId, RaceFeedEvent, RaceSpeedClass, TrackHazardEntry } from '~/types/items'
 
@@ -55,6 +57,7 @@ export interface CarTransformState {
 
 export interface RoomPlayer {
   id: string
+  ownerPeerId?: string
   name: string
   color: string
   kartId: string
@@ -67,6 +70,7 @@ export interface RoomPlayer {
 
 export interface RemotePlayerEntry {
   id: string
+  ownerPeerId?: string
   name: string
   color: string
   kartId: string
@@ -107,6 +111,8 @@ export const useMultiplayerSession = () => {
   const room = ref<RoomSnapshot | null>(null)
   const localPlayer = shallowRef<RoomPlayer | null>(null)
   const remotePlayers = ref<RemotePlayerEntry[]>([])
+  const chatMessages = ref<LobbyChatMessage[]>([])
+  const initialHazards = ref<TrackHazardEntry[]>([])
   const leaderboard = ref<LeaderboardResponse | null>(null)
   const errorMessage = ref<string | null>(null)
 
@@ -127,6 +133,7 @@ export const useMultiplayerSession = () => {
   const raceEventListeners = new Set<(ev: RaceFeedEvent) => void>()
   const hazardSpawnListeners = new Set<(hazard: TrackHazardEntry) => void>()
   const hazardRemoveListeners = new Set<(hazardId: string) => void>()
+  const spectatorReactionListeners = new Set<(reaction: SpectatorReactionPayload) => void>()
 
   const onItemEffect = (cb: (effect: IncomingItemEffect) => void) => {
     itemEffectListeners.add(cb)
@@ -163,12 +170,27 @@ export const useMultiplayerSession = () => {
     }
   }
 
+  const onSpectatorReaction = (cb: (reaction: SpectatorReactionPayload) => void) => {
+    spectatorReactionListeners.add(cb)
+    return () => {
+      spectatorReactionListeners.delete(cb)
+    }
+  }
+
   const isHost = computed(() => Boolean(room.value && room.value.hostId === myPeerId.value))
   const roomPhase = computed<RoomPhase>(() => room.value?.phase ?? 'lobby')
   const myRoomPlayer = computed<RoomPlayerInfo | null>(() => {
     if (!room.value) return null
     return room.value.players.find(p => p.id === myPeerId.value) ?? null
   })
+  const localOwnedPlayers = computed<RoomPlayerInfo[]>(() => {
+    if (!room.value || !myPeerId.value) return []
+    return room.value.players.filter(p => (p.ownerPeerId || p.id) === myPeerId.value)
+  })
+
+  const isOwnedByMe = (p: { id: string, ownerPeerId?: string }) => {
+    return p.id === myPeerId.value || (Boolean(p.ownerPeerId) && p.ownerPeerId === myPeerId.value)
+  }
 
   const syncTimersFromSnapshot = (snap: RoomSnapshot | null) => {
     if (!snap?.race) {
@@ -226,10 +248,11 @@ export const useMultiplayerSession = () => {
     // Sync metadata on remote players while preserving their latest physics state
     const nextRemotes: RemotePlayerEntry[] = []
     for (const info of snap.players) {
-      if (info.id === myPeerId.value) continue
+      if (isOwnedByMe(info)) continue
       const existing = remotePlayers.value.find(r => r.id === info.id)
       nextRemotes.push({
         id: info.id,
+        ownerPeerId: info.ownerPeerId,
         name: info.name,
         color: info.color,
         kartId: info.kartId || 'office-chair',
@@ -257,9 +280,10 @@ export const useMultiplayerSession = () => {
   }
 
   const upsertRemotePlayer = (player: RoomPlayer) => {
-    if (player.id === myPeerId.value) return
+    if (isOwnedByMe(player)) return
     const existing = remotePlayers.value.find(p => p.id === player.id)
     if (existing) {
+      existing.ownerPeerId = player.ownerPeerId ?? existing.ownerPeerId
       existing.name = player.name
       existing.color = player.color
       existing.kartId = player.kartId || existing.kartId
@@ -273,6 +297,7 @@ export const useMultiplayerSession = () => {
         ...remotePlayers.value,
         {
           id: player.id,
+          ownerPeerId: player.ownerPeerId,
           name: player.name,
           color: player.color,
           kartId: player.kartId || 'office-chair',
@@ -360,12 +385,15 @@ export const useMultiplayerSession = () => {
         currentSessionName.value = String(msg.sessionName || 'Party Room')
         currentCourseId.value = String(msg.courseId || 'mario-circuit-prototype')
         localPlayer.value = (msg.player as RoomPlayer) || null
+        chatMessages.value = Array.isArray(msg.chatMessages) ? (msg.chatMessages as LobbyChatMessage[]) : []
+        initialHazards.value = Array.isArray(msg.hazards) ? (msg.hazards as TrackHazardEntry[]) : []
 
         const roomPlayers = Array.isArray(msg.players) ? (msg.players as RoomPlayer[]) : []
         remotePlayers.value = roomPlayers
-          .filter(p => p.id !== myPeerId.value)
+          .filter(p => !isOwnedByMe(p))
           .map(p => ({
             id: p.id,
+            ownerPeerId: p.ownerPeerId,
             name: p.name,
             color: p.color,
             kartId: p.kartId || 'office-chair',
@@ -379,6 +407,20 @@ export const useMultiplayerSession = () => {
         if (msg.room && typeof msg.room === 'object') {
           syncPlayersFromRoom(msg.room as RoomSnapshot)
         }
+        return
+      }
+
+      if (type === 'chat_message' && msg.message && typeof msg.message === 'object') {
+        const cm = msg.message as LobbyChatMessage
+        if (!chatMessages.value.some(m => m.id === cm.id)) {
+          chatMessages.value = [...chatMessages.value.slice(-59), cm]
+        }
+        return
+      }
+
+      if (type === 'spectator_reaction' && msg.reaction && typeof msg.reaction === 'object') {
+        const reaction = msg.reaction as SpectatorReactionPayload
+        for (const cb of spectatorReactionListeners) cb(reaction)
         return
       }
 
@@ -408,6 +450,7 @@ export const useMultiplayerSession = () => {
       }
 
       if (type === 'race_started') {
+        initialHazards.value = []
         if (Array.isArray(msg.players)) {
           const allPlayers = msg.players as RoomPlayer[]
           const me = allPlayers.find(p => p.id === myPeerId.value)
@@ -415,7 +458,7 @@ export const useMultiplayerSession = () => {
             localPlayer.value = me
           }
           for (const p of allPlayers) {
-            if (p.id !== myPeerId.value) {
+            if (!isOwnedByMe(p)) {
               upsertRemotePlayer(p)
             }
           }
@@ -478,7 +521,7 @@ export const useMultiplayerSession = () => {
 
       if (type === 'peer_moved' && msg.id && msg.payload) {
         const peerId = String(msg.id)
-        if (peerId === myPeerId.value) return
+        if (peerId === myPeerId.value || peerId.startsWith(`${myPeerId.value}:`)) return
         const target = remotePlayers.value.find(p => p.id === peerId)
         const payload = msg.payload as CarTransformState
         if (target) {
@@ -585,6 +628,8 @@ export const useMultiplayerSession = () => {
     room.value = null
     localPlayer.value = null
     remotePlayers.value = []
+    chatMessages.value = []
+    initialHazards.value = []
     goTargetPerfMs.value = null
     endTargetPerfMs.value = null
     countdownRemainingMs.value = null
@@ -592,7 +637,63 @@ export const useMultiplayerSession = () => {
     raceElapsedMs.value = 0
   }
 
+  const addLocalGuest = (guest: {
+    playerName: string
+    kartId: string
+    avatar: AvatarSelection
+    color?: string
+  }) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'add_local_guest',
+          payload: guest
+        })
+      )
+    }
+  }
+
+  const removeLocalGuest = (playerId: string) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'remove_local_guest',
+          payload: { playerId }
+        })
+      )
+    }
+  }
+
+  const sendChatMessage = (text: string) => {
+    const clean = text.trim()
+    if (!clean) return
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'send_chat',
+          payload: { text: clean }
+        })
+      )
+    }
+  }
+
+  const sendSpectatorReaction = (payload: {
+    emoji: string
+    label: string
+    targetName?: string
+  }) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'spectator_reaction',
+          payload
+        })
+      )
+    }
+  }
+
   const updateProfile = (profile: {
+    playerId?: string
     playerName?: string
     kartId?: string
     avatar?: AvatarSelection
@@ -631,6 +732,7 @@ export const useMultiplayerSession = () => {
   }
 
   const sendUseItem = (payload: {
+    playerId?: string
     item: ItemId
     targetId?: string
     isSelfFirst?: boolean
@@ -660,6 +762,7 @@ export const useMultiplayerSession = () => {
   }
 
   const sendRammbockHit = (payload: {
+    playerId?: string
     targetId: string
     impulseX: number
     impulseY: number
@@ -703,23 +806,32 @@ export const useMultiplayerSession = () => {
     }
   }
 
-  const sendRaceProgress = (lap: number, checkpoint: number, bestLapMs?: number | null) => {
+  const sendRaceProgress = (
+    lap: number,
+    checkpoint: number,
+    bestLapMs?: number | null,
+    playerId?: string
+  ) => {
     if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
       ws.send(
         JSON.stringify({
           type: 'race_progress',
-          payload: { lap, checkpoint, bestLapMs: bestLapMs ?? null }
+          payload: { lap, checkpoint, bestLapMs: bestLapMs ?? null, ...(playerId ? { playerId } : {}) }
         })
       )
     }
   }
 
-  const notifyPlayerFinished = (timeMs: number, bestLapMs?: number | null) => {
+  const notifyPlayerFinished = (
+    timeMs: number,
+    bestLapMs?: number | null,
+    playerId?: string
+  ) => {
     if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
       ws.send(
         JSON.stringify({
           type: 'player_finished',
-          payload: { timeMs, bestLapMs: bestLapMs ?? null }
+          payload: { timeMs, bestLapMs: bestLapMs ?? null, ...(playerId ? { playerId } : {}) }
         })
       )
     }
@@ -731,7 +843,7 @@ export const useMultiplayerSession = () => {
     }
   }
 
-  const sendTransform = (payload: Omit<CarTransformState, 'timestamp'>) => {
+  const sendTransform = (payload: Omit<CarTransformState, 'timestamp'> & { playerId?: string }) => {
     if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
       ws.send(
         JSON.stringify({
@@ -786,8 +898,11 @@ export const useMultiplayerSession = () => {
     isHost,
     roomPhase,
     myRoomPlayer,
+    localOwnedPlayers,
     localPlayer,
     remotePlayers,
+    chatMessages,
+    initialHazards,
     leaderboard,
     countdownRemainingMs,
     raceEndRemainingMs,
@@ -798,6 +913,10 @@ export const useMultiplayerSession = () => {
     createSession,
     joinSession,
     leaveSession,
+    addLocalGuest,
+    removeLocalGuest,
+    sendChatMessage,
+    sendSpectatorReaction,
     updateProfile,
     selectCourse,
     selectRaceSettings,
@@ -815,6 +934,7 @@ export const useMultiplayerSession = () => {
     onVrTeleportSwap,
     onRaceEvent,
     onHazardSpawned,
-    onHazardRemoved
+    onHazardRemoved,
+    onSpectatorReaction
   }
 }

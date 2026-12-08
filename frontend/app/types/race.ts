@@ -32,6 +32,8 @@ export interface RaceProgress {
 
 export interface RoomPlayerInfo {
   id: string
+  /** WebSocket peer ID of the computer controlling this racer (supports 1-4 local players per machine). */
+  ownerPeerId?: string
   name: string
   color: string
   kartId: string
@@ -39,6 +41,28 @@ export interface RoomPlayerInfo {
   status: PlayerStatus
   joinedAt: number
   race: RaceProgress | null
+}
+
+export interface LobbyChatMessage {
+  id: string
+  senderId: string
+  senderName: string
+  faceId: string
+  color: string
+  text: string
+  timestamp: number
+  system?: boolean
+}
+
+export interface SpectatorReactionPayload {
+  id: string
+  senderId: string
+  senderName: string
+  faceId: string
+  emoji: string
+  label: string
+  targetName?: string
+  timestamp: number
 }
 
 export interface RaceInfo {

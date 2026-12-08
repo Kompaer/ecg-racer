@@ -428,7 +428,9 @@ function computeLivePosition(localPos: { x: number, y: number, z: number }): num
 
 /** Handles incoming online attacks (Overhead-Projektor blind, Klausuren-Stapel, Rammbock knockback). */
 function applyIncomingItemEffect(eff: IncomingItemEffect) {
+  const myId = props.localPlayer?.id
   if (eff.kind === 'overhead_projector') {
+    if (myId && eff.attackerId === myId) return
     const dur = eff.durationSec || 3.4
     itemEffects.projectorBlindDuration = dur
     itemEffects.projectorBlindRemaining = dur
@@ -634,19 +636,22 @@ function activateHeldItem(
   if (item === 'vr_teleport') {
     const isSelfFirst = myIdx === 0
     if (otherRacers.length === 0) {
-      // Solo VR Teleport: beam 16m forward along kart facing!
-      const rot = rawBody.rotation()
-      const fx = -2 * (rot.x * rot.z + rot.w * rot.y)
-      const fz = -(1 - 2 * (rot.x * rot.x + rot.y * rot.y))
-      const len = Math.hypot(fx, fz) || 1
-      const toX = pos.x + (fx / len) * 16
-      const toY = pos.y + 0.6
-      const toZ = pos.z + (fz / len) * 16
+      // Solo VR Teleport (no rival in reach): beam safely back to the current/last checkpoint pad!
+      const cpTarget = lastRespawnTransform || initialSpawnTransform.value
+      const toX = cpTarget.pos[0]
+      const toY = cpTarget.pos[1] + 0.85
+      const toZ = cpTarget.pos[2]
       addVrBeam([pos.x, pos.y, pos.z], [toX, toY, toZ])
       rawBody.setTranslation({ x: toX, y: toY, z: toZ }, true)
+      rawBody.setRotation(
+        { x: cpTarget.rot[0], y: cpTarget.rot[1], z: cpTarget.rot[2], w: cpTarget.rot[3] },
+        true
+      )
+      rawBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      rawBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
       itemEffects.vrTeleportFlash = 0.9
       raceAudio.playVrTeleport()
-      showBanner('VR TELEPORT WARP!', 2.0)
+      showBanner('VR TELEPORT -> CHECKPOINT!', 2.0)
       triggerFaceSound('boost')
       emit('useItem', { item: 'vr_teleport', isSelfFirst: true })
       return

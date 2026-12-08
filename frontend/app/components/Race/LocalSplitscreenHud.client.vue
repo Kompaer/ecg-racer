@@ -15,6 +15,7 @@ import { formatRaceTime, ordinal } from '~/types/race'
 import { getItemDefinition } from '~/types/items'
 import type { RaceFeedEvent, RaceSpeedClass } from '~/types/items'
 import type { CourseData } from '~/types/course'
+import type { RemotePlayerEntry } from '~/composables/useMultiplayerSession'
 
 const props = withDefaults(
   defineProps<{
@@ -30,17 +31,24 @@ const props = withDefaults(
     finishCountdownMs: number | null
     raceElapsedMs: number
     raceEvents?: RaceFeedEvent[]
+    isOnlineMode?: boolean
+    isHost?: boolean
+    remotePlayers?: RemotePlayerEntry[]
   }>(),
   {
     course: null,
     speedClass: '100cc',
     mirrored: false,
-    raceEvents: () => []
+    raceEvents: () => [],
+    isOnlineMode: false,
+    isHost: false,
+    remotePlayers: () => []
   }
 )
 
 const emit = defineEmits<{
   restart: []
+  returnLobby: []
   exit: []
 }>()
 
@@ -61,7 +69,7 @@ const liveStandings = computed(() => {
 })
 
 const minimapRacers = computed<MinimapRacerMarker[]>(() => {
-  return props.players.map((p) => {
+  const markers: MinimapRacerMarker[] = props.players.map((p) => {
     const h = hudByPlayerId.value.get(p.id)
     return {
       id: p.id,
@@ -72,6 +80,22 @@ const minimapRacers = computed<MinimapRacerMarker[]>(() => {
       z: h?.posZ ?? 0
     }
   })
+
+  if (props.isOnlineMode && props.remotePlayers.length > 0) {
+    for (const peer of props.remotePlayers) {
+      if (peer.status !== 'racing') continue
+      markers.push({
+        id: peer.id,
+        name: peer.name,
+        faceId: peer.avatar.faceId,
+        color: '#94a3b8',
+        x: peer.state.x,
+        z: peer.state.z
+      })
+    }
+  }
+
+  return markers
 })
 
 const gridClass = computed(() => {
@@ -99,12 +123,87 @@ function posBadgeClass(pos: number): string {
 </script>
 
 <template>
-  <div class="pointer-events-none fixed inset-0 z-40">
-    <!-- Matching Splitscreen Grid Overlay (exact 1:1 alignment with WebGL scissor rects) -->
-    <div
-      class="grid h-full w-full"
-      :class="gridClass"
-    >
+  <div class="flex h-screen w-full flex-col overflow-hidden bg-[#0b0e1f]">
+    <!-- Dedicated Slim Top Broadcast Control Bar (never overlaps splitscreen player HUDs!) -->
+    <header class="relative z-50 flex h-11 shrink-0 items-center justify-between gap-2 border-b-2 border-[#04060f] bg-[#0e1228] px-3 shadow-[0_3px_0_#04060f]">
+      <!-- Left: Track + Speed Class + Mode Badges -->
+      <div class="flex min-w-0 items-center gap-2">
+        <span class="checkered-bar hidden h-5 w-2.5 shrink-0 -skew-x-12 border border-[#04060f] sm:inline-block" />
+        <span class="truncate font-display text-base leading-none font-black tracking-wide text-white uppercase italic sm:text-lg">
+          {{ courseName }}
+        </span>
+        <span class="shrink-0 border border-[#04060f] bg-[#00e5ff] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#090b1a] uppercase">
+          {{ speedClass }}
+        </span>
+        <span
+          v-if="mirrored"
+          class="shrink-0 border border-[#04060f] bg-[#ff2e63] px-1.5 py-0.5 font-mono text-[10px] font-black text-white uppercase"
+        >
+          MIRROR
+        </span>
+        <span
+          v-if="isOnlineMode"
+          class="hidden shrink-0 border border-[#04060f] bg-[#4ade80] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#090b1a] uppercase md:inline-block"
+        >
+          ONLINE {{ players.length }}P
+        </span>
+      </div>
+
+      <!-- Center: Live Race Clock -->
+      <div class="flex shrink-0 items-center gap-2">
+        <div class="border-2 border-[#04060f] bg-[#161d3d] px-3 py-0.5 font-mono-num text-sm font-black text-[#ffd60a] shadow-[2px_2px_0_#04060f]">
+          {{ formatRaceTime(raceElapsedMs) }}
+        </div>
+        <div
+          v-if="finishCountdownMs !== null && finishCountdownMs > 0"
+          class="border-2 border-[#04060f] bg-[#ff2e63] px-2.5 py-0.5 font-mono text-[11px] font-black tracking-wider text-white uppercase shadow-[2px_2px_0_#04060f]"
+        >
+          Ends {{ Math.ceil(finishCountdownMs / 1000) }}s!
+        </div>
+      </div>
+
+      <!-- Right: Audio + Match Actions -->
+      <div class="flex shrink-0 items-center gap-1.5">
+        <ClientOnly>
+          <AudioSettingsPopover compact />
+        </ClientOnly>
+        <button
+          v-if="!isOnlineMode"
+          type="button"
+          class="cursor-pointer border-2 border-[#04060f] bg-[#00e5ff] px-2.5 py-1 font-mono text-[10px] font-black text-[#090b1a] uppercase shadow-[2px_2px_0_#04060f] hover:bg-[#5ceeff]"
+          @click="emit('restart')"
+        >
+          Restart
+        </button>
+        <button
+          v-else-if="isHost"
+          type="button"
+          class="cursor-pointer border-2 border-[#04060f] bg-[#ffd60a] px-2.5 py-1 font-mono text-[10px] font-black text-[#090b1a] uppercase shadow-[2px_2px_0_#04060f] hover:bg-[#ffe14d]"
+          @click="emit('returnLobby')"
+        >
+          Lobby
+        </button>
+        <button
+          type="button"
+          class="cursor-pointer border-2 border-[#04060f] bg-[#ff2e63] px-2.5 py-1 font-mono text-[10px] font-black text-white uppercase shadow-[2px_2px_0_#04060f] hover:bg-[#ff4778]"
+          @click="emit('exit')"
+        >
+          {{ isOnlineMode ? 'Leave' : 'Exit' }}
+        </button>
+      </div>
+    </header>
+
+    <!-- Exact 1:1 Splitscreen Stage (WebGL Canvas + Matching Quadrant HUD Overlay) -->
+    <div class="relative min-h-0 flex-1 overflow-hidden">
+      <!-- 3D Splitscreen Canvas Slot -->
+      <slot />
+
+      <!-- Matching Splitscreen Grid Overlay (exact 1:1 alignment with WebGL scissor rects) -->
+      <div class="pointer-events-none absolute inset-0 z-40">
+        <div
+          class="grid h-full w-full"
+          :class="gridClass"
+        >
       <div
         v-for="p in players"
         :key="`hud-${p.id}`"
@@ -326,75 +425,35 @@ function posBadgeClass(pos: number): string {
     </div>
 
     <!-- Floating Spline Minimap on Split Seam for 2P & 4P -->
-    <div
-      v-if="course && players.length !== 3"
-      class="pointer-events-none fixed z-40"
-      :class="
-        players.length === 2 && splitLayout2P === 'horizontal'
-          ? 'top-1/2 left-3 -translate-y-1/2'
-          : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'
-      "
-    >
-      <RaceMinimap
-        :course="course"
-        :racers="minimapRacers"
-        :mirrored="mirrored"
-        compact
-      />
-    </div>
+        <div
+          v-if="course && players.length !== 3"
+          class="pointer-events-none absolute z-40"
+          :class="
+            players.length === 2 && splitLayout2P === 'horizontal'
+              ? 'top-1/2 left-3 -translate-y-1/2'
+              : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'
+          "
+        >
+          <RaceMinimap
+            :course="course"
+            :racers="minimapRacers"
+            :mirrored="mirrored"
+            compact
+          />
+        </div>
 
-    <!-- Lower-Center Live Commentary & Overtake Event Feed (for players & couch viewers!) -->
-    <RaceEventFeed :events="raceEvents" />
+        <!-- Lower-Center Live Commentary & Overtake Event Feed (for players & couch viewers!) -->
+        <RaceEventFeed :events="raceEvents" />
 
-    <!-- Top-Center Floating Compact Match Controls Strip -->
-    <div class="pointer-events-auto fixed top-2 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#04060f] bg-[#0e1228]/95 px-2.5 py-1 shadow-[4px_4px_0_#04060f]">
-      <span class="border border-[#04060f] bg-[#00e5ff] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#090b1a] uppercase">
-        {{ speedClass }}
-      </span>
-      <span
-        v-if="mirrored"
-        class="border border-[#04060f] bg-[#ff2e63] px-1.5 py-0.5 font-mono text-[9px] font-black text-white uppercase"
-      >
-        MIRROR
-      </span>
-      <span class="hidden font-mono-num text-xs font-black text-[#ffd60a] sm:inline">
-        {{ formatRaceTime(raceElapsedMs) }}
-      </span>
-      <span class="hidden h-4 w-0.5 bg-[#2b3663] sm:inline-block" />
-      <ClientOnly>
-        <AudioSettingsPopover compact />
-      </ClientOnly>
-      <button
-        type="button"
-        class="cursor-pointer border-2 border-[#04060f] bg-[#00e5ff] px-2 py-1 font-mono text-[10px] font-black text-[#090b1a] uppercase hover:bg-[#5ceeff]"
-        @click="emit('restart')"
-      >
-        Restart
-      </button>
-      <button
-        type="button"
-        class="cursor-pointer border-2 border-[#04060f] bg-[#ff2e63] px-2 py-1 font-mono text-[10px] font-black text-white uppercase hover:bg-[#ff4778]"
-        @click="emit('exit')"
-      >
-        Exit
-      </button>
-    </div>
-
-    <!-- Finishing Countdown Alert (when 1st player has crossed the finish line) -->
-    <div
-      v-if="finishCountdownMs !== null && finishCountdownMs > 0"
-      class="pointer-events-none fixed top-14 left-1/2 z-50 -translate-x-1/2 border-2 border-[#04060f] bg-[#ff2e63] px-4 py-1 font-mono text-xs font-black tracking-wider text-white uppercase shadow-[4px_4px_0_#04060f]"
-    >
-      Race ends in {{ Math.ceil(finishCountdownMs / 1000) }}s!
-    </div>
-
-    <!-- Shared 3 - 2 - 1 - GO! Countdown Slam -->
-    <div
-      v-if="countdownLabel"
-      class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center"
-    >
-      <div class="font-display -skew-x-10 border-4 border-[#04060f] bg-[#ffd60a] px-14 py-5 text-center text-8xl font-black tracking-wider text-[#090b1a] uppercase italic shadow-[10px_10px_0_#ff2e63]">
-        <span class="inline-block skew-x-10">{{ countdownLabel }}</span>
+        <!-- Shared 3 - 2 - 1 - GO! Countdown Slam -->
+        <div
+          v-if="countdownLabel"
+          class="pointer-events-none absolute inset-0 z-50 flex items-center justify-center"
+        >
+          <div class="font-display -skew-x-10 border-4 border-[#04060f] bg-[#ffd60a] px-14 py-5 text-center text-8xl font-black tracking-wider text-[#090b1a] uppercase italic shadow-[10px_10px_0_#ff2e63]">
+            <span class="inline-block skew-x-10">{{ countdownLabel }}</span>
+          </div>
+        </div>
       </div>
     </div>
   </div>
