@@ -99,7 +99,7 @@ useSeoMeta({
             <div
               class="bg-[#ffd60a] px-4 py-1 font-display -skew-x-10 text-5xl font-black tracking-tight text-[#090b1a] italic shadow-[6px_6px_0_#00539b]"
             >
-              <span class="inline-block skew-x-10">LF</span>
+              <span class="inline-block skew-x-10">LE</span>
             </div>
             <p
               class="mt-2 font-mono text-xs font-extrabold tracking-[0.3em] text-[#00e5ff] uppercase"

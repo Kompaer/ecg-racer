@@ -14,6 +14,8 @@ import {
   getSuitCombo
 } from '~/types/avatar'
 import { ordinal } from '~/types/race'
+import { RACE_SPEED_CLASSES } from '~/types/items'
+import type { RaceSpeedClass } from '~/types/items'
 
 export interface LocalCupStanding {
   playerId: string
@@ -42,6 +44,8 @@ const props = defineProps<{
   availableCars: CarSummary[]
   selectedCourseId: string
   splitLayout2P: 'horizontal' | 'vertical'
+  speedClass: RaceSpeedClass
+  mirrored: boolean
   cupStandings: LocalCupStanding[]
   lastRaceExists: boolean
 }>()
@@ -54,6 +58,8 @@ const emit = defineEmits<{
   'select-face': [payload: { playerId: string, faceId: string }]
   'select-course': [courseId: string]
   'update:splitLayout2P': [layout: 'horizontal' | 'vertical']
+  'update:speedClass': [speedClass: RaceSpeedClass]
+  'update:mirrored': [mirrored: boolean]
   'auto-assign-inputs': []
   'start-race': []
   'replay-podium': []
@@ -468,6 +474,57 @@ function getBindingUsedBySlot(binding: Exclude<ControlBinding, 'all'>, selfId: s
               {{ c.laps }}L
             </span>
           </button>
+        </div>
+
+        <!-- Engine Class (50cc / 100cc / 200cc) + Mirrored Toggle -->
+        <div class="border-t-2 border-[#232d54] pt-3">
+          <div class="mb-2 flex items-center justify-between">
+            <span class="font-mono text-[10px] font-extrabold tracking-widest text-[#00e5ff] uppercase">
+              Difficulty &amp; Mirror Mode
+            </span>
+            <span class="font-mono text-[10px] font-bold text-slate-400">
+              {{ speedClass }}{{ mirrored ? ' • MIRRORED' : '' }}
+            </span>
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            <button
+              v-for="cls in RACE_SPEED_CLASSES"
+              :key="`local-cls-${cls.id}`"
+              type="button"
+              class="flex cursor-pointer flex-col items-center justify-center border-2 px-2 py-1.5 transition"
+              :class="
+                speedClass === cls.id
+                  ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a] shadow-[3px_3px_0_#04060f]'
+                  : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-white'
+              "
+              @click="emit('update:speedClass', cls.id)"
+            >
+              <span class="font-display text-base leading-none font-black uppercase italic">
+                {{ cls.label }}
+              </span>
+              <span class="mt-0.5 font-mono text-[8px] font-extrabold uppercase opacity-80">
+                {{ cls.subtitle }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="flex cursor-pointer flex-col items-center justify-center border-2 px-2 py-1.5 transition"
+              :class="
+                mirrored
+                  ? 'border-[#04060f] bg-[#ff2e63] text-white shadow-[3px_3px_0_#04060f]'
+                  : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#ff2e63]'
+              "
+              @click="emit('update:mirrored', !mirrored)"
+            >
+              <span class="font-display text-base leading-none font-black uppercase italic">
+                MIRROR
+              </span>
+              <span class="mt-0.5 font-mono text-[8px] font-extrabold uppercase opacity-85">
+                {{ mirrored ? 'ON' : 'OFF' }}
+              </span>
+            </button>
+          </div>
         </div>
 
         <button

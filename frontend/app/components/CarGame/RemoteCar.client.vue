@@ -96,6 +96,7 @@ onBeforeRender(({ delta }) => {
   motion.steer = typeof s.steer === 'number'
     ? s.steer
     : Math.max(-1, Math.min(1, (s.angY || 0) / 2.2))
+  motion.shieldActive = Boolean(s.shieldActive)
 
   const rawBody = remoteBodyRef.value?.instance
   if (rawBody) {

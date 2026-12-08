@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
+import RaceItemEffectsOverlay from '~/components/Race/RaceItemEffectsOverlay.client.vue'
+import RaceEventFeed from '~/components/Race/RaceEventFeed.client.vue'
+import RaceMinimap from '~/components/Race/RaceMinimap.client.vue'
+import type { MinimapRacerMarker } from '~/components/Race/RaceMinimap.client.vue'
 import type {
   LocalPlayerConfig,
   LocalPlayerHudState
@@ -8,17 +12,32 @@ import type {
 import { getControlBindingInfo } from '~/composables/useCarControls'
 import { getAvatarFace } from '~/types/avatar'
 import { formatRaceTime, ordinal } from '~/types/race'
+import { getItemDefinition } from '~/types/items'
+import type { RaceFeedEvent, RaceSpeedClass } from '~/types/items'
+import type { CourseData } from '~/types/course'
 
-const props = defineProps<{
-  players: LocalPlayerConfig[]
-  huds: LocalPlayerHudState[]
-  courseName: string
-  totalLaps: number
-  splitLayout2P: 'horizontal' | 'vertical'
-  countdownLabel: string | null
-  finishCountdownMs: number | null
-  raceElapsedMs: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    course?: CourseData | null
+    players: LocalPlayerConfig[]
+    huds: LocalPlayerHudState[]
+    courseName: string
+    totalLaps: number
+    splitLayout2P: 'horizontal' | 'vertical'
+    speedClass?: RaceSpeedClass
+    mirrored?: boolean
+    countdownLabel: string | null
+    finishCountdownMs: number | null
+    raceElapsedMs: number
+    raceEvents?: RaceFeedEvent[]
+  }>(),
+  {
+    course: null,
+    speedClass: '100cc',
+    mirrored: false,
+    raceEvents: () => []
+  }
+)
 
 const emit = defineEmits<{
   restart: []
@@ -38,6 +57,20 @@ const liveStandings = computed(() => {
     const ha = hudByPlayerId.value.get(a.id)
     const hb = hudByPlayerId.value.get(b.id)
     return (ha?.position ?? 9) - (hb?.position ?? 9)
+  })
+})
+
+const minimapRacers = computed<MinimapRacerMarker[]>(() => {
+  return props.players.map((p) => {
+    const h = hudByPlayerId.value.get(p.id)
+    return {
+      id: p.id,
+      name: p.name,
+      faceId: p.avatar.faceId,
+      color: p.badgeColor,
+      x: h?.posX ?? 0,
+      z: h?.posZ ?? 0
+    }
   })
 })
 
@@ -77,6 +110,12 @@ function posBadgeClass(pos: number): string {
         :key="`hud-${p.id}`"
         class="relative overflow-hidden border-2 border-[#04060f]"
       >
+        <!-- Per-quadrant Campus Chaos item overlays (Overhead-Projektor, Klausuren-Stapel, Rammbock, VR Flash) -->
+        <RaceItemEffectsOverlay
+          compact
+          :effects="hudByPlayerId.get(p.id)?.itemEffects"
+        />
+
         <!-- Subtle per-quadrant boost glow & impact flash edge -->
         <div
           v-if="(hudByPlayerId.get(p.id)?.boostIntensity ?? 0) > 0.05"
@@ -96,7 +135,7 @@ function posBadgeClass(pos: number): string {
         />
 
         <!-- Top-Left: Player Tag + Face + Control Badge -->
-        <div class="absolute top-2.5 left-2.5 flex items-center gap-2 border-2 border-[#04060f] bg-[#0e1228]/92 px-2 py-1 shadow-[3px_3px_0_#04060f]">
+        <div class="absolute top-2.5 left-2.5 z-40 flex items-center gap-2 border-2 border-[#04060f] bg-[#0e1228]/92 px-2 py-1 shadow-[3px_3px_0_#04060f]">
           <span
             class="px-1.5 py-0.5 font-display text-sm leading-none font-black text-[#090b1a] italic"
             :style="{ backgroundColor: p.badgeColor }"
@@ -119,7 +158,7 @@ function posBadgeClass(pos: number): string {
         </div>
 
         <!-- Top-Right: Position & Lap Telemetry -->
-        <div class="absolute top-2.5 right-2.5 flex items-stretch overflow-hidden border-2 border-[#04060f] bg-[#0e1228]/92 shadow-[3px_3px_0_#04060f]">
+        <div class="absolute top-2.5 right-2.5 z-40 flex items-stretch overflow-hidden border-2 border-[#04060f] bg-[#0e1228]/92 shadow-[3px_3px_0_#04060f]">
           <div
             class="flex flex-col items-center justify-center border-r-2 border-[#04060f] px-2.5 py-1"
             :class="posBadgeClass(hudByPlayerId.get(p.id)?.position ?? 1)"
@@ -141,7 +180,7 @@ function posBadgeClass(pos: number): string {
         <!-- Center-Top Status Banner (BOOST PAD!, FINAL LAP!, FINISH!) -->
         <div
           v-if="hudByPlayerId.get(p.id)?.statusBanner && !countdownLabel"
-          class="absolute top-14 left-1/2 -translate-x-1/2"
+          class="absolute top-14 left-1/2 z-40 -translate-x-1/2"
         >
           <div
             class="font-display -skew-x-10 border-2 border-[#04060f] px-4 py-0.5 text-base font-black tracking-wider uppercase italic shadow-[4px_4px_0_#04060f] sm:text-lg"
@@ -158,7 +197,7 @@ function posBadgeClass(pos: number): string {
         <!-- Bottom-Center: Compact Drift Charge Meter -->
         <div
           v-if="(hudByPlayerId.get(p.id)?.driftDir ?? 0) !== 0"
-          class="absolute bottom-3 left-1/2 -translate-x-1/2 border-2 border-[#04060f] bg-[#0e1228]/92 px-2.5 py-1 shadow-[3px_3px_0_#04060f]"
+          class="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 border-2 border-[#04060f] bg-[#0e1228]/92 px-2.5 py-1 shadow-[3px_3px_0_#04060f]"
         >
           <div class="h-1.5 w-28 overflow-hidden bg-[#1b2244]">
             <div
@@ -172,16 +211,25 @@ function posBadgeClass(pos: number): string {
         </div>
 
         <!-- Bottom-Right: Held Item + Speedometer -->
-        <div class="absolute right-2.5 bottom-2.5 flex items-end gap-1.5">
+        <div class="absolute right-2.5 bottom-2.5 z-40 flex items-end gap-1.5">
           <div
-            v-if="hudByPlayerId.get(p.id)?.heldItem"
-            class="border-2 border-[#04060f] bg-[#ff2e63] px-2 py-1 text-center text-white shadow-[3px_3px_0_#04060f]"
+            v-if="hudByPlayerId.get(p.id)?.heldItemId"
+            class="border-2 border-[#04060f] px-2 py-1 text-center shadow-[3px_3px_0_#04060f]"
+            :style="{
+              backgroundColor: getItemDefinition(hudByPlayerId.get(p.id)?.heldItemId)?.bgColor || '#ff2e63',
+              color: getItemDefinition(hudByPlayerId.get(p.id)?.heldItemId)?.textColor || '#ffffff'
+            }"
           >
             <div class="font-mono text-[8px] font-black uppercase">
               {{ getControlBindingInfo(p.binding).itemHint }}
             </div>
-            <div class="font-display text-xs leading-tight font-black uppercase italic">
-              Boost
+            <div class="font-display flex items-center justify-center gap-1 text-xs leading-tight font-black uppercase italic">
+              <UIcon
+                v-if="getItemDefinition(hudByPlayerId.get(p.id)?.heldItemId)?.icon"
+                :name="getItemDefinition(hudByPlayerId.get(p.id)?.heldItemId)!.icon"
+                class="size-3"
+              />
+              <span>{{ getItemDefinition(hudByPlayerId.get(p.id)?.heldItemId)?.shortName || 'ITEM' }}</span>
             </div>
           </div>
 
@@ -214,7 +262,7 @@ function posBadgeClass(pos: number): string {
         <div class="flex items-center justify-between border-b-2 border-[#2b3663] pb-2">
           <div>
             <div class="font-mono text-[10px] font-black tracking-widest text-[#00e5ff] uppercase">
-              {{ courseName }}
+              {{ courseName }} &bull; {{ speedClass }}{{ mirrored ? ' MIRROR' : '' }}
             </div>
             <div class="font-display text-2xl leading-none font-black text-white uppercase italic">
               Live Standings
@@ -225,34 +273,48 @@ function posBadgeClass(pos: number): string {
           </div>
         </div>
 
-        <div class="my-auto space-y-2 py-2">
-          <div
-            v-for="p in liveStandings"
-            :key="`monitor-${p.id}`"
-            class="flex items-center justify-between border-2 border-[#232d54] bg-[#131832] px-3 py-2"
-          >
-            <div class="flex items-center gap-2.5">
-              <span
-                class="font-display inline-flex w-8 justify-center border border-[#04060f] py-0.5 text-xs font-black"
-                :class="posBadgeClass(hudByPlayerId.get(p.id)?.position ?? 1)"
-              >
-                {{ ordinal(hudByPlayerId.get(p.id)?.position ?? 1) }}
+        <div class="my-auto grid grid-cols-12 items-center gap-3 py-2">
+          <div class="col-span-7 space-y-2">
+            <div
+              v-for="p in liveStandings"
+              :key="`monitor-${p.id}`"
+              class="flex items-center justify-between border-2 border-[#232d54] bg-[#131832] px-2.5 py-1.5"
+            >
+              <div class="flex min-w-0 items-center gap-2">
+                <span
+                  class="font-display inline-flex w-7 shrink-0 justify-center border border-[#04060f] py-0.5 text-xs font-black"
+                  :class="posBadgeClass(hudByPlayerId.get(p.id)?.position ?? 1)"
+                >
+                  {{ ordinal(hudByPlayerId.get(p.id)?.position ?? 1) }}
+                </span>
+                <img
+                  :src="getAvatarFace(p.avatar.faceId).texture"
+                  :alt="p.name"
+                  class="size-6 shrink-0 border-2 object-cover"
+                  :style="{ borderColor: p.badgeColor }"
+                >
+                <span class="truncate font-display text-base font-black text-white uppercase italic">{{ p.name }}</span>
+              </div>
+              <span class="font-mono-num shrink-0 text-[11px] font-black text-[#00e5ff]">
+                {{
+                  hudByPlayerId.get(p.id)?.finished
+                    ? formatRaceTime(hudByPlayerId.get(p.id)?.finishTimeMs ?? null)
+                    : `L${hudByPlayerId.get(p.id)?.lap ?? 1}/${totalLaps}`
+                }}
               </span>
-              <img
-                :src="getAvatarFace(p.avatar.faceId).texture"
-                :alt="p.name"
-                class="size-7 border-2 object-cover"
-                :style="{ borderColor: p.badgeColor }"
-              >
-              <span class="font-display text-lg font-black text-white uppercase italic">{{ p.name }}</span>
             </div>
-            <span class="font-mono-num text-xs font-black text-[#00e5ff]">
-              {{
-                hudByPlayerId.get(p.id)?.finished
-                  ? formatRaceTime(hudByPlayerId.get(p.id)?.finishTimeMs ?? null)
-                  : `LAP ${hudByPlayerId.get(p.id)?.lap ?? 1}/${totalLaps}`
-              }}
-            </span>
+          </div>
+
+          <div
+            v-if="course"
+            class="col-span-5 flex items-center justify-center"
+          >
+            <RaceMinimap
+              :course="course"
+              :racers="minimapRacers"
+              :mirrored="mirrored"
+              compact
+            />
           </div>
         </div>
 
@@ -263,8 +325,38 @@ function posBadgeClass(pos: number): string {
       </div>
     </div>
 
+    <!-- Floating Spline Minimap on Split Seam for 2P & 4P -->
+    <div
+      v-if="course && players.length !== 3"
+      class="pointer-events-none fixed z-40"
+      :class="
+        players.length === 2 && splitLayout2P === 'horizontal'
+          ? 'top-1/2 left-3 -translate-y-1/2'
+          : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'
+      "
+    >
+      <RaceMinimap
+        :course="course"
+        :racers="minimapRacers"
+        :mirrored="mirrored"
+        compact
+      />
+    </div>
+
+    <!-- Lower-Center Live Commentary & Overtake Event Feed (for players & couch viewers!) -->
+    <RaceEventFeed :events="raceEvents" />
+
     <!-- Top-Center Floating Compact Match Controls Strip -->
     <div class="pointer-events-auto fixed top-2 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#04060f] bg-[#0e1228]/95 px-2.5 py-1 shadow-[4px_4px_0_#04060f]">
+      <span class="border border-[#04060f] bg-[#00e5ff] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#090b1a] uppercase">
+        {{ speedClass }}
+      </span>
+      <span
+        v-if="mirrored"
+        class="border border-[#04060f] bg-[#ff2e63] px-1.5 py-0.5 font-mono text-[9px] font-black text-white uppercase"
+      >
+        MIRROR
+      </span>
       <span class="hidden font-mono-num text-xs font-black text-[#ffd60a] sm:inline">
         {{ formatRaceTime(raceElapsedMs) }}
       </span>

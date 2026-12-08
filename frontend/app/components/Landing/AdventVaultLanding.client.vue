@@ -509,7 +509,7 @@ onUnmounted(() => {
           class="pointer-events-auto flex items-center gap-3.5"
         >
           <div class="bg-[#ffd60a] px-3 py-1 font-display -skew-x-10 text-2xl leading-none font-black tracking-tight text-[#090b1a] italic shadow-[4px_4px_0_#00539b]">
-            <span class="inline-block skew-x-10">LF</span>
+            <span class="inline-block skew-x-10">LE</span>
           </div>
           <div class="leading-tight">
             <div class="font-mono text-[10px] font-bold tracking-[0.26em] text-[#00e5ff] uppercase">
@@ -569,7 +569,7 @@ onUnmounted(() => {
           </div>
 
           <h1 class="mt-1 font-display -skew-x-8 text-5xl leading-none font-black tracking-wider text-white uppercase italic drop-shadow-[6px_6px_0_#04060e] sm:text-7xl">
-            GEBÄUDE <span class="text-[#ffd60a]">LF</span>
+            GEBÄUDE <span class="text-[#ffd60a]">LE</span>
           </h1>
           <p class="mt-1.5 font-mono text-[11px] font-bold tracking-[0.34em] text-[#00e5ff] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] sm:text-xs">
             OFFEN IM DENKEN // LOTHARSTRASSE
@@ -618,7 +618,7 @@ onUnmounted(() => {
           <!-- Riveted UDE Industrial Nameplate -->
           <div class="ude-plate mb-3.5 flex items-center justify-between px-3 py-1.5">
             <span class="font-display text-sm font-black tracking-[0.2em] text-[#090b1a] uppercase">
-              CAMPUS DU • LF
+              CAMPUS DU • LE
             </span>
             <span class="font-mono text-[10px] font-extrabold tracking-[0.16em] text-[#090b1a]/80 uppercase">
               ZAHLENSCHLOSS
@@ -738,7 +738,7 @@ onUnmounted(() => {
           class="mt-[44vh] text-center"
         >
           <p class="font-display -skew-x-10 text-3xl font-black tracking-[0.18em] text-[#ffd60a] uppercase italic drop-shadow-[4px_4px_0_#04060e] sm:text-5xl">
-            CAMPUS DUISBURG // GEBÄUDE LF
+            CAMPUS DUISBURG // GEBÄUDE LE
           </p>
         </div>
 

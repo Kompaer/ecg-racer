@@ -19,6 +19,12 @@ import type {
 } from '../../app/types/race'
 import { createDefaultCourse } from '../../app/types/course'
 import type { CourseData } from '../../app/types/course'
+import {
+  formatRaceEventMessage,
+  getProjectorCaptions,
+  sanitizeSpeedClass
+} from '../../app/types/items'
+import type { ItemId, RaceSpeedClass } from '../../app/types/items'
 import { getStoredCourse } from './courseStorage'
 import { recordRaceOnLeaderboard, readLeaderboard } from './leaderboardStorage'
 import { isCookieHeaderUnlocked } from './authGate'
@@ -45,6 +51,7 @@ export interface CarTransformState {
   vz: number
   angY: number
   steer?: number
+  shieldActive?: boolean
   timestamp: number
 }
 
@@ -65,6 +72,8 @@ interface ActiveRaceState {
   courseId: string
   courseName: string
   laps: number
+  speedClass: RaceSpeedClass
+  mirrored: boolean
   status: RaceStatus
   startAtEpochMs: number | null
   participants: string[]
@@ -80,6 +89,8 @@ export interface GameSession {
   hostId: string
   phase: RoomPhase
   courseId: string
+  speedClass: RaceSpeedClass
+  mirrored: boolean
   createdAt: number
   players: Map<string, RoomPlayer>
   race: ActiveRaceState | null
@@ -92,6 +103,8 @@ export interface SessionSummary {
   hostId: string
   phase: RoomPhase
   courseId: string
+  speedClass: RaceSpeedClass
+  mirrored: boolean
   createdAt: number
   playerCount: number
   players: Array<{
@@ -189,6 +202,8 @@ function toRaceInfo(race: ActiveRaceState | null): RaceInfo | null {
     courseId: race.courseId,
     courseName: race.courseName,
     laps: race.laps,
+    speedClass: race.speedClass,
+    mirrored: race.mirrored,
     status: race.status,
     startsInMs: race.startAtEpochMs !== null ? race.startAtEpochMs - now : null,
     participants: [...race.participants],
@@ -204,6 +219,8 @@ export function buildRoomSnapshot(session: GameSession): RoomSnapshot {
     hostId: session.hostId,
     phase: session.phase,
     selectedCourseId: session.courseId,
+    speedClass: session.speedClass,
+    mirrored: session.mirrored,
     players: Array.from(session.players.values()).map(toPlayerInfo),
     race: toRaceInfo(session.race),
     lastResults: session.lastResults
@@ -219,6 +236,8 @@ export function getSessionsSummary(): SessionSummary[] {
       hostId: session.hostId,
       phase: session.phase,
       courseId: session.courseId,
+      speedClass: session.speedClass,
+      mirrored: session.mirrored,
       createdAt: session.createdAt,
       playerCount: session.players.size,
       players: Array.from(session.players.values()).map(p => ({
@@ -591,6 +610,8 @@ async function startSessionRace(session: GameSession, overrideCourseId?: string)
     courseId: session.courseId,
     courseName,
     laps,
+    speedClass: session.speedClass,
+    mirrored: session.mirrored,
     status: 'loading',
     startAtEpochMs: null,
     participants,
@@ -666,12 +687,16 @@ export const gameWebSocketHooks = {
       const avatar = data.payload?.avatar
 
       const sessionId = `room-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+      const speedClass = sanitizeSpeedClass(data.payload?.speedClass)
+      const mirrored = Boolean(data.payload?.mirrored)
       const session: GameSession = {
         id: sessionId,
         name: rawName || `Party Room #${sessions.size + 1}`,
         hostId: peer.id,
         phase: 'lobby',
         courseId,
+        speedClass,
+        mirrored,
         createdAt: Date.now(),
         players: new Map(),
         race: null,
@@ -751,6 +776,23 @@ export const gameWebSocketHooks = {
       const nextCourseId = typeof data.payload.courseId === 'string' ? data.payload.courseId.trim() : ''
       if (!nextCourseId) return
       session.courseId = nextCourseId
+
+      broadcastRoomState(session)
+      broadcastToAll({
+        type: 'sessions_list',
+        sessions: getSessionsSummary()
+      })
+      return
+    }
+
+    if (data.type === 'select_race_settings' && data.payload) {
+      if (session.hostId !== peer.id || session.phase !== 'lobby') return
+      if (data.payload.speedClass !== undefined) {
+        session.speedClass = sanitizeSpeedClass(data.payload.speedClass)
+      }
+      if (typeof data.payload.mirrored === 'boolean') {
+        session.mirrored = data.payload.mirrored
+      }
 
       broadcastRoomState(session)
       broadcastToAll({
@@ -840,6 +882,303 @@ export const gameWebSocketHooks = {
       return
     }
 
+    if (data.type === 'race_event' && data.payload) {
+      if (session.phase !== 'racing') return
+      const text = typeof data.payload.text === 'string' ? data.payload.text.slice(0, 180) : ''
+      if (!text) return
+      const badge = typeof data.payload.badge === 'string' ? data.payload.badge.slice(0, 28) : 'EVENT'
+      const icon = typeof data.payload.icon === 'string' ? data.payload.icon.slice(0, 40) : 'i-lucide-zap'
+      const accent = typeof data.payload.accent === 'string' ? data.payload.accent : 'cyan'
+      const faceId = typeof data.payload.faceId === 'string' ? data.payload.faceId : undefined
+      const eventId = typeof data.payload.id === 'string'
+        ? data.payload.id
+        : `ev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+
+      broadcastToSession(session.id, {
+        type: 'race_event',
+        event: { id: eventId, text, badge, icon, accent, faceId, createdAt: Date.now() }
+      })
+      return
+    }
+
+    if (data.type === 'hazard_hit' && data.payload) {
+      if (session.phase !== 'racing') return
+      const hazardId = typeof data.payload.hazardId === 'string' ? data.payload.hazardId : ''
+      if (!hazardId) return
+      broadcastToSession(session.id, {
+        type: 'hazard_removed',
+        hazardId
+      })
+      return
+    }
+
+    if (data.type === 'rammbock_hit' && data.payload) {
+      if (session.phase !== 'racing' || player.status !== 'racing') return
+      const targetId = typeof data.payload.targetId === 'string' ? data.payload.targetId : ''
+      const target = session.players.get(targetId)
+      if (!target || target.id === player.id) return
+
+      const impulseX = Math.max(-45, Math.min(45, Number(data.payload.impulseX) || 0))
+      const impulseY = Math.max(0, Math.min(18, Number(data.payload.impulseY) || 5))
+      const impulseZ = Math.max(-45, Math.min(45, Number(data.payload.impulseZ) || 0))
+
+      const targetPeer = connectedPeers.get(target.id)
+      if (targetPeer) {
+        sendJson(targetPeer, {
+          type: 'item_effect',
+          kind: 'rammbock_knockback',
+          attackerId: player.id,
+          attackerName: player.name,
+          targetId: target.id,
+          impulse: [impulseX, impulseY, impulseZ]
+        })
+      }
+
+      broadcastToSession(session.id, {
+        type: 'race_event',
+        event: {
+          id: `ram-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+          text: formatRaceEventMessage('rammbockHit', { actor: player.name, target: target.name }),
+          badge: 'RAMMBOCK',
+          icon: 'i-lucide-shield-alert',
+          accent: 'violet',
+          faceId: player.avatar.faceId,
+          createdAt: Date.now()
+        }
+      })
+      return
+    }
+
+    if (data.type === 'use_item' && data.payload) {
+      if (session.phase !== 'racing' || !session.race || player.status !== 'racing') return
+      const item = data.payload.item as ItemId | undefined
+      if (!item) return
+
+      const activeRacers = Array.from(session.players.values()).filter(
+        p => p.status === 'racing' && !p.race?.finished
+      )
+      const requestedTargetId = typeof data.payload.targetId === 'string' ? data.payload.targetId : ''
+      const ranked = [...activeRacers].sort((a, b) => {
+        const lapDiff = (b.race?.lap ?? 1) - (a.race?.lap ?? 1)
+        if (lapDiff !== 0) return lapDiff
+        return (b.race?.checkpoint ?? 0) - (a.race?.checkpoint ?? 0)
+      })
+
+      if (item === 'overhead_projector') {
+        const captions = getProjectorCaptions()
+        const caption = captions[Math.floor(Math.random() * captions.length)] || 'BLINDED BY LIGHT!'
+        broadcastToSession(
+          session.id,
+          {
+            type: 'item_effect',
+            kind: 'overhead_projector',
+            attackerId: player.id,
+            attackerName: player.name,
+            caption,
+            durationSec: 3.4
+          },
+          player.id
+        )
+        broadcastToSession(session.id, {
+          type: 'race_event',
+          event: {
+            id: `proj-${Date.now().toString(36)}`,
+            text: formatRaceEventMessage('overheadProjector', { actor: player.name }),
+            badge: 'PROJEKTOR',
+            icon: 'i-lucide-sun',
+            accent: 'yellow',
+            faceId: player.avatar.faceId,
+            createdAt: Date.now()
+          }
+        })
+        return
+      }
+
+      if (item === 'klausuren') {
+        const seed = Math.floor(Math.random() * 10000)
+        let victim: RoomPlayer | undefined
+        if (requestedTargetId && requestedTargetId !== player.id) {
+          victim = session.players.get(requestedTargetId)
+        }
+        if (!victim) {
+          const myIdx = ranked.findIndex(r => r.id === player.id)
+          if (myIdx > 0) victim = ranked[myIdx - 1]
+          else if (ranked.length > 1) victim = ranked[1]
+        }
+
+        if (victim) {
+          const victimPeer = connectedPeers.get(victim.id)
+          if (victimPeer) {
+            sendJson(victimPeer, {
+              type: 'item_effect',
+              kind: 'klausuren',
+              attackerId: player.id,
+              attackerName: player.name,
+              targetId: victim.id,
+              seed,
+              durationSec: 3.6
+            })
+          }
+          broadcastToSession(session.id, {
+            type: 'race_event',
+            event: {
+              id: `kl-${Date.now().toString(36)}`,
+              text: formatRaceEventMessage('klausurenHit', { actor: player.name, target: victim.name }),
+              badge: 'KLAUSUR 5,0',
+              icon: 'i-lucide-file-warning',
+              accent: 'yellow',
+              faceId: player.avatar.faceId,
+              createdAt: Date.now()
+            }
+          })
+        } else {
+          broadcastToSession(session.id, {
+            type: 'race_event',
+            event: {
+              id: `kl-${Date.now().toString(36)}`,
+              text: formatRaceEventMessage('klausurenSolo', { actor: player.name }),
+              badge: 'KLAUSUR 5,0',
+              icon: 'i-lucide-file-warning',
+              accent: 'yellow',
+              faceId: player.avatar.faceId,
+              createdAt: Date.now()
+            }
+          })
+        }
+        return
+      }
+
+      if (item === 'rammbock') {
+        broadcastToSession(session.id, {
+          type: 'race_event',
+          event: {
+            id: `ramact-${Date.now().toString(36)}`,
+            text: formatRaceEventMessage('rammbockActivate', { actor: player.name }),
+            badge: 'RAMMBOCK',
+            icon: 'i-lucide-shield-alert',
+            accent: 'violet',
+            faceId: player.avatar.faceId,
+            createdAt: Date.now()
+          }
+        })
+        return
+      }
+
+      if (item === 'fanta_bottle') {
+        const rawPos = Array.isArray(data.payload.pos) ? data.payload.pos : [player.state.x, player.state.y, player.state.z]
+        const hazard = {
+          id: typeof data.payload.hazardId === 'string'
+            ? data.payload.hazardId
+            : `fanta-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+          kind: 'fanta_bottle' as const,
+          ownerId: player.id,
+          ownerName: player.name,
+          ownerFaceId: player.avatar.faceId,
+          pos: [Number(rawPos[0]) || 0, Number(rawPos[1]) || 0, Number(rawPos[2]) || 0] as [number, number, number],
+          rotY: Number(data.payload.rotY) || 0,
+          createdAtMs: Date.now()
+        }
+        broadcastToSession(session.id, {
+          type: 'hazard_spawned',
+          hazard
+        })
+        broadcastToSession(session.id, {
+          type: 'race_event',
+          event: {
+            id: `fanta-drop-${Date.now().toString(36)}`,
+            text: formatRaceEventMessage('fantaDrop', { actor: player.name }),
+            badge: 'FANTA',
+            icon: 'i-lucide-cup-soda',
+            accent: 'yellow',
+            faceId: player.avatar.faceId,
+            createdAt: Date.now()
+          }
+        })
+        return
+      }
+
+      if (item === 'vr_teleport') {
+        const isSelfFirst = Boolean(data.payload.isSelfFirst)
+        let swapTarget: RoomPlayer | undefined
+        if (requestedTargetId && requestedTargetId !== player.id) {
+          swapTarget = session.players.get(requestedTargetId)
+        }
+        if (!swapTarget && ranked.length > 1) {
+          if (ranked[0]?.id === player.id || isSelfFirst) {
+            swapTarget = ranked[ranked.length - 1]
+          } else {
+            swapTarget = ranked[0]
+          }
+        }
+
+        if (swapTarget && swapTarget.id !== player.id) {
+          const actorState = { ...player.state }
+          const targetState = { ...swapTarget.state }
+          const actorLap = player.race?.lap ?? 1
+          const actorCp = player.race?.checkpoint ?? 0
+          const targetLap = swapTarget.race?.lap ?? 1
+          const targetCp = swapTarget.race?.checkpoint ?? 0
+
+          // Authoritatively swap transforms & progress on server
+          player.state = { ...targetState, timestamp: Date.now() }
+          swapTarget.state = { ...actorState, timestamp: Date.now() }
+          if (player.race && swapTarget.race) {
+            player.race.lap = targetLap
+            player.race.checkpoint = targetCp
+            swapTarget.race.lap = actorLap
+            swapTarget.race.checkpoint = actorCp
+          }
+
+          broadcastToSession(session.id, {
+            type: 'vr_teleport_swap',
+            beamId: `vr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+            actorId: player.id,
+            targetId: swapTarget.id,
+            actorNewState: player.state,
+            targetNewState: swapTarget.state,
+            actorNewLap: targetLap,
+            actorNewCheckpoint: targetCp,
+            targetNewLap: actorLap,
+            targetNewCheckpoint: actorCp,
+            fromPos: [actorState.x, actorState.y, actorState.z],
+            toPos: [targetState.x, targetState.y, targetState.z]
+          })
+
+          broadcastRoomState(session)
+          broadcastToSession(session.id, {
+            type: 'race_event',
+            event: {
+              id: `vr-${Date.now().toString(36)}`,
+              text: formatRaceEventMessage(
+                isSelfFirst ? 'vrTeleportFirstToLast' : 'vrTeleportSwap',
+                { actor: player.name, target: swapTarget.name }
+              ),
+              badge: 'VR TELEPORT',
+              icon: 'i-lucide-sparkles',
+              accent: 'cyan',
+              faceId: player.avatar.faceId,
+              createdAt: Date.now()
+            }
+          })
+        } else {
+          broadcastToSession(session.id, {
+            type: 'race_event',
+            event: {
+              id: `vr-${Date.now().toString(36)}`,
+              text: formatRaceEventMessage('vrTeleportSolo', { actor: player.name }),
+              badge: 'VR TELEPORT',
+              icon: 'i-lucide-sparkles',
+              accent: 'cyan',
+              faceId: player.avatar.faceId,
+              createdAt: Date.now()
+            }
+          })
+        }
+        return
+      }
+      return
+    }
+
     if (data.type === 'transform_sync' && data.payload) {
       if (player.status !== 'racing') return
 
@@ -857,6 +1196,7 @@ export const gameWebSocketHooks = {
         vz: Number(p.vz) || 0,
         angY: Number(p.angY) || 0,
         steer: Number(p.steer) || 0,
+        shieldActive: Boolean(p.shieldActive),
         timestamp: Date.now()
       }
 

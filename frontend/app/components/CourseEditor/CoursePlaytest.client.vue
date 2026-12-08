@@ -11,25 +11,50 @@ import { useGameMusic } from '~/composables/useGameMusic'
 import { triggerGamepadRumble } from '~/composables/useGamepad'
 import CourseEditorGltfModel from './GltfModel.client.vue'
 import CourseCollider from './CourseCollider.client.vue'
+import CampusItemBox from './CampusItemBox.client.vue'
 import KartModel from '~/components/Kart/KartModel.client.vue'
 import type { KartMotion } from '~/components/Kart/KartModel.client.vue'
 import CarGameRemoteCar from '~/components/CarGame/RemoteCar.client.vue'
+import GhostCar from '~/components/CarGame/GhostCar.client.vue'
+import VrTeleportBeam3D from '~/components/Race/VrTeleportBeam3D.client.vue'
+import FantaBottleHazard3D from '~/components/Race/FantaBottleHazard3D.client.vue'
+import type { MinimapRacerMarker } from '~/components/Race/RaceMinimap.client.vue'
 import { createDefaultOfficeChairCar } from '~/types/car'
 import type { CarData } from '~/types/car'
-import { DEFAULT_AVATAR, sanitizeAvatarSelection } from '~/types/avatar'
+import { DEFAULT_AVATAR, getSuitCombo, sanitizeAvatarSelection } from '~/types/avatar'
 import type { FaceSoundEvent } from '~/types/avatar'
+import {
+  ITEM_DEFINITIONS,
+  createEmptyItemEffects,
+  formatRaceEventMessage,
+  getProjectorCaptions,
+  getSpeedClassConfig,
+  pickOvertakeLine,
+  rollRandomItem
+} from '~/types/items'
+import type {
+  ActiveItemEffectsState,
+  ItemId,
+  RaceFeedEvent,
+  RaceSpeedClass,
+  TrackHazardEntry,
+  VrTeleportBeamEffect
+} from '~/types/items'
+import { sampleGhostAtTime } from '~/types/ghost'
+import type { GhostFrame, GhostRecording } from '~/types/ghost'
 import {
   computeProgressScore,
   getGridTransform,
   isPointInsideTransform,
   sortCheckpoints
 } from '~/utils/raceMath'
-import {
-  castCameraSegment,
-  computeSafeCameraTarget,
-  warmCustomMeshColliders
-} from '~/utils/cameraCollision'
+import { warmCustomMeshColliders } from '~/utils/cameraCollision'
 import type { RapierCameraQueryContext } from '~/utils/cameraCollision'
+import {
+  createFollowCameraState,
+  resolveRapierCameraContext,
+  updateArcadeFollowCamera
+} from '~/utils/followCamera'
 import type {
   CourseData,
   TransformData,
@@ -38,7 +63,9 @@ import type {
 import type {
   RoomPlayer,
   RemotePlayerEntry,
-  CarTransformState
+  CarTransformState,
+  IncomingItemEffect,
+  IncomingVrTeleportSwap
 } from '~/composables/useMultiplayerSession'
 
 export interface PlaytestHudState {
@@ -49,6 +76,7 @@ export interface PlaytestHudState {
   surface: SurfaceType
   boostActive: boolean
   heldItem: string | null
+  heldItemId?: ItemId | null
   statusBanner: string | null
   speedKmh: number
   speedRatio?: number
@@ -61,6 +89,10 @@ export interface PlaytestHudState {
   totalRacers?: number
   bestLapMs?: number | null
   finished?: boolean
+  itemEffects?: ActiveItemEffectsState
+  posX?: number
+  posZ?: number
+  minimapRacers?: MinimapRacerMarker[]
 }
 
 const props = withDefaults(
@@ -74,6 +106,10 @@ const props = withDefaults(
     canDrive?: boolean
     /** When true, finishing the final lap locks in race completion instead of looping back to lap 1. */
     isMultiplayerRace?: boolean
+    speedClass?: RaceSpeedClass
+    mirrored?: boolean
+    ghostRecording?: GhostRecording | null
+    showGhost?: boolean
     showTriggerWireframes?: boolean
   }>(),
   {
@@ -83,6 +119,10 @@ const props = withDefaults(
     carsById: () => ({}),
     canDrive: true,
     isMultiplayerRace: false,
+    speedClass: '100cc',
+    mirrored: false,
+    ghostRecording: null,
+    showGhost: false,
     showTriggerWireframes: false
   }
 )
@@ -91,8 +131,19 @@ const emit = defineEmits<{
   syncTransform: [payload: Omit<CarTransformState, 'timestamp'>]
   hudUpdate: [state: PlaytestHudState]
   lapProgress: [payload: { lap: number, checkpoint: number, bestLapMs: number | null }]
-  raceFinish: [payload: { timeMs: number, bestLapMs: number | null }]
+  raceFinish: [payload: { timeMs: number, bestLapMs: number | null, ghostFrames: GhostFrame[] }]
   faceSound: [payload: { faceId: string, event: FaceSoundEvent }]
+  useItem: [payload: {
+    item: ItemId
+    targetId?: string
+    isSelfFirst?: boolean
+    pos?: [number, number, number]
+    rotY?: number
+    hazardId?: string
+  }]
+  hazardHit: [hazardId: string]
+  rammbockHit: [payload: { targetId: string, impulseX: number, impulseY: number, impulseZ: number }]
+  raceEvent: [event: Omit<RaceFeedEvent, 'createdAt'>]
 }>()
 
 const fallbackCar = createDefaultOfficeChairCar()
@@ -128,6 +179,7 @@ const localMotion: KartMotion = {
   driftTier: 0,
   hopOffset: 0,
   boostActive: false,
+  shieldActive: false,
   impactJolt: 0
 }
 
@@ -160,7 +212,10 @@ watch(
 
 // Item box cooldown map (itemId -> timestamp in ms when it respawns)
 const itemCooldowns = ref<Record<string, number>>({})
-const itemSpinAngle = ref(0)
+const activeVrBeams = ref<VrTeleportBeamEffect[]>([])
+const activeTrackHazards = ref<TrackHazardEntry[]>([])
+const MAX_TRACK_HAZARDS = 14
+const SPIN_OUT_DURATION_SEC = 1.15
 
 // Race & physics state
 let currentLap = 1
@@ -169,7 +224,8 @@ let lastCheckpointOrder = -1
 let lastRespawnTransform: TransformData = initialSpawnTransform.value
 let boostRemaining = 0
 let boostBonusSpeed = 0
-let heldItem: string | null = null
+let spinOutRemaining = 0
+let heldItemId: ItemId | null = null
 let statusBanner: string | null = null
 let statusBannerTimer = 0
 let wasUseItemPressed = false
@@ -177,10 +233,35 @@ let raceFinished = false
 let raceStartPerfMs: number | null = null
 let lapStartPerfMs: number | null = null
 let bestLapMs: number | null = null
+const itemEffects: ActiveItemEffectsState = createEmptyItemEffects()
+
+// Ghost recording frames (sampled at ~15Hz)
+const recordedGhostFrames: GhostFrame[] = []
+let lastGhostSampleMs = 0
+
+// Overtake tracking
+const wasBehindPeerIds = new Set<string>()
+const overtakeCooldowns = new Map<string, number>()
 
 const showBanner = (text: string, duration = 2.0) => {
   statusBanner = text
   statusBannerTimer = duration
+}
+
+function addVrBeam(from: [number, number, number], to: [number, number, number], id?: string) {
+  const beam: VrTeleportBeamEffect = {
+    id: id || `vr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    from,
+    to,
+    createdAtMs: performance.now(),
+    durationMs: 1450
+  }
+  activeVrBeams.value = [...activeVrBeams.value, beam]
+}
+
+function getGhostElapsedMs(): number {
+  if (raceStartPerfMs === null || !props.canDrive) return 0
+  return Math.max(0, performance.now() - raceStartPerfMs)
 }
 
 watch(
@@ -190,6 +271,9 @@ watch(
       const now = performance.now()
       raceStartPerfMs = now
       lapStartPerfMs = now
+      recordedGhostFrames.length = 0
+      lastGhostSampleMs = 0
+      wasBehindPeerIds.clear()
       showBanner('GO!', 1.4)
       raceAudio.playCountdown(true)
       gameMusic.triggerEvent('raceGo')
@@ -232,32 +316,10 @@ watch(
   { immediate: true }
 )
 
-const cameraOffset = new THREE.Vector3(0, 4.85, 9.8)
-const lookAtOffset = new THREE.Vector3(0, 1.15, -3.8)
-const dynamicCameraOffset = new THREE.Vector3()
-const cameraPivot = new THREE.Vector3()
-const currentCameraPos = new THREE.Vector3(0, 10, 15)
-const currentLookAt = new THREE.Vector3(0, 0, 0)
-const desiredCameraPos = new THREE.Vector3()
-const safeCameraPos = new THREE.Vector3()
-const desiredLookAt = new THREE.Vector3()
-const finalCameraPos = new THREE.Vector3()
-const finalLookAt = new THREE.Vector3()
-const carPosition = new THREE.Vector3()
-const carQuaternion = new THREE.Quaternion()
-const forwardVector = new THREE.Vector3()
-const rightVector = new THREE.Vector3()
-let isCameraInitialized = false
+const camState = createFollowCameraState([0, 10, 15], [0, 0, 0], 58)
 let lastSync = 0
 let lastHudEmit = 0
-
-// Arcade gamefeel state (dynamic FOV, trauma shake, roll, drift swing, flashes)
-let cameraTrauma = 0
 let shakeClock = 0
-let currentCamFov = 58
-let currentCamRoll = 0
-let currentDriftSwing = 0
-let currentBoostPullback = 0
 let impactFlash = 0
 let impactJolt = 0
 let lastBoostIntensity = 0
@@ -266,6 +328,10 @@ let lastWallImpactAt = 0
 let lastWallSoundAt = 0
 let lastPlayerCollisionAt = 0
 const peerCollisionCooldowns = new Map<string, number>()
+
+const activeRemoteRacers = computed(() =>
+  (props.remotePlayers || []).filter(p => p.status !== 'waiting')
+)
 
 function findCollidingPeer(
   localPos: { x: number, y: number, z: number },
@@ -287,7 +353,7 @@ function findCollidingPeer(
 }
 
 function addCameraTrauma(amount: number) {
-  cameraTrauma = Math.min(1, cameraTrauma + amount)
+  camState.trauma = Math.min(1, camState.trauma + amount)
 }
 
 function triggerBoostBurst(durationSec: number, bonusSpeed: number, banner: string, audioStrength = 1) {
@@ -310,52 +376,335 @@ function onRapierReady(ctx: RapierCameraQueryContext) {
   }
 }
 
-function unwrapMaybeRef<T>(val: unknown): T | null {
-  if (!val || typeof val !== 'object') return null
-  if ('value' in (val as Record<string, unknown>)) {
-    return ((val as { value: T | null }).value) ?? null
-  }
-  return val as T
+interface RankedPeerEntry {
+  id: string
+  name: string
+  score: number
+  finished: boolean
+  isSelf: boolean
+  peer?: RemotePlayerEntry
 }
 
-function getRapierCameraContext(): RapierCameraQueryContext | undefined {
-  if (directRapierCtx.value?.rapier && directRapierCtx.value?.world) {
-    return directRapierCtx.value
+function getRankedStandings(localPos: { x: number, y: number, z: number }): RankedPeerEntry[] {
+  const cps = sortedCheckpoints.value
+  const myScore = computeProgressScore(cps, currentLap, passedCheckpoints.size, localPos)
+  const list: RankedPeerEntry[] = [
+    {
+      id: props.localPlayer?.id || 'local',
+      name: props.localPlayer?.name || 'Driver',
+      score: myScore,
+      finished: raceFinished,
+      isSelf: true
+    }
+  ]
+
+  for (const peer of props.remotePlayers || []) {
+    if (peer.status !== 'racing') continue
+    const peerLap = peer.race?.lap ?? 1
+    const peerCp = peer.race?.checkpoint ?? 0
+    list.push({
+      id: peer.id,
+      name: peer.name,
+      score: computeProgressScore(cps, peerLap, peerCp, peer.state),
+      finished: Boolean(peer.race?.finished),
+      isSelf: false,
+      peer
+    })
   }
-  const phys = physicsRef.value
-  if (!phys) return undefined
-  return {
-    rapier: unwrapMaybeRef<RapierCameraQueryContext['rapier']>(phys.rapier),
-    world: unwrapMaybeRef<RapierCameraQueryContext['world']>(phys.world)
-  }
+
+  list.sort((a, b) => {
+    if (a.finished && !b.finished) return -1
+    if (!a.finished && b.finished) return 1
+    return b.score - a.score
+  })
+  return list
 }
 
 function computeLivePosition(localPos: { x: number, y: number, z: number }): number {
-  const cps = sortedCheckpoints.value
-  const myScore = computeProgressScore(cps, currentLap, passedCheckpoints.size, localPos)
-  let rank = 1
-  for (const peer of props.remotePlayers || []) {
-    if (peer.status !== 'racing') continue
-    if (peer.race?.finished && !raceFinished) {
-      rank += 1
-      continue
-    }
-    const peerLap = peer.race?.lap ?? 1
-    const peerCp = peer.race?.checkpoint ?? 0
-    const peerScore = computeProgressScore(cps, peerLap, peerCp, peer.state)
-    if (peerScore > myScore) {
-      rank += 1
-    }
-  }
-  return rank
+  const standings = getRankedStandings(localPos)
+  const idx = standings.findIndex(s => s.isSelf)
+  return idx >= 0 ? idx + 1 : 1
 }
+
+/** Handles incoming online attacks (Overhead-Projektor blind, Klausuren-Stapel, Rammbock knockback). */
+function applyIncomingItemEffect(eff: IncomingItemEffect) {
+  if (eff.kind === 'overhead_projector') {
+    const dur = eff.durationSec || 3.4
+    itemEffects.projectorBlindDuration = dur
+    itemEffects.projectorBlindRemaining = dur
+    itemEffects.projectorCaption = eff.caption || getProjectorCaptions()[0] || 'GEBLENDET!'
+    itemEffects.projectorAttacker = eff.attackerName
+    addCameraTrauma(0.45)
+    raceAudio.playProjectorFlash()
+    triggerFaceSound('wallCollision')
+    triggerGamepadRumble(240, 0.55, 0.4)
+    return
+  }
+
+  if (eff.kind === 'klausuren') {
+    itemEffects.klausurenRemaining = eff.durationSec || 3.6
+    itemEffects.klausurenSeed = eff.seed ?? Math.floor(Math.random() * 10000)
+    itemEffects.klausurenAttacker = eff.attackerName
+    addCameraTrauma(0.38)
+    raceAudio.playKlausurSlap()
+    triggerFaceSound('wallCollision')
+    triggerGamepadRumble(220, 0.6, 0.5)
+    return
+  }
+
+  if (eff.kind === 'rammbock_knockback') {
+    const rawBody = carBodyRef.value?.instance
+    if (rawBody && eff.impulse) {
+      const cur = rawBody.linvel()
+      rawBody.setLinvel(
+        {
+          x: cur.x * 0.25 + eff.impulse[0],
+          y: Math.max(cur.y, eff.impulse[1]),
+          z: cur.z * 0.25 + eff.impulse[2]
+        },
+        true
+      )
+    }
+    addCameraTrauma(0.85)
+    impactFlash = 1
+    impactJolt = 1
+    raceAudio.playRammbockSmash()
+    showBanner(`GERAMMT VON ${eff.attackerName}!`, 2.0)
+    triggerFaceSound('playerCollision')
+    triggerGamepadRumble(320, 0.9, 0.9)
+  }
+}
+
+/** Handles authoritative online VR Teleportation Beam swap from the server. */
+function applyVrTeleportSwap(swap: IncomingVrTeleportSwap) {
+  addVrBeam(swap.fromPos, swap.toPos, swap.beamId)
+  raceAudio.playVrTeleport()
+
+  const myId = props.localPlayer?.id
+  if (!myId || (myId !== swap.actorId && myId !== swap.targetId)) return
+
+  const rawBody = carBodyRef.value?.instance
+  const isActor = myId === swap.actorId
+  const newState = isActor ? swap.actorNewState : swap.targetNewState
+  const newLap = isActor ? swap.actorNewLap : swap.targetNewLap
+  const newCp = isActor ? swap.actorNewCheckpoint : swap.targetNewCheckpoint
+
+  if (rawBody) {
+    rawBody.setTranslation({ x: newState.x, y: newState.y + 0.65, z: newState.z }, true)
+    rawBody.setRotation({ x: newState.qx, y: newState.qy, z: newState.qz, w: newState.qw }, true)
+    rawBody.setLinvel({ x: newState.vx, y: Math.max(0, newState.vy), z: newState.vz }, true)
+    rawBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
+  }
+
+  // Sync lap & checkpoint set so lap counting remains 100% consistent after swap!
+  currentLap = Math.max(1, newLap)
+  passedCheckpoints.clear()
+  const nonFinishCps = sortedCheckpoints.value.filter(cp => !cp.isFinishLine && cp.order !== 0)
+  for (let i = 0; i < Math.min(newCp, nonFinishCps.length); i++) {
+    const cp = nonFinishCps[i]!
+    passedCheckpoints.add(cp.id)
+    lastCheckpointOrder = cp.order
+    lastRespawnTransform = cp.transform
+  }
+
+  itemEffects.vrTeleportFlash = 1
+  addCameraTrauma(0.55)
+  showBanner(isActor ? 'VR TELEPORT SWAP!' : 'DU WURDEST VR-TELEPORTIERT!', 2.4)
+  triggerFaceSound(isActor ? 'boost' : 'respawn')
+  triggerGamepadRumble(260, 0.7, 0.65)
+}
+
+function spawnTrackHazard(hazard: TrackHazardEntry) {
+  if (activeTrackHazards.value.some(h => h.id === hazard.id)) return
+  const next = [...activeTrackHazards.value, { ...hazard, createdAtMs: performance.now() }]
+  while (next.length > MAX_TRACK_HAZARDS) {
+    next.shift()
+  }
+  activeTrackHazards.value = next
+}
+
+function removeTrackHazard(hazardId: string) {
+  const filtered = activeTrackHazards.value.filter(h => h.id !== hazardId)
+  if (filtered.length !== activeTrackHazards.value.length) {
+    activeTrackHazards.value = filtered
+  }
+}
+
+function activateHeldItem(
+  item: ItemId,
+  rawBody: NonNullable<ExposedRigidBody['instance']>,
+  pos: { x: number, y: number, z: number }
+) {
+  const actorName = props.localPlayer?.name || 'Driver'
+  const standings = getRankedStandings(pos)
+  const myIdx = standings.findIndex(s => s.isSelf)
+  const otherRacers = standings.filter(s => !s.isSelf && !s.finished)
+
+  if (item === 'fanta_bottle') {
+    const rot = rawBody.rotation()
+    const fx = -2 * (rot.x * rot.z + rot.w * rot.y)
+    const fz = -(1 - 2 * (rot.x * rot.x + rot.y * rot.y))
+    const len = Math.hypot(fx, fz) || 1
+    // Drop the Fanta bottle 3.2m behind the kart on the track
+    const dropPos: [number, number, number] = [
+      pos.x - (fx / len) * 3.2,
+      pos.y,
+      pos.z - (fz / len) * 3.2
+    ]
+    const rotY = Math.atan2(fx, fz)
+    const hazardId = `fanta-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
+    spawnTrackHazard({
+      id: hazardId,
+      kind: 'fanta_bottle',
+      ownerId: props.localPlayer?.id || 'local',
+      ownerName: actorName,
+      ownerFaceId: activeAvatar.value.faceId,
+      pos: dropPos,
+      rotY,
+      createdAtMs: performance.now()
+    })
+    showBanner('FANTA-FLASCHE ABGEWORFEN!', 1.8)
+    raceAudio.playFantaDrop()
+    triggerFaceSound('boost')
+    triggerGamepadRumble(90, 0.25, 0.2)
+    emit('useItem', { item: 'fanta_bottle', pos: dropPos, rotY, hazardId })
+    return
+  }
+
+  if (item === 'mushroom') {
+    triggerBoostBurst(1.45, 16, 'ESPRESSO BOOST!', 1.25)
+    emit('raceEvent', {
+      id: `boost-${Date.now().toString(36)}`,
+      text: formatRaceEventMessage('mushroomBoost', { actor: actorName }),
+      badge: 'BOOST',
+      icon: 'i-lucide-flame',
+      accent: 'magenta',
+      faceId: activeAvatar.value.faceId
+    })
+    return
+  }
+
+  if (item === 'rammbock') {
+    itemEffects.rammbockRemaining = 4.8
+    showBanner('DREHSTUHL-RAMMBOCK!', 2.2)
+    raceAudio.playRammbockActivate()
+    addCameraTrauma(0.32)
+    triggerFaceSound('boost')
+    triggerGamepadRumble(200, 0.5, 0.6)
+    emit('useItem', { item: 'rammbock' })
+    return
+  }
+
+  if (item === 'overhead_projector') {
+    showBanner('OVERHEAD-PROJEKTOR AN!', 2.2)
+    raceAudio.playProjectorFlash()
+    triggerFaceSound('boost')
+    triggerGamepadRumble(160, 0.4, 0.35)
+    if (otherRacers.length === 0) {
+      // Solo preview so the player can enjoy the hilarious floating projector even alone!
+      const captions = getProjectorCaptions()
+      itemEffects.projectorBlindDuration = 2.6
+      itemEffects.projectorBlindRemaining = 2.6
+      itemEffects.projectorCaption = captions[Math.floor(Math.random() * captions.length)] || 'BLINDED!'
+      itemEffects.projectorAttacker = actorName
+    }
+    emit('useItem', { item: 'overhead_projector' })
+    return
+  }
+
+  if (item === 'klausuren') {
+    let target = myIdx > 0 ? standings[myIdx - 1] : standings[1]
+    if (target?.isSelf) target = undefined
+    showBanner(
+      target ? `KLAUSUREN AN ${target.name}!` : 'KLAUSUREINSICHT!',
+      2.2
+    )
+    raceAudio.playKlausurSlap()
+    triggerFaceSound('boost')
+    if (!target) {
+      // Solo funny preview
+      itemEffects.klausurenRemaining = 2.2
+      itemEffects.klausurenSeed = Math.floor(Math.random() * 10000)
+      itemEffects.klausurenAttacker = null
+    }
+    emit('useItem', { item: 'klausuren', targetId: target?.id })
+    return
+  }
+
+  if (item === 'vr_teleport') {
+    const isSelfFirst = myIdx === 0
+    if (otherRacers.length === 0) {
+      // Solo VR Teleport: beam 16m forward along kart facing!
+      const rot = rawBody.rotation()
+      const fx = -2 * (rot.x * rot.z + rot.w * rot.y)
+      const fz = -(1 - 2 * (rot.x * rot.x + rot.y * rot.y))
+      const len = Math.hypot(fx, fz) || 1
+      const toX = pos.x + (fx / len) * 16
+      const toY = pos.y + 0.6
+      const toZ = pos.z + (fz / len) * 16
+      addVrBeam([pos.x, pos.y, pos.z], [toX, toY, toZ])
+      rawBody.setTranslation({ x: toX, y: toY, z: toZ }, true)
+      itemEffects.vrTeleportFlash = 0.9
+      raceAudio.playVrTeleport()
+      showBanner('VR TELEPORT WARP!', 2.0)
+      triggerFaceSound('boost')
+      emit('useItem', { item: 'vr_teleport', isSelfFirst: true })
+      return
+    }
+
+    const swapTarget = isSelfFirst ? otherRacers[otherRacers.length - 1] : otherRacers[0]
+    showBanner(
+      isSelfFirst
+        ? `VR SWAP MIT LETZTEM (${swapTarget?.name})!`
+        : `VR TELEPORT ZU PLATZ 1 (${swapTarget?.name})!`,
+      2.4
+    )
+    emit('useItem', {
+      item: 'vr_teleport',
+      targetId: swapTarget?.id,
+      isSelfFirst
+    })
+  }
+}
+
+defineExpose({
+  applyIncomingItemEffect,
+  applyVrTeleportSwap,
+  spawnTrackHazard,
+  removeTrackHazard
+})
 
 const { onBeforeRender } = useLoop()
 
 // 1. Pre-physics step: evaluate course colliders/triggers, items, checkpoints, and drive
 onBeforeRender(({ delta }) => {
   const dt = Math.min(Math.max(delta, 1 / 240), 0.1)
-  itemSpinAngle.value += dt * 2.2
+  const nowMs = performance.now()
+
+  // Expire finished 3D VR teleport beams
+  if (activeVrBeams.value.length > 0) {
+    const alive = activeVrBeams.value.filter(b => nowMs - b.createdAtMs < b.durationMs)
+    if (alive.length !== activeVrBeams.value.length) {
+      activeVrBeams.value = alive
+    }
+  }
+
+  // Decay active item effect & spin-out timers
+  if (spinOutRemaining > 0) {
+    spinOutRemaining = Math.max(0, spinOutRemaining - dt)
+  }
+  if (itemEffects.projectorBlindRemaining > 0) {
+    itemEffects.projectorBlindRemaining = Math.max(0, itemEffects.projectorBlindRemaining - dt)
+  }
+  if (itemEffects.klausurenRemaining > 0) {
+    itemEffects.klausurenRemaining = Math.max(0, itemEffects.klausurenRemaining - dt)
+  }
+  if (itemEffects.rammbockRemaining > 0) {
+    itemEffects.rammbockRemaining = Math.max(0, itemEffects.rammbockRemaining - dt)
+  }
+  if (itemEffects.vrTeleportFlash > 0) {
+    itemEffects.vrTeleportFlash = Math.max(0, itemEffects.vrTeleportFlash - dt * 2.1)
+  }
 
   if (statusBannerTimer > 0) {
     statusBannerTimer = Math.max(0, statusBannerTimer - dt)
@@ -407,8 +756,66 @@ onBeforeRender(({ delta }) => {
   }
   lastActiveSurface = activeSurface
 
+  // Klausuren-Stapel slows the victim down while exam papers cover the viewport
+  if (itemEffects.klausurenRemaining > 0 && itemEffects.klausurenAttacker) {
+    activeSpeedMult *= 0.68
+  }
+  if (spinOutRemaining > 0) {
+    activeSpeedMult *= 0.34
+    activeSlippiness = Math.max(activeSlippiness, 0.88)
+  }
+
+  // Evaluate Track Hazards (Fanta-Flasche banana slips!)
+  if (props.canDrive && !raceFinished && activeTrackHazards.value.length > 0) {
+    const myId = props.localPlayer?.id || 'local'
+    const myName = props.localPlayer?.name || 'Driver'
+    for (const h of activeTrackHazards.value) {
+      // Short 0.65s self-arming grace so the dropper doesn't immediately slip on their own bottle
+      if (h.ownerId === myId && nowMs - h.createdAtMs < 650) continue
+      const dx = pos.x - h.pos[0]
+      const dy = pos.y - h.pos[1]
+      const dz = pos.z - h.pos[2]
+      if (Math.abs(dy) <= 1.8 && dx * dx + dz * dz <= 2.9) {
+        removeTrackHazard(h.id)
+        emit('hazardHit', h.id)
+        if (itemEffects.rammbockRemaining > 0) {
+          raceAudio.playRammbockSmash()
+          addCameraTrauma(0.22)
+          showBanner('FANTA ZERTRÜMMERT!', 1.5)
+          emit('raceEvent', {
+            id: `fsmash-${Date.now().toString(36)}`,
+            text: formatRaceEventMessage('fantaSmash', { actor: h.ownerName, victim: myName }),
+            badge: 'RAMMBOCK',
+            icon: 'i-lucide-shield-alert',
+            accent: 'violet',
+            faceId: activeAvatar.value.faceId
+          })
+        } else {
+          spinOutRemaining = SPIN_OUT_DURATION_SEC
+          boostRemaining = 0
+          boostBonusSpeed = 0
+          addCameraTrauma(0.58)
+          impactFlash = Math.min(1, Math.max(impactFlash, 0.72))
+          impactJolt = 1
+          raceAudio.playFantaSlip()
+          showBanner('FANTA-AUSRUTSCHER!', 1.9)
+          triggerFaceSound('wallCollision')
+          triggerGamepadRumble(260, 0.75, 0.65)
+          emit('raceEvent', {
+            id: `fslip-${Date.now().toString(36)}`,
+            text: formatRaceEventMessage('fantaSlip', { actor: h.ownerName, victim: myName }),
+            badge: 'FANTA SLIP',
+            icon: 'i-lucide-cup-soda',
+            accent: 'magenta',
+            faceId: activeAvatar.value.faceId
+          })
+        }
+        break
+      }
+    }
+  }
+
   // Evaluate checkpoints in order
-  const nowMs = performance.now()
   const cps = sortedCheckpoints.value
   const totalLaps = Math.max(1, props.course.meta.laps || 3)
 
@@ -417,13 +824,16 @@ onBeforeRender(({ delta }) => {
       if (!isPointInsideTransform(pos, cp.transform, 1.1)) continue
 
       if (cp.isFinishLine || cp.order === 0) {
-        const requiredCount = Math.max(0, cps.length - 1)
-        const hasPassedRequired = requiredCount === 0
+        const nonFinishTotal = Math.max(0, cps.length - 1)
+        // Dense minimap splines (>6 CPs) allow a slight apex clip (82%) while still requiring a full lap
+        const requiredCount = nonFinishTotal > 6
+          ? Math.max(4, Math.ceil(nonFinishTotal * 0.82))
+          : nonFinishTotal
+        const hasPassedRequired = nonFinishTotal === 0
           ? lastCheckpointOrder === 0
           : passedCheckpoints.size >= requiredCount
 
-        if (hasPassedRequired && requiredCount > 0) {
-          // Record lap time
+        if (hasPassedRequired && nonFinishTotal > 0) {
           if (lapStartPerfMs !== null) {
             const lapDuration = Math.round(nowMs - lapStartPerfMs)
             if (lapDuration > 1500 && (bestLapMs === null || lapDuration < bestLapMs)) {
@@ -447,7 +857,11 @@ onBeforeRender(({ delta }) => {
               gameMusic.triggerEvent('finish')
               triggerFaceSound('finish')
               triggerGamepadRumble(320, 0.55, 0.45)
-              emit('raceFinish', { timeMs: totalRaceMs, bestLapMs })
+              emit('raceFinish', {
+                timeMs: totalRaceMs,
+                bestLapMs,
+                ghostFrames: [...recordedGhostFrames]
+              })
             } else {
               showBanner('FINISH!', 4.0)
               raceAudio.playFinish()
@@ -463,6 +877,14 @@ onBeforeRender(({ delta }) => {
               raceAudio.playLap(true)
               gameMusic.triggerEvent('finalLap')
               triggerFaceSound('finalLap')
+              emit('raceEvent', {
+                id: `fl-${props.localPlayer?.id || 'local'}-${Date.now()}`,
+                text: formatRaceEventMessage('finalLap', { actor: props.localPlayer?.name || 'Driver' }),
+                badge: 'FINAL LAP',
+                icon: 'i-lucide-flag',
+                accent: 'yellow',
+                faceId: activeAvatar.value.faceId
+              })
             } else {
               showBanner(`Lap ${currentLap} / ${totalLaps}`, 2.5)
               raceAudio.playLap(false)
@@ -487,7 +909,6 @@ onBeforeRender(({ delta }) => {
           passedCheckpoints.add(cp.id)
           lastCheckpointOrder = cp.order
           lastRespawnTransform = cp.transform
-          showBanner(`Checkpoint ${passedCheckpoints.size}/${Math.max(1, cps.length - 1)}`, 1.4)
           emit('lapProgress', {
             lap: currentLap,
             checkpoint: passedCheckpoints.size,
@@ -498,7 +919,11 @@ onBeforeRender(({ delta }) => {
     }
   }
 
-  // Evaluate Item Box pickups
+  // Evaluate Item Box pickups (rolls from the full 5-item Campus Chaos roster!)
+  const racingPeersCount = (props.remotePlayers || []).filter(p => p.status === 'racing').length
+  const totalRacers = racingPeersCount + 1
+  const currentPosRank = computeLivePosition(pos)
+
   for (const item of props.course.items) {
     const cooldownUntil = itemCooldowns.value[item.id] || 0
     if (nowMs < cooldownUntil) continue
@@ -511,9 +936,10 @@ onBeforeRender(({ delta }) => {
         ...itemCooldowns.value,
         [item.id]: nowMs + (item.respawnTime || 5) * 1000
       }
-      if (!heldItem) {
-        heldItem = 'Mushroom Boost'
-        showBanner('Got Mushroom! Press E / Shift / LB to Boost', 2.5)
+      if (!heldItemId) {
+        heldItemId = rollRandomItem(currentPosRank, totalRacers)
+        const def = ITEM_DEFINITIONS[heldItemId]
+        showBanner(`${def.name.toUpperCase()}!`, 2.2)
         raceAudio.playItemPickup()
         gameMusic.triggerEvent('item')
         triggerFaceSound('itemPickup')
@@ -524,9 +950,10 @@ onBeforeRender(({ delta }) => {
 
   // Use held item on keyboard (E / Shift) or Xbox controller (LB / X)
   const useItemPressed = isUseItemPressed()
-  if (useItemPressed && !wasUseItemPressed && heldItem && props.canDrive && !raceFinished) {
-    heldItem = null
-    triggerBoostBurst(1.45, 16, 'MUSHROOM BOOST!', 1.25)
+  if (useItemPressed && !wasUseItemPressed && heldItemId && props.canDrive && !raceFinished) {
+    const used = heldItemId
+    heldItemId = null
+    activateHeldItem(used, rawBody, pos)
   }
   wasUseItemPressed = useItemPressed
 
@@ -537,15 +964,20 @@ onBeforeRender(({ delta }) => {
     }
   }
 
+  const classSpec = getSpeedClassConfig(props.speedClass)
   const stats = activeCar.value.meta.stats
-  const maxBaseSpeed = stats.maxSpeed || 22
+  const maxBaseSpeed = (stats.maxSpeed || 22) * classSpec.speedMult
+  const rammbockBonus = itemEffects.rammbockRemaining > 0 ? 4.2 : 0
+  const effectiveBoostBonus = (boostRemaining > 0 ? boostBonusSpeed * classSpec.speedMult : 0) + rammbockBonus
+
   const telemetry = drive(rawBody, delta, {
     speedMultiplier: activeSpeedMult,
     slippiness: activeSlippiness,
-    boostBonusSpeed: boostRemaining > 0 ? boostBonusSpeed : 0,
+    boostBonusSpeed: effectiveBoostBonus,
     maxSpeed: maxBaseSpeed,
-    acceleration: stats.acceleration || 32,
-    turnSpeed: stats.turnSpeed || 2.8,
+    acceleration: (stats.acceleration || 32) * classSpec.accelMult,
+    turnSpeed: (stats.turnSpeed || 2.8) * classSpec.turnMult,
+    invertSteer: props.mirrored,
     inputEnabled: props.canDrive && !raceFinished
   })
 
@@ -557,7 +989,7 @@ onBeforeRender(({ delta }) => {
   if (telemetry.hopLanded) {
     addCameraTrauma(0.14)
   }
-  if (telemetry.driftTierUp > 0) {
+  if (telemetry.driftTierUp !== 0) {
     raceAudio.playDriftTierUp(telemetry.driftTierUp)
     triggerGamepadRumble(75, 0.25 + telemetry.driftTierUp * 0.1, 0.15)
   }
@@ -568,15 +1000,37 @@ onBeforeRender(({ delta }) => {
   } else if (telemetry.miniTurboTriggered === 3) {
     triggerBoostBurst(1.5, 16.5, 'ULTRA TURBO!', 1.35)
   }
-  // Detect player-to-player collision vs wall/obstacle collision
+
+  // Detect player-to-player collision (with Drehstuhl-Rammbock knockback!) vs wall collision
+  const rammbockActive = itemEffects.rammbockRemaining > 0
   const directHitPeer = props.canDrive && !raceFinished
-    ? findCollidingPeer(pos, 0.22)
+    ? findCollidingPeer(pos, rammbockActive ? 0.85 : 0.22)
     : null
   const impactPeer = telemetry.impactIntensity > 0
     ? (directHitPeer ?? findCollidingPeer(pos, 0.65))
     : null
 
-  if (impactPeer) {
+  const hitPeer = directHitPeer ?? impactPeer
+  if (hitPeer && rammbockActive) {
+    const peerCooldownUntil = peerCollisionCooldowns.get(hitPeer.id) ?? 0
+    if (nowMs >= peerCooldownUntil) {
+      peerCollisionCooldowns.set(hitPeer.id, nowMs + 950)
+      const dx = hitPeer.state.x - pos.x
+      const dz = hitPeer.state.z - pos.z
+      const len = Math.hypot(dx, dz) || 1
+      emit('rammbockHit', {
+        targetId: hitPeer.id,
+        impulseX: (dx / len) * 28,
+        impulseY: 6.5,
+        impulseZ: (dz / len) * 28
+      })
+      addCameraTrauma(0.45)
+      raceAudio.playRammbockSmash()
+      showBanner(`WEGGERAMMT: ${hitPeer.name}!`, 1.8)
+      triggerFaceSound('boost')
+      triggerGamepadRumble(180, 0.6, 0.7)
+    }
+  } else if (impactPeer) {
     const intensity = Math.max(0.45, telemetry.impactIntensity)
     addCameraTrauma(0.32 + intensity * 0.48)
     impactFlash = Math.min(1, Math.max(impactFlash, 0.4 + intensity * 0.5))
@@ -627,6 +1081,34 @@ onBeforeRender(({ delta }) => {
     }
   }
 
+  // Overtake Trash-Talk detection against remote online peers
+  if (props.canDrive && !raceFinished && raceStartPerfMs !== null && nowMs - raceStartPerfMs > 2500) {
+    const myScore = computeProgressScore(cps, currentLap, passedCheckpoints.size, pos)
+    for (const peer of activeRemoteRacers.value) {
+      if (peer.status !== 'racing' || peer.race?.finished) continue
+      const peerScore = computeProgressScore(cps, peer.race?.lap ?? 1, peer.race?.checkpoint ?? 0, peer.state)
+      if (peerScore > myScore + 12) {
+        wasBehindPeerIds.add(peer.id)
+      } else if (myScore > peerScore + 8 && wasBehindPeerIds.has(peer.id)) {
+        wasBehindPeerIds.delete(peer.id)
+        const cdUntil = overtakeCooldowns.get(peer.id) ?? 0
+        if (nowMs >= cdUntil) {
+          overtakeCooldowns.set(peer.id, nowMs + 5500)
+          const myName = props.localPlayer?.name || 'Driver'
+          triggerFaceSound('select')
+          emit('raceEvent', {
+            id: `ot-${props.localPlayer?.id || 'local'}-${peer.id}-${Math.floor(nowMs / 1000)}`,
+            text: pickOvertakeLine(myName, peer.name),
+            badge: 'OVERTAKE',
+            icon: 'i-lucide-chevrons-up',
+            accent: 'green',
+            faceId: activeAvatar.value.faceId
+          })
+        }
+      }
+    }
+  }
+
   // Decay flashes & update continuous kart motion + audio
   impactFlash = Math.max(0, impactFlash - dt * 3.8)
   impactJolt = Math.max(0, impactJolt - dt * 4.5)
@@ -639,6 +1121,10 @@ onBeforeRender(({ delta }) => {
   localMotion.driftTier = telemetry.driftTier
   localMotion.hopOffset = telemetry.hopOffset
   localMotion.boostActive = boostRemaining > 0
+  localMotion.shieldActive = itemEffects.rammbockRemaining > 0
+  localMotion.spinOutProgress = spinOutRemaining > 0
+    ? 1 - spinOutRemaining / SPIN_OUT_DURATION_SEC
+    : 0
   localMotion.impactJolt = impactJolt
 
   const horizSpeed = Math.hypot(rawBody.linvel().x, rawBody.linvel().z)
@@ -659,9 +1145,60 @@ onBeforeRender(({ delta }) => {
     offroad: activeSurface === 'offroad'
   })
 
+  // Record Ghost keyframe at ~15Hz while actively racing
+  if (props.canDrive && !raceFinished && raceStartPerfMs !== null && nowMs - lastGhostSampleMs >= 65) {
+    const rot = rawBody.rotation()
+    const elapsed = Math.max(0, Math.round(nowMs - raceStartPerfMs))
+    recordedGhostFrames.push([
+      elapsed,
+      Math.round(pos.x * 1000) / 1000,
+      Math.round(pos.y * 1000) / 1000,
+      Math.round(pos.z * 1000) / 1000,
+      Math.round(rot.x * 10000) / 10000,
+      Math.round(rot.y * 10000) / 10000,
+      Math.round(rot.z * 10000) / 10000,
+      Math.round(rot.w * 10000) / 10000,
+      Math.round(localMotion.steer * 100) / 100
+    ])
+    lastGhostSampleMs = nowMs
+  }
+
   if (nowMs - lastHudEmit > 40) {
     const speedKmh = Math.round(horizSpeed * 3.6)
-    const racingPeersCount = (props.remotePlayers || []).filter(p => p.status === 'racing').length
+    const minimapRacers: MinimapRacerMarker[] = [
+      {
+        id: props.localPlayer?.id || 'local',
+        name: props.localPlayer?.name || 'You',
+        faceId: activeAvatar.value.faceId,
+        color: props.localPlayer?.color || getSuitCombo(activeAvatar.value.suitComboId).suit1 || '#ffd60a',
+        x: pos.x,
+        z: pos.z,
+        isLocal: true
+      },
+      ...activeRemoteRacers.value.map(peer => ({
+        id: peer.id,
+        name: peer.name,
+        faceId: peer.avatar?.faceId || DEFAULT_AVATAR.faceId,
+        color: peer.color || getSuitCombo(peer.avatar?.suitComboId).suit1 || '#ff2e63',
+        x: peer.state.x,
+        z: peer.state.z
+      }))
+    ]
+    if (props.showGhost && props.ghostRecording) {
+      const gPose = sampleGhostAtTime(props.ghostRecording.frames, getGhostElapsedMs())
+      if (gPose) {
+        minimapRacers.push({
+          id: `ghost-${props.ghostRecording.id}`,
+          name: props.ghostRecording.playerName,
+          faceId: props.ghostRecording.avatar.faceId,
+          color: '#00f5ff',
+          x: gPose.x,
+          z: gPose.z,
+          isGhost: true
+        })
+      }
+    }
+
     emit('hudUpdate', {
       lap: currentLap,
       totalLaps,
@@ -669,7 +1206,8 @@ onBeforeRender(({ delta }) => {
       totalCheckpoints: Math.max(1, cps.length - 1),
       surface: activeSurface,
       boostActive: boostRemaining > 0,
-      heldItem,
+      heldItem: heldItemId ? ITEM_DEFINITIONS[heldItemId].name : null,
+      heldItemId,
       statusBanner,
       speedKmh,
       speedRatio,
@@ -678,16 +1216,20 @@ onBeforeRender(({ delta }) => {
       driftCharge: telemetry.driftCharge,
       boostIntensity: lastBoostIntensity,
       impactFlash,
-      position: computeLivePosition(pos),
-      totalRacers: racingPeersCount + 1,
+      position: currentPosRank,
+      totalRacers,
       bestLapMs,
-      finished: raceFinished
+      finished: raceFinished,
+      itemEffects: { ...itemEffects },
+      posX: pos.x,
+      posZ: pos.z,
+      minimapRacers
     })
     lastHudEmit = nowMs
   }
 }, -1)
 
-// 2. Post-physics step: dynamic follow camera (FOV, shake, roll, drift swing), wheel motion & network sync
+// 2. Post-physics step: shared follow camera (FOV, shake, roll, drift swing), wheel motion & network sync
 onBeforeRender(({ delta, camera }) => {
   const rawBody = carBodyRef.value?.instance
   if (!rawBody) return
@@ -700,125 +1242,30 @@ onBeforeRender(({ delta, camera }) => {
   const vel = rawBody.linvel()
   const ang = rawBody.angvel()
 
-  carPosition.set(pos.x, pos.y, pos.z)
-  carQuaternion.set(rot.x, rot.y, rot.z, rot.w)
-  forwardVector.set(0, 0, -1).applyQuaternion(carQuaternion).normalize()
-  rightVector.set(1, 0, 0).applyQuaternion(carQuaternion).normalize()
-
-  const forwardSpeed
-    = vel.x * forwardVector.x
-      + vel.y * forwardVector.y
-      + vel.z * forwardVector.z
-  const steerInput = props.canDrive && !raceFinished ? getSteerInput() : 0
-  localMotion.speed = forwardSpeed
+  const rawSteer = props.canDrive && !raceFinished ? getSteerInput() : 0
+  const steerInput = props.mirrored ? -rawSteer : rawSteer
   localMotion.steer = steerInput
 
-  const maxBaseSpeed = activeCar.value.meta.stats.maxSpeed || 22
-  const speedNorm = Math.min(1.5, Math.abs(forwardSpeed) / Math.max(1, maxBaseSpeed))
-  const isBoosting = boostRemaining > 0
-  const driftDir = localMotion.driftDir ?? 0
-
-  // Smooth drift swing (camera peeks outside the apex) + boost pullback
-  const targetDriftSwing = driftDir * 1.15 + steerInput * 0.45 * Math.min(1, speedNorm)
-  const targetBoostPullback = isBoosting ? 1.15 : Math.min(0.65, speedNorm * 0.45)
-  currentDriftSwing += (targetDriftSwing - currentDriftSwing) * (1 - Math.exp(-5.5 * dt))
-  currentBoostPullback += (targetBoostPullback - currentBoostPullback) * (1 - Math.exp(-6.5 * dt))
-
-  dynamicCameraOffset.set(
-    cameraOffset.x + currentDriftSwing,
-    cameraOffset.y - (isBoosting ? 0.35 : 0),
-    cameraOffset.z + currentBoostPullback
-  )
-
-  cameraPivot.set(pos.x, pos.y + 1.15, pos.z)
-  desiredCameraPos.copy(dynamicCameraOffset).applyQuaternion(carQuaternion).add(carPosition)
-  desiredLookAt.copy(lookAtOffset).applyQuaternion(carQuaternion).add(carPosition)
-
-  const rapierCtx = getRapierCameraContext()
-  const wasObstructed = computeSafeCameraTarget(
-    carPosition,
-    carQuaternion,
-    cameraPivot,
-    desiredCameraPos,
-    solidColliders.value,
-    props.course.meshes,
-    rapierCtx,
-    safeCameraPos
-  )
-
-  // Decay trauma & add sustained rumble on boost or rough offroad surfaces
-  cameraTrauma = Math.max(0, cameraTrauma - dt * 2.1)
-  const offroadRumble = lastActiveSurface === 'offroad' && speedNorm > 0.25
-    ? 0.28 * Math.min(1, speedNorm)
-    : 0
-  const boostRumble = isBoosting ? 0.28 : 0
-  const highSpeedRumble = speedNorm > 0.85 ? (speedNorm - 0.85) * 0.14 : 0
-  const totalTrauma = Math.min(1, Math.max(cameraTrauma, offroadRumble, boostRumble, highSpeedRumble))
-  const shakeAmt = totalTrauma * totalTrauma
-
+  const classSpec = getSpeedClassConfig(props.speedClass)
   const activeCamera = cameraRef.value ?? camera.value
   if (activeCamera) {
-    if (!isCameraInitialized) {
-      currentCameraPos.copy(safeCameraPos)
-      currentLookAt.copy(desiredLookAt)
-      isCameraInitialized = true
-    } else {
-      const currentDist = cameraPivot.distanceTo(currentCameraPos)
-      const safeDist = cameraPivot.distanceTo(safeCameraPos)
-      // Pull in rapidly when entering a tunnel or approaching a wall; ease out smoothly when clear
-      const posRate = wasObstructed || safeDist < currentDist - 0.05 ? 28 : 8
-      const posSmoothing = 1 - Math.exp(-posRate * dt)
-      const lookSmoothing = 1 - Math.exp(-15 * dt)
-      currentCameraPos.lerp(safeCameraPos, posSmoothing)
-      currentLookAt.lerp(desiredLookAt, lookSmoothing)
-
-      // Final hard segment clamp so corner interpolation inside a tunnel never clips outside walls
-      const postLerpHit = castCameraSegment(
-        cameraPivot,
-        currentCameraPos,
-        solidColliders.value,
-        props.course.meshes,
-        rapierCtx
-      )
-      if (postLerpHit) {
-        const clampedDist = Math.max(1.15, postLerpHit.distance)
-        currentCameraPos.sub(cameraPivot).setLength(clampedDist).add(cameraPivot)
-      }
-    }
-
-    // Apply procedural trauma camera shake (clamped safely when obstructed so walls never clip)
-    finalCameraPos.copy(currentCameraPos)
-    finalLookAt.copy(currentLookAt)
-
-    if (shakeAmt > 0.001) {
-      const posShakeScale = wasObstructed ? 0.06 : 0.26
-      const shakeX = (Math.sin(shakeClock * 53.7) * 0.6 + Math.cos(shakeClock * 31.3) * 0.4) * shakeAmt
-      const shakeY = (Math.cos(shakeClock * 47.1) * 0.6 + Math.sin(shakeClock * 23.9) * 0.4) * shakeAmt
-      finalCameraPos.addScaledVector(rightVector, shakeX * posShakeScale)
-      finalCameraPos.y += shakeY * posShakeScale * 0.8
-      finalLookAt.addScaledVector(rightVector, shakeX * 0.48)
-      finalLookAt.y += shakeY * 0.36
-    }
-
-    activeCamera.position.copy(finalCameraPos)
-    activeCamera.lookAt(finalLookAt)
-
-    // Dynamic Dutch-tilt camera roll into turns and drifts + micro shake roll
-    const targetRoll = (-steerInput * 0.042 * Math.min(1, speedNorm)) - (driftDir * 0.045)
-    currentCamRoll += (targetRoll - currentCamRoll) * (1 - Math.exp(-8 * dt))
-    const shakeRoll = shakeAmt > 0.001 ? Math.sin(shakeClock * 61.3) * shakeAmt * 0.032 : 0
-    activeCamera.rotateZ(currentCamRoll + shakeRoll)
-
-    // Dynamic Speed & Boost FOV
-    const targetFov = 58 + Math.min(1, speedNorm) * 11 + (isBoosting ? 13 : 0) + (driftDir !== 0 ? 2.5 : 0)
-    const fovRate = targetFov > currentCamFov ? 10 : 5.5
-    currentCamFov += (targetFov - currentCamFov) * (1 - Math.exp(-fovRate * dt))
-    if ('fov' in activeCamera && typeof activeCamera.fov === 'number') {
-      if (Math.abs(activeCamera.fov - currentCamFov) > 0.03) {
-        activeCamera.fov = currentCamFov
-        activeCamera.updateProjectionMatrix()
-      }
-    }
+    localMotion.speed = updateArcadeFollowCamera({
+      camera: activeCamera,
+      state: camState,
+      carPos: pos,
+      carRot: rot,
+      carVel: vel,
+      steerInput,
+      driftDir: localMotion.driftDir ?? 0,
+      isBoosting: boostRemaining > 0,
+      activeSurface: lastActiveSurface,
+      maxBaseSpeed: (activeCar.value.meta.stats.maxSpeed || 22) * classSpec.speedMult,
+      dt,
+      shakeClock,
+      solidColliders: solidColliders.value,
+      courseMeshes: props.course.meshes,
+      rapierCtx: resolveRapierCameraContext(directRapierCtx.value, physicsRef.value)
+    })
   }
 
   const now = performance.now()
@@ -835,7 +1282,8 @@ onBeforeRender(({ delta, camera }) => {
       vy: vel.y,
       vz: vel.z,
       angY: ang.y,
-      steer: steerInput
+      steer: steerInput,
+      shieldActive: itemEffects.rammbockRemaining > 0
     })
     lastSync = now
   }
@@ -845,10 +1293,6 @@ const isItemActive = (itemId: string) => {
   const until = itemCooldowns.value[itemId] || 0
   return performance.now() >= until
 }
-
-const activeRemoteRacers = computed(() =>
-  (props.remotePlayers || []).filter(p => p.status !== 'waiting')
-)
 </script>
 
 <template>
@@ -903,31 +1347,36 @@ const activeRemoteRacers = computed(() =>
     </TresMesh>
   </TresGroup>
 
-  <!-- 2. Spinning Item Boxes -->
+  <!-- 2. Prismatic Campus Mystery Item Boxes -->
   <template
-    v-for="item in course.items"
+    v-for="(item, idx) in course.items"
     :key="item.id"
   >
-    <TresGroup
+    <CampusItemBox
       v-if="isItemActive(item.id)"
       :position="item.transform.pos"
       :scale="item.transform.scale"
-    >
-      <TresMesh
-        :rotation="[itemSpinAngle, itemSpinAngle * 1.3, 0]"
-        cast-shadow
-      >
-        <TresBoxGeometry :args="[1, 1, 1]" />
-        <TresMeshStandardMaterial
-          color="#f59e0b"
-          emissive="#f59e0b"
-          :emissive-intensity="0.35"
-          transparent
-          :opacity="0.88"
-        />
-      </TresMesh>
-    </TresGroup>
+      :phase-offset="idx * 0.85"
+    />
   </template>
+
+  <!-- 2b. Dropped Track Hazards (3D Fanta-Flaschen) -->
+  <FantaBottleHazard3D
+    v-for="hazard in activeTrackHazards"
+    :key="hazard.id"
+    :hazard="hazard"
+  />
+
+  <!-- 3. Active 3D VR Teleportation Beams -->
+  <VrTeleportBeam3D :beams="activeVrBeams" />
+
+  <!-- 4. Translucent Holographic Ghost Racer (Solo / Record Replay) -->
+  <GhostCar
+    v-if="showGhost && ghostRecording"
+    :ghost="ghostRecording"
+    :car="carsById?.[ghostRecording.kartId] || null"
+    :get-elapsed-ms="getGhostElapsedMs"
+  />
 
   <!-- Optional Checkpoint Gate Visuals during Playtest -->
   <template v-if="showTriggerWireframes">

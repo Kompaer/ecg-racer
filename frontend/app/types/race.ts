@@ -3,6 +3,7 @@
  * Used by both the client (`useRaceSession`) and the server (`server/utils/gameRooms.ts`).
  */
 import type { AvatarSelection } from './avatar'
+import type { RaceSpeedClass } from './items'
 
 export type RoomPhase = 'lobby' | 'racing'
 
@@ -45,6 +46,8 @@ export interface RaceInfo {
   courseId: string
   courseName: string
   laps: number
+  speedClass: RaceSpeedClass
+  mirrored: boolean
   status: RaceStatus
   /** Milliseconds until GO (negative once the race is running). Only meaningful when status === 'running'. */
   startsInMs: number | null
@@ -81,6 +84,8 @@ export interface RoomSnapshot {
   hostId: string
   phase: RoomPhase
   selectedCourseId: string | null
+  speedClass: RaceSpeedClass
+  mirrored: boolean
   players: RoomPlayerInfo[]
   race: RaceInfo | null
   lastResults: RaceResults | null

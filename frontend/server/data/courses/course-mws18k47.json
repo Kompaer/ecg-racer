@@ -4,8 +4,12 @@
     "id": "course-mws18k47",
     "name": "Nachtschicht im LE",
     "laps": 3,
-    "gravity": [0, -9.81, 0],
-    "updatedAt": "2026-12-07T01:03:01.279Z"
+    "gravity": [
+      0,
+      -9.81,
+      0
+    ],
+    "updatedAt": "2026-12-07T22:42:29.588Z"
   },
   "meshes": [
     {
@@ -15,9 +19,22 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [0, -200, 0],
-        "rot": [0, 0, 0, 1],
-        "scale": [4, 4, 4]
+        "pos": [
+          0,
+          -200,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
       }
     },
     {
@@ -27,9 +44,22 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [0, 0, 0],
-        "rot": [0, 0, 0, 1],
-        "scale": [4, 4, 4]
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
       }
     },
     {
@@ -39,9 +69,22 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [0, 0, 0],
-        "rot": [0, 0, 0, 1],
-        "scale": [4, 4, 4]
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
       }
     },
     {
@@ -51,9 +94,22 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [0, 0, 0],
-        "rot": [0, 0, 0, 1],
-        "scale": [4, 4, 4]
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
       }
     },
     {
@@ -63,21 +119,47 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [0, 0, 0],
-        "rot": [0, 0, 0, 1],
-        "scale": [4, 4, 4]
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
       }
     },
     {
       "id": "mes_mxci9q6o_ier",
       "name": "LowerFloor (Copy) (Copy) (Copy)",
-      "file": "/models/le_droproom_COMP.glb",
+      "file": "/models/le_dropRoom_COMP.glb",
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [0, 0, 0],
-        "rot": [0, 0, 0, 1],
-        "scale": [4, 4, 4]
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
       }
     },
     {
@@ -87,9 +169,22 @@
       "primitive": "box",
       "color": "#475569",
       "transform": {
-        "pos": [0, 0, 0],
-        "rot": [0, 0, 0, 1],
-        "scale": [4, 4, 4]
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
       }
     }
   ],
@@ -101,9 +196,22 @@
       "isSensor": true,
       "outOfBounds": true,
       "transform": {
-        "pos": [0, -55, 0],
-        "rot": [0, 0, 0, 1],
-        "scale": [300, 2, 300]
+        "pos": [
+          0,
+          -55,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          300,
+          2,
+          300
+        ]
       },
       "physics": {
         "surface": "out_of_bounds",
@@ -113,7 +221,11 @@
       },
       "boost": {
         "enabled": false,
-        "direction": [0, 0, -1],
+        "direction": [
+          0,
+          0,
+          -1
+        ],
         "strength": 0,
         "duration": 0,
         "useLocalForward": true
@@ -127,9 +239,22 @@
       "isSensor": false,
       "outOfBounds": false,
       "transform": {
-        "pos": [0, 0, 0],
-        "rot": [0, 0, 0, 1],
-        "scale": [4, 4, 4]
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4,
+          4,
+          4
+        ]
       },
       "physics": {
         "surface": "wall",
@@ -139,14 +264,111 @@
       },
       "boost": {
         "enabled": false,
-        "direction": [0, 0, -1],
+        "direction": [
+          0,
+          0,
+          -1
+        ],
         "strength": 0,
         "duration": 0,
         "useLocalForward": true
       }
     }
   ],
-  "items": [],
+  "items": [
+    {
+      "id": "item_mxdr1k36_f3g",
+      "name": "Item Box #1",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          -74.5,
+          2,
+          -41.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "ite_mxdr24iz_jpm",
+      "name": "Item Box #1 (Copy)",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          -74.5,
+          2,
+          -38
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "ite_mxdutj01_7ud",
+      "name": "Item Box #1 (Copy)",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          -36.5,
+          2.5,
+          -52.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "ite_mxduupdb_9qj",
+      "name": "Item Box #1 (Copy) (Copy)",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          -24,
+          -12.5,
+          24.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    }
+  ],
   "checkpoints": [
     {
       "id": "cp_0",
@@ -154,31 +376,430 @@
       "order": 0,
       "isFinishLine": true,
       "transform": {
-        "pos": [3, 2.5, -36],
-        "rot": [0, 0, 0, 1],
-        "scale": [16, 5, 2]
+        "pos": [
+          3,
+          2.5,
+          -36
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          16,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdu6bdl_nyp",
+      "name": "Hallway->Room1",
+      "order": 1,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -0.999,
+          2.5,
+          -51.499
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          7.5,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdu6zz1_9pz",
+      "name": "Room1 -> Room2",
+      "order": 2,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -15.5,
+          2.5,
+          -62
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdu884x_t0p",
+      "name": "Room2 -> Room3",
+      "order": 3,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -24.5,
+          2.5,
+          -61
+        ],
+        "rot": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdu8uvo_9st",
+      "name": "Room3 -> 2ndHallway",
+      "order": 4,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -38.5,
+          2.5,
+          -44.5
+        ],
+        "rot": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
       }
     },
     {
       "id": "cp_mxcicxjr_bm3",
-      "name": "Checkpoint 1",
-      "order": 1,
+      "name": "2nd Hallway Center",
+      "order": 5,
       "isFinishLine": false,
       "transform": {
-        "pos": [-57.4959, 6, -39.9988],
-        "rot": [0, 0.7071, 0, 0.7071],
-        "scale": [16, 14, 2]
+        "pos": [
+          -57.4959,
+          6,
+          -39.9988
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          16,
+          14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdu9ons_za9",
+      "name": "2ndHallway -> DropRoom",
+      "order": 6,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -95.5,
+          2.5,
+          -46
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          -1
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxduatxg_c0p",
+      "name": "DropRoom -> Tunnel",
+      "order": 7,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -69.5002,
+          -10.5,
+          -82.4971
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          -0.7071
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
       }
     },
     {
       "id": "cp_mxcie0sx_r2d",
-      "name": "Checkpoint 2",
-      "order": 2,
+      "name": "Tunnel Center",
+      "order": 8,
       "isFinishLine": false,
       "transform": {
-        "pos": [-36, -10.5, -59.5],
-        "rot": [0, 1, 0, 0],
-        "scale": [6.5, 8, 2]
+        "pos": [
+          -36,
+          -10.5,
+          -59.5
+        ],
+        "rot": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "scale": [
+          6.5,
+          8,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdubl0p_sus",
+      "name": "Tunnel End",
+      "order": 9,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -24.9991,
+          -11.5,
+          -31.9965
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          -0.7071
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdud209_vdo",
+      "name": "Tunnel -> EscapeAN",
+      "order": 10,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -6.8274,
+          -11.5,
+          -21.6773
+        ],
+        "rot": [
+          0,
+          0.9239,
+          0,
+          0.3827
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdudxl6_fop",
+      "name": "EscapeAN -> Kitchen",
+      "order": 11,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -11.6681,
+          -13,
+          -10.2542
+        ],
+        "rot": [
+          0,
+          0.9239,
+          0,
+          -0.3827
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdueizu_4ny",
+      "name": "Kitchen -> Hallwa",
+      "order": 12,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -1.06,
+          -13,
+          -12.3746
+        ],
+        "rot": [
+          0,
+          0.3827,
+          0,
+          -0.9239
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxduf5i2_iaq",
+      "name": "Hallway -> Staircase",
+      "order": 13,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          7.5,
+          -13,
+          6
+        ],
+        "rot": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "scale": [
+          5,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdufpqt_gz5",
+      "name": "Staircase Center1",
+      "order": 14,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -17.0003,
+          -11,
+          31.9976
+        ],
+        "rot": [
+          0,
+          0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          12.5,
+          12.5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdugk1x_pxi",
+      "name": "Staircase Center2",
+      "order": 15,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -15.9983,
+          -6.5,
+          8.5001
+        ],
+        "rot": [
+          0,
+          -0.7071,
+          0,
+          0.7071
+        ],
+        "scale": [
+          7.5,
+          12.5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxduho5b_ou2",
+      "name": "Staircase Center3",
+      "order": 16,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -0.9998,
+          6,
+          16.5
+        ],
+        "rot": [
+          0,
+          -1,
+          0,
+          0
+        ],
+        "scale": [
+          7.5,
+          12.5,
+          2
+        ]
+      }
+    },
+    {
+      "id": "che_mxdui6jn_usl",
+      "name": "Staircase-> Hallwa",
+      "order": 17,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          6.5,
+          6,
+          4.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          7.5,
+          12.5,
+          2
+        ]
       }
     }
   ],
@@ -188,9 +809,22 @@
       "name": "Grid 1",
       "gridIndex": 0,
       "transform": {
-        "pos": [3.5, 0, -25.5],
-        "rot": [0, 0, 0, 1],
-        "scale": [1, 1, 1]
+        "pos": [
+          3.5,
+          0,
+          -25.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
       }
     },
     {
@@ -198,9 +832,22 @@
       "name": "Grid 2",
       "gridIndex": 1,
       "transform": {
-        "pos": [6.5, 0, -23],
-        "rot": [0, 0, 0, 1],
-        "scale": [1, 1, 1]
+        "pos": [
+          6.5,
+          0,
+          -23
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
       }
     },
     {
@@ -208,9 +855,22 @@
       "name": "Grid 1 (Copy)",
       "gridIndex": 2,
       "transform": {
-        "pos": [3.5, 0, -20.5],
-        "rot": [0, 0, 0, 1],
-        "scale": [1, 1, 1]
+        "pos": [
+          3.5,
+          0,
+          -20.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
       }
     },
     {
@@ -218,9 +878,22 @@
       "name": "Grid 4",
       "gridIndex": 3,
       "transform": {
-        "pos": [6.5, 0, -17.5],
-        "rot": [0, 0, 0, 1],
-        "scale": [1, 1, 1]
+        "pos": [
+          6.5,
+          0,
+          -17.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
       }
     }
   ]

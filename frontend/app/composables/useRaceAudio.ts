@@ -355,6 +355,86 @@ export function useRaceAudio() {
     src.stop(now + 0.26)
   }
 
+  /** Paper slap & buzzer SFX for Klausuren-Stapel hit. */
+  const playKlausurSlap = () => {
+    if (isMuted.value) return
+    const audio = ensureContext()
+    if (!audio || !masterGain) return
+    playTone(210, 118, 0.24, 'sawtooth', 0.14, 0)
+    playTone(155, 92, 0.28, 'sawtooth', 0.12, 0.12)
+    if (noiseBuffer) {
+      for (let i = 0; i < 3; i++) {
+        const t = audio.currentTime + i * 0.085
+        const src = audio.createBufferSource()
+        src.buffer = noiseBuffer
+        const filter = audio.createBiquadFilter()
+        filter.type = 'bandpass'
+        filter.frequency.value = 1400 + i * 320
+        filter.Q.value = 1.6
+        const gain = audio.createGain()
+        gain.gain.setValueAtTime(0.001, t)
+        gain.gain.linearRampToValueAtTime(0.18, t + 0.008)
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.085)
+        src.connect(filter)
+        filter.connect(gain)
+        gain.connect(masterGain)
+        src.start(t)
+        src.stop(t + 0.1)
+      }
+    }
+  }
+
+  /** Mechanical projector switch click + bright halogen warm-up flash hum. */
+  const playProjectorFlash = () => {
+    if (isMuted.value) return
+    // Loud rocker switch click
+    playTone(920, 260, 0.04, 'square', 0.18, 0)
+    // Bright blinding shimmer chord + 50Hz halogen transformer hum
+    playTone(100, 102, 0.9, 'sawtooth', 0.07, 0.03)
+    playTone(880, 1760, 0.42, 'sine', 0.15, 0.04)
+    playTone(1318, 2093, 0.52, 'triangle', 0.12, 0.06)
+  }
+
+  /** Spinning Drehstuhl-Rammbock shield activation & massive bash SFX. */
+  const playRammbockActivate = () => {
+    if (isMuted.value) return
+    playTone(220, 440, 0.16, 'sawtooth', 0.13, 0)
+    playTone(330, 660, 0.2, 'triangle', 0.14, 0.07)
+    playTone(440, 880, 0.24, 'sine', 0.12, 0.14)
+  }
+
+  const playRammbockSmash = () => {
+    if (isMuted.value) return
+    playTone(165, 38, 0.28, 'sawtooth', 0.28, 0)
+    playTone(540, 140, 0.18, 'square', 0.15, 0.02)
+  }
+
+  /** Sci-fi VR Teleportation beam charge + spatial swap whoosh. */
+  const playVrTeleport = () => {
+    if (isMuted.value) return
+    const audio = ensureContext()
+    if (!audio || !masterGain) return
+    playTone(320, 1480, 0.26, 'sine', 0.16, 0)
+    playTone(640, 2100, 0.24, 'triangle', 0.12, 0.04)
+    playTone(1600, 420, 0.28, 'sine', 0.16, 0.24)
+    playTone(110, 520, 0.2, 'triangle', 0.14, 0.24)
+  }
+
+  /** Fizzy bottle clink when dropping a Fanta-Flasche on the track. */
+  const playFantaDrop = () => {
+    if (isMuted.value) return
+    playTone(540, 340, 0.09, 'triangle', 0.14, 0)
+    playTone(760, 520, 0.08, 'sine', 0.1, 0.05)
+  }
+
+  /** Classic kart cartoon slip + fizzy spin-out when hitting a Fanta-Flasche. */
+  const playFantaSlip = () => {
+    if (isMuted.value) return
+    playTone(920, 280, 0.18, 'sine', 0.17, 0)
+    playTone(680, 190, 0.22, 'triangle', 0.15, 0.11)
+    playTone(480, 150, 0.24, 'sine', 0.14, 0.24)
+  }
+
   const dispose = () => {
     try {
       engineOsc1?.stop()
@@ -397,6 +477,13 @@ export function useRaceAudio() {
     playUiTab,
     playUiBack,
     playPodiumStep,
-    playFireworkPop
+    playFireworkPop,
+    playKlausurSlap,
+    playProjectorFlash,
+    playRammbockActivate,
+    playRammbockSmash,
+    playVrTeleport,
+    playFantaDrop,
+    playFantaSlip
   }
 }

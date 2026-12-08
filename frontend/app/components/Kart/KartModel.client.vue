@@ -22,6 +22,10 @@ export interface KartMotion {
   hopOffset?: number
   /** True while boost pad / mushroom / mini-turbo is active. */
   boostActive?: boolean
+  /** True while Drehstuhl-Rammbock protective knockback shield is active. */
+  shieldActive?: boolean
+  /** 0..1 spin-out progress (e.g. slipping on a Fanta-Flasche -> full 720° twirl!). */
+  spinOutProgress?: number
   /** 0..1 brief chassis rattle on wall impact. */
   impactJolt?: number
 }
@@ -76,6 +80,10 @@ const disposableMats: THREE.Material[] = []
 let sparkMat: THREE.MeshBasicMaterial | null = null
 let flameOuterMat: THREE.MeshBasicMaterial | null = null
 let flameInnerMat: THREE.MeshBasicMaterial | null = null
+let shieldGroup: THREE.Group | null = null
+let shieldRingMat: THREE.MeshBasicMaterial | null = null
+let shieldOuterRingMat: THREE.MeshBasicMaterial | null = null
+let smoothedShield = 0
 
 const SPARK_COLORS = {
   0: new THREE.Color('#e2e8f0'),
@@ -154,6 +162,48 @@ onMounted(() => {
       active: false
     })
   }
+
+  // 3. Drehstuhl-Rammbock Spinning Knockback Shield Ring + 4 Orbiting Bumper Pods
+  shieldGroup = new THREE.Group()
+  shieldGroup.visible = false
+  shieldGroup.position.set(0, 0.72, 0)
+
+  const innerTorusGeo = new THREE.TorusGeometry(1.42, 0.085, 10, 32)
+  innerTorusGeo.rotateX(Math.PI / 2)
+  shieldRingMat = new THREE.MeshBasicMaterial({
+    color: '#c084fc',
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  })
+  const innerTorus = new THREE.Mesh(innerTorusGeo, shieldRingMat)
+  shieldGroup.add(innerTorus)
+
+  const outerTorusGeo = new THREE.TorusGeometry(1.62, 0.045, 8, 32)
+  outerTorusGeo.rotateX(Math.PI / 2)
+  shieldOuterRingMat = new THREE.MeshBasicMaterial({
+    color: '#00e5ff',
+    transparent: true,
+    opacity: 0.78,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  })
+  const outerTorus = new THREE.Mesh(outerTorusGeo, shieldOuterRingMat)
+  outerTorus.position.y = 0.24
+  shieldGroup.add(outerTorus)
+
+  const podGeo = new THREE.OctahedronGeometry(0.24, 0)
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 2
+    const pod = new THREE.Mesh(podGeo, i % 2 === 0 ? shieldRingMat : shieldOuterRingMat)
+    pod.position.set(Math.cos(angle) * 1.52, 0.12, Math.sin(angle) * 1.52)
+    shieldGroup.add(pod)
+  }
+
+  disposableGeos.push(innerTorusGeo, outerTorusGeo, podGeo)
+  disposableMats.push(shieldRingMat, shieldOuterRingMat)
+  container.add(shieldGroup)
 })
 
 onUnmounted(() => {
@@ -216,9 +266,12 @@ onBeforeRender(({ delta }) => {
         ? Math.sin(vfxClock * 36) * 0.005 * speedNorm
         : 0
     const joltRoll = impactJolt > 0.01 ? Math.sin(vfxClock * 75) * impactJolt * 0.14 : 0
+    const spinOut = motion.spinOutProgress ?? 0
+    const spinOutYaw = spinOut > 0 ? spinOut * Math.PI * 4 : 0
+    const spinOutHop = spinOut > 0 ? Math.sin(spinOut * Math.PI) * 0.45 : 0
 
-    chassis.position.y = hopOffset + engineBuzz
-    chassis.rotation.y = smoothedDriftYaw
+    chassis.position.y = hopOffset + spinOutHop + engineBuzz
+    chassis.rotation.y = smoothedDriftYaw + spinOutYaw
     chassis.rotation.z = smoothedRoll + joltRoll
     chassis.rotation.x = smoothedPitch
   }
@@ -292,6 +345,22 @@ onBeforeRender(({ delta }) => {
       p.mesh.scale.y = Math.max(0.1, fade * (0.75 + driftTier * 0.3))
       p.mesh.rotation.y = Math.atan2(p.vx, p.vz)
       p.mesh.rotation.x = -p.vy * 0.14
+    }
+  }
+
+  // Update Drehstuhl-Rammbock Spinning Knockback Shield
+  const targetShield = motion.shieldActive ? 1 : 0
+  smoothedShield += (targetShield - smoothedShield) * Math.min(1, dt * 14)
+  if (shieldGroup && shieldRingMat && shieldOuterRingMat) {
+    const showShield = smoothedShield > 0.03
+    shieldGroup.visible = showShield
+    if (showShield) {
+      shieldGroup.rotation.y = vfxClock * 7.5
+      const pulse = 0.94 + Math.sin(vfxClock * 18) * 0.08
+      const s = smoothedShield * pulse
+      shieldGroup.scale.set(s, s, s)
+      shieldRingMat.opacity = 0.88 * smoothedShield
+      shieldOuterRingMat.opacity = 0.72 * smoothedShield
     }
   }
 })

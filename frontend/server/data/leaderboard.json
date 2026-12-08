@@ -27,12 +27,12 @@
   "overall": [
     {
       "username": "David",
-      "races": 1,
-      "wins": 1,
-      "podiums": 1,
-      "points": 15,
+      "races": 2,
+      "wins": 2,
+      "podiums": 2,
+      "points": 30,
       "bestFinish": 1,
-      "faceId": "david"
+      "faceId": "marius"
     }
   ]
 }

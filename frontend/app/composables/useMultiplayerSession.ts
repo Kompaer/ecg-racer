@@ -9,6 +9,32 @@ import type {
   RoomPlayerInfo,
   RoomSnapshot
 } from '~/types/race'
+import type { ItemId, RaceFeedEvent, RaceSpeedClass, TrackHazardEntry } from '~/types/items'
+
+export interface IncomingItemEffect {
+  kind: 'overhead_projector' | 'klausuren' | 'rammbock_knockback'
+  attackerId: string
+  attackerName: string
+  targetId?: string
+  caption?: string
+  seed?: number
+  durationSec?: number
+  impulse?: [number, number, number]
+}
+
+export interface IncomingVrTeleportSwap {
+  beamId: string
+  actorId: string
+  targetId: string
+  actorNewState: CarTransformState
+  targetNewState: CarTransformState
+  actorNewLap: number
+  actorNewCheckpoint: number
+  targetNewLap: number
+  targetNewCheckpoint: number
+  fromPos: [number, number, number]
+  toPos: [number, number, number]
+}
 
 export interface CarTransformState {
   x: number
@@ -23,6 +49,7 @@ export interface CarTransformState {
   vz: number
   angY: number
   steer?: number
+  shieldActive?: boolean
   timestamp?: number
 }
 
@@ -56,6 +83,8 @@ export interface SessionSummary {
   hostId?: string
   phase?: RoomPhase
   courseId?: string
+  speedClass?: RaceSpeedClass
+  mirrored?: boolean
   createdAt: number
   playerCount: number
   players: Array<{
@@ -92,6 +121,47 @@ export const useMultiplayerSession = () => {
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
   let clockTimer: ReturnType<typeof setInterval> | null = null
   let isUnmounted = false
+
+  const itemEffectListeners = new Set<(effect: IncomingItemEffect) => void>()
+  const vrSwapListeners = new Set<(swap: IncomingVrTeleportSwap) => void>()
+  const raceEventListeners = new Set<(ev: RaceFeedEvent) => void>()
+  const hazardSpawnListeners = new Set<(hazard: TrackHazardEntry) => void>()
+  const hazardRemoveListeners = new Set<(hazardId: string) => void>()
+
+  const onItemEffect = (cb: (effect: IncomingItemEffect) => void) => {
+    itemEffectListeners.add(cb)
+    return () => {
+      itemEffectListeners.delete(cb)
+    }
+  }
+
+  const onVrTeleportSwap = (cb: (swap: IncomingVrTeleportSwap) => void) => {
+    vrSwapListeners.add(cb)
+    return () => {
+      vrSwapListeners.delete(cb)
+    }
+  }
+
+  const onRaceEvent = (cb: (ev: RaceFeedEvent) => void) => {
+    raceEventListeners.add(cb)
+    return () => {
+      raceEventListeners.delete(cb)
+    }
+  }
+
+  const onHazardSpawned = (cb: (hazard: TrackHazardEntry) => void) => {
+    hazardSpawnListeners.add(cb)
+    return () => {
+      hazardSpawnListeners.delete(cb)
+    }
+  }
+
+  const onHazardRemoved = (cb: (hazardId: string) => void) => {
+    hazardRemoveListeners.add(cb)
+    return () => {
+      hazardRemoveListeners.delete(cb)
+    }
+  }
 
   const isHost = computed(() => Boolean(room.value && room.value.hostId === myPeerId.value))
   const roomPhase = computed<RoomPhase>(() => room.value?.phase ?? 'lobby')
@@ -377,6 +447,35 @@ export const useMultiplayerSession = () => {
         return
       }
 
+      if (type === 'item_effect') {
+        const eff = msg as unknown as IncomingItemEffect
+        for (const cb of itemEffectListeners) cb(eff)
+        return
+      }
+
+      if (type === 'vr_teleport_swap') {
+        const swap = msg as unknown as IncomingVrTeleportSwap
+        for (const cb of vrSwapListeners) cb(swap)
+        return
+      }
+
+      if (type === 'race_event' && msg.event && typeof msg.event === 'object') {
+        const ev = msg.event as RaceFeedEvent
+        for (const cb of raceEventListeners) cb(ev)
+        return
+      }
+
+      if (type === 'hazard_spawned' && msg.hazard && typeof msg.hazard === 'object') {
+        const hazard = msg.hazard as TrackHazardEntry
+        for (const cb of hazardSpawnListeners) cb(hazard)
+        return
+      }
+
+      if (type === 'hazard_removed' && typeof msg.hazardId === 'string') {
+        for (const cb of hazardRemoveListeners) cb(msg.hazardId)
+        return
+      }
+
       if (type === 'peer_moved' && msg.id && msg.payload) {
         const peerId = String(msg.id)
         if (peerId === myPeerId.value) return
@@ -424,7 +523,9 @@ export const useMultiplayerSession = () => {
     color: string,
     courseId = 'mario-circuit-prototype',
     kartId = 'office-chair',
-    avatar: AvatarSelection = DEFAULT_AVATAR
+    avatar: AvatarSelection = DEFAULT_AVATAR,
+    speedClass: RaceSpeedClass = '100cc',
+    mirrored = false
   ) => {
     if (ws?.readyState !== WebSocket.OPEN) {
       errorMessage.value = 'Connecting to server, please try again in a moment.'
@@ -440,7 +541,9 @@ export const useMultiplayerSession = () => {
           color: suitColor,
           courseId,
           kartId,
-          avatar
+          avatar,
+          speedClass,
+          mirrored
         }
       })
     )
@@ -511,6 +614,73 @@ export const useMultiplayerSession = () => {
         JSON.stringify({
           type: 'select_course',
           payload: { courseId }
+        })
+      )
+    }
+  }
+
+  const selectRaceSettings = (settings: { speedClass?: RaceSpeedClass, mirrored?: boolean }) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'select_race_settings',
+          payload: settings
+        })
+      )
+    }
+  }
+
+  const sendUseItem = (payload: {
+    item: ItemId
+    targetId?: string
+    isSelfFirst?: boolean
+    pos?: [number, number, number]
+    rotY?: number
+    hazardId?: string
+  }) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'use_item',
+          payload
+        })
+      )
+    }
+  }
+
+  const sendHazardHit = (hazardId: string) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'hazard_hit',
+          payload: { hazardId }
+        })
+      )
+    }
+  }
+
+  const sendRammbockHit = (payload: {
+    targetId: string
+    impulseX: number
+    impulseY: number
+    impulseZ: number
+  }) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'rammbock_hit',
+          payload
+        })
+      )
+    }
+  }
+
+  const sendRaceEvent = (ev: Omit<RaceFeedEvent, 'createdAt'>) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'race_event',
+          payload: ev
         })
       )
     }
@@ -630,11 +800,21 @@ export const useMultiplayerSession = () => {
     leaveSession,
     updateProfile,
     selectCourse,
+    selectRaceSettings,
     startRace,
     notifyPlayerLoaded,
     sendRaceProgress,
     notifyPlayerFinished,
     returnToLobby,
-    sendTransform
+    sendTransform,
+    sendUseItem,
+    sendRammbockHit,
+    sendRaceEvent,
+    sendHazardHit,
+    onItemEffect,
+    onVrTeleportSwap,
+    onRaceEvent,
+    onHazardSpawned,
+    onHazardRemoved
   }
 }

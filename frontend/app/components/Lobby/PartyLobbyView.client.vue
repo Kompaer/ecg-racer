@@ -1,0 +1,733 @@
+<script setup lang="ts">
+import { ref, watch, nextTick } from 'vue'
+import { TresCanvas } from '@tresjs/core'
+import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
+import KartPreview from '~/components/Kart/KartPreview.client.vue'
+import LeaderboardPanel from '~/components/Menu/LeaderboardPanel.client.vue'
+import { animateStaggerIn, animateTabSweep } from '~/utils/uiMotion'
+import {
+  AVATAR_FACES,
+  SUIT_COLOR_COMBOS,
+  getAvatarFace,
+  getSuitCombo
+} from '~/types/avatar'
+import type { AvatarSelection } from '~/types/avatar'
+import type { CarData } from '~/types/car'
+import { formatRaceTime, ordinal } from '~/types/race'
+import type { LeaderboardResponse, RaceResults, RoomSnapshot } from '~/types/race'
+import { RACE_SPEED_CLASSES } from '~/types/items'
+import type { RaceSpeedClass } from '~/types/items'
+import type { GhostSummary } from '~/types/ghost'
+
+interface CourseSummary {
+  id: string
+  name: string
+  laps: number
+}
+
+interface CarSummary {
+  id: string
+  name: string
+}
+
+const props = defineProps<{
+  sessionName: string
+  room: RoomSnapshot | null
+  myPeerId: string | null
+  isHost: boolean
+  isGamepadConnected: boolean
+  showCustomizer: boolean
+  playerName: string
+  selectedKartId: string
+  selectedAvatar: AvatarSelection
+  previewCarData: CarData
+  selectedCourseId: string
+  speedClass: RaceSpeedClass
+  mirrored: boolean
+  ghostEnabled: boolean
+  ghostSummaries: GhostSummary[]
+  selectedGhostId: string | null
+  availableCourses: CourseSummary[]
+  availableCars: CarSummary[]
+  leaderboard: LeaderboardResponse | null
+  leaderboardTab: 'overall' | 'tracks'
+  leaderboardCourseFilter: string
+  courseNameById: (id?: string | null) => string
+  carNameById: (id?: string | null) => string
+}>()
+
+const emit = defineEmits<{
+  'update:showCustomizer': [open: boolean]
+  'update:playerName': [name: string]
+  'update:leaderboardTab': [tab: 'overall' | 'tracks']
+  'update:leaderboardCourseFilter': [courseId: string]
+  'select-face': [faceId: string, ev: MouseEvent]
+  'select-suit': [comboId: string, ev: MouseEvent]
+  'select-kart': [kartId: string, ev: MouseEvent]
+  'select-course': [courseId: string, ev: MouseEvent]
+  'select-speed-class': [speedClass: RaceSpeedClass]
+  'toggle-mirrored': []
+  'toggle-ghost': []
+  'select-ghost': [ghostId: string]
+  'roll-name': [ev: MouseEvent]
+  'taunt': [ev: MouseEvent]
+  'start-race': []
+  'leave': []
+  'replay-podium': [results: RaceResults]
+  'refresh-leaderboard': []
+}>()
+
+const lobbyMainRef = ref<HTMLElement | null>(null)
+const lobbyDrawerRef = ref<HTMLElement | null>(null)
+const editingLobbyName = ref(false)
+
+watch(
+  () => props.showCustomizer,
+  (open) => {
+    if (open) {
+      void nextTick(() => animateTabSweep(lobbyDrawerRef.value, 1, 300))
+    }
+  }
+)
+
+watch(
+  () => props.room?.id,
+  () => {
+    void nextTick(() => {
+      animateStaggerIn(lobbyMainRef.value, '[data-anim-item]', {
+        staggerMs: 45,
+        distanceX: 0,
+        distanceY: 16
+      })
+    })
+  },
+  { immediate: true }
+)
+
+function rankAccentClass(rank: number): string {
+  if (rank === 1) return 'bg-[#ffd60a] text-[#090b1a] border border-[#04060f]'
+  if (rank === 2) return 'bg-[#00e5ff] text-[#090b1a] border border-[#04060f]'
+  if (rank === 3) return 'bg-[#ff2e63] text-white border border-[#04060f]'
+  return 'bg-[#1a2244] text-slate-200 border border-[#2b3663]'
+}
+</script>
+
+<template>
+  <div class="flex min-h-screen flex-col">
+    <header class="border-b-2 border-[#2b3663] bg-[#0e1228]">
+      <div class="party-rainbow-bar h-1.5 w-full" />
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-3">
+        <div class="flex items-center gap-3">
+          <span class="-skew-x-10 border-2 border-[#04060f] bg-[#00e5ff] px-2.5 py-0.5 font-mono text-[11px] font-black tracking-widest text-[#090b1a] uppercase shadow-[3px_3px_0_#04060f]">
+            <span class="inline-block skew-x-10">Party Lobby</span>
+          </span>
+          <h1 class="font-display text-3xl font-black tracking-wide text-white uppercase italic drop-shadow-[3px_3px_0_#04060f]">
+            {{ sessionName }}
+          </h1>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <ClientOnly>
+            <AudioSettingsPopover />
+          </ClientOnly>
+          <button
+            type="button"
+            data-gp-item
+            class="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[#04060f] bg-[#ff2e63] px-3.5 py-1.5 text-xs font-black tracking-wider text-white uppercase shadow-[3px_3px_0_#04060f] transition hover:-translate-y-0.5 hover:bg-[#ff4778]"
+            @click="emit('update:showCustomizer', !showCustomizer)"
+          >
+            <span
+              v-if="isGamepadConnected"
+              class="gp-glyph gp-face gp-y"
+            >Y</span>
+            <UIcon
+              v-else
+              name="i-lucide-wrench"
+              class="size-3.5"
+            />
+            <span>{{ showCustomizer ? 'Close Garage' : 'Garage' }}</span>
+          </button>
+
+          <button
+            type="button"
+            data-gp-item
+            class="btn-party-chip inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-xs font-black tracking-wider text-slate-200 uppercase hover:border-[#ff2e63] hover:text-[#ff2e63]"
+            @click="emit('leave')"
+          >
+            <span>Leave</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main
+      ref="lobbyMainRef"
+      class="mx-auto w-full max-w-6xl flex-1 space-y-5 px-5 py-5"
+    >
+      <!-- Quick Garage Drawer -->
+      <section
+        v-if="showCustomizer"
+        ref="lobbyDrawerRef"
+        class="party-card-magenta grid gap-5 p-4 md:grid-cols-12"
+      >
+        <div class="h-56 overflow-hidden border-2 border-[#2b3663] bg-[#0b0e1f] md:col-span-4">
+          <ClientOnly>
+            <TresCanvas shadows>
+              <Suspense>
+                <KartPreview
+                  :car="previewCarData"
+                  :avatar="selectedAvatar"
+                  :accent-color="getSuitCombo(selectedAvatar.suitComboId).suit1"
+                  :secondary-color="getSuitCombo(selectedAvatar.suitComboId).suit2"
+                  preset="compact"
+                />
+              </Suspense>
+            </TresCanvas>
+          </ClientOnly>
+        </div>
+
+        <div class="space-y-4 md:col-span-8">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="flex items-stretch gap-1.5">
+              <input
+                :value="playerName"
+                type="text"
+                maxlength="24"
+                placeholder="Driver Name"
+                class="font-display min-w-0 flex-1 border-2 border-[#2b3663] bg-[#0b0e1f] px-3 py-2 text-lg font-black tracking-wide text-white uppercase focus:border-[#ffd60a] focus:outline-none"
+                @input="emit('update:playerName', ($event.target as HTMLInputElement).value)"
+              >
+              <button
+                type="button"
+                title="Roll random funny name"
+                class="btn-party-chip flex size-11 shrink-0 cursor-pointer items-center justify-center text-[#00e5ff]"
+                @click="emit('roll-name', $event)"
+              >
+                <UIcon
+                  name="i-lucide-dices"
+                  class="size-4"
+                />
+              </button>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="car in availableCars"
+                :key="car.id"
+                type="button"
+                data-gp-item
+                class="cursor-pointer border-2 px-3 py-2 text-xs font-extrabold transition"
+                :class="
+                  selectedKartId === car.id
+                    ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a] shadow-[3px_3px_0_#04060f]'
+                    : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-white hover:text-white'
+                "
+                @click="emit('select-kart', car.id, $event)"
+              >
+                {{ car.name }}
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              v-for="face in AVATAR_FACES"
+              :key="face.id"
+              type="button"
+              data-gp-item
+              :aria-label="face.name"
+              class="roster-tile size-14 cursor-pointer overflow-hidden border-2 bg-[#0b0e1f] p-0.5"
+              :class="
+                selectedAvatar.faceId === face.id
+                  ? 'roster-tile-active border-[#ffd60a]'
+                  : 'border-[#2b3663] opacity-85 hover:opacity-100'
+              "
+              @click="emit('select-face', face.id, $event)"
+            >
+              <img
+                :src="face.thumbnail || face.texture"
+                :alt="face.name"
+                class="size-full object-cover"
+              >
+            </button>
+          </div>
+
+          <div class="flex flex-wrap gap-2.5">
+            <button
+              v-for="combo in SUIT_COLOR_COMBOS"
+              :key="combo.id"
+              type="button"
+              data-gp-item
+              :aria-label="combo.name"
+              class="suit-chip size-8 cursor-pointer overflow-hidden rounded-full border-2 border-[#04060f]"
+              :class="selectedAvatar.suitComboId === combo.id ? 'suit-chip-active' : 'opacity-85 hover:opacity-100'"
+              @click="emit('select-suit', combo.id, $event)"
+            >
+              <span
+                class="block size-full"
+                :style="{ background: `linear-gradient(135deg, ${combo.suit1} 50%, ${combo.suit2} 50%)` }"
+              />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Last Race Results -->
+      <section
+        v-if="room?.lastResults"
+        data-anim-item
+        class="party-card-yellow overflow-hidden"
+      >
+        <div class="flex items-center justify-between border-b-2 border-[#04060f] bg-[#ffd60a] px-4 py-2.5 text-[#090b1a]">
+          <div class="flex items-center gap-2.5">
+            <span class="checkered-bar inline-block h-4 w-4 border border-[#04060f]" />
+            <h2 class="font-display text-xl font-black tracking-wider uppercase italic">
+              Race Results &mdash; {{ room.lastResults.courseName }}
+            </h2>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button
+              type="button"
+              data-gp-item
+              class="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[#04060f] bg-[#ff2e63] px-2.5 py-1 font-mono text-[11px] font-black tracking-wider text-white uppercase shadow-[2px_2px_0_#04060f] transition hover:-translate-y-0.5"
+              title="Replay victory podium animation"
+              @click="emit('replay-podium', room.lastResults)"
+            >
+              <UIcon
+                name="i-lucide-trophy"
+                class="size-3.5"
+              />
+              <span>Podium</span>
+            </button>
+            <span class="font-mono-num text-xs font-black">
+              {{ room.lastResults.laps }} LAPS
+            </span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto px-4 py-2">
+          <table class="w-full text-left text-sm">
+            <thead class="border-b-2 border-[#2b3663] font-mono text-[10px] font-extrabold tracking-widest text-[#00e5ff] uppercase">
+              <tr>
+                <th class="py-2 pr-3">Pos</th>
+                <th class="py-2 pr-3">Driver</th>
+                <th class="py-2 pr-3">Kart</th>
+                <th class="py-2 pr-3">Time</th>
+                <th class="py-2 pr-3">Best Lap</th>
+                <th class="py-2">Pts</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#232d54]">
+              <tr
+                v-for="entry in room.lastResults.entries"
+                :key="entry.playerId"
+                :class="entry.playerId === myPeerId ? 'bg-[#ffd60a]/12' : ''"
+              >
+                <td class="py-2.5 pr-3">
+                  <span
+                    class="font-display inline-flex w-9 justify-center py-0.5 text-sm font-black"
+                    :class="rankAccentClass(entry.position)"
+                  >
+                    {{ ordinal(entry.position) }}
+                  </span>
+                </td>
+                <td class="py-2.5 pr-3 font-extrabold text-white">
+                  <div class="flex items-center gap-2">
+                    <img
+                      :src="getAvatarFace(entry.avatar.faceId).texture"
+                      :alt="entry.avatar.faceId"
+                      class="size-7 border-2 object-cover"
+                      :style="{ borderColor: getSuitCombo(entry.avatar.suitComboId).suit1 }"
+                    >
+                    <span>{{ entry.name }}</span>
+                  </div>
+                </td>
+                <td class="py-2.5 pr-3 text-slate-300">
+                  {{ carNameById(entry.kartId) }}
+                </td>
+                <td class="font-mono-num py-2.5 pr-3 font-bold text-white">
+                  {{ entry.finished ? formatRaceTime(entry.timeMs) : 'DNF' }}
+                </td>
+                <td class="font-mono-num py-2.5 pr-3 text-slate-400">
+                  {{ formatRaceTime(entry.bestLapMs) }}
+                </td>
+                <td class="font-mono-num py-2.5 font-black text-[#ffd60a]">
+                  +{{ entry.points }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Starting Grid + Track Picker -->
+      <div class="grid gap-5 md:grid-cols-12">
+        <section
+          data-anim-item
+          class="party-card-cyan p-4 md:col-span-7"
+        >
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="font-display text-2xl font-black tracking-wider text-white uppercase italic">
+              Starting Grid
+            </h2>
+            <span class="font-mono-num border border-[#04060f] bg-[#00e5ff] px-2 py-0.5 text-xs font-black text-[#090b1a]">
+              {{ room?.players.length || 1 }} READY
+            </span>
+          </div>
+
+          <div class="space-y-2.5">
+            <div
+              v-for="(p, idx) in room?.players || []"
+              :key="p.id"
+              class="flex items-center justify-between gap-3 border-2 px-3.5 py-2.5 transition duration-150"
+              :class="
+                p.id === myPeerId
+                  ? 'border-[#ffd60a] bg-[#1a2246] shadow-[4px_4px_0_#04060f]'
+                  : 'border-[#232d54] bg-[#0c1024]'
+              "
+            >
+              <div class="flex min-w-0 flex-1 items-center gap-3">
+                <span
+                  class="font-display w-7 text-center text-xl font-black italic"
+                  :class="p.id === myPeerId ? 'text-[#ffd60a]' : 'text-slate-500'"
+                >
+                  #{{ idx + 1 }}
+                </span>
+                <img
+                  :src="getAvatarFace(p.avatar?.faceId).texture"
+                  :alt="p.avatar?.faceId"
+                  class="size-12 shrink-0 border-2 object-cover shadow-[2px_2px_0_#04060f]"
+                  :style="{ borderColor: getSuitCombo(p.avatar?.suitComboId).suit1 }"
+                >
+                <div class="min-w-0 flex-1">
+                  <div
+                    v-if="p.id === myPeerId && editingLobbyName"
+                    class="flex items-center gap-1.5"
+                  >
+                    <input
+                      :value="playerName"
+                      type="text"
+                      maxlength="24"
+                      placeholder="Your name..."
+                      class="font-display w-full max-w-[200px] border-2 border-[#00e5ff] bg-[#090c1c] px-2 py-0.5 text-lg font-black text-white uppercase focus:outline-none"
+                      @input="emit('update:playerName', ($event.target as HTMLInputElement).value)"
+                      @keydown.enter.prevent="editingLobbyName = false"
+                      @blur="editingLobbyName = false"
+                    >
+                    <button
+                      type="button"
+                      class="btn-party-chip flex size-8 shrink-0 cursor-pointer items-center justify-center text-[#00e5ff]"
+                      @mousedown.prevent="emit('roll-name', $event)"
+                    >
+                      <UIcon
+                        name="i-lucide-dices"
+                        class="size-4"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      class="cursor-pointer border-2 border-[#04060f] bg-[#ffd60a] px-2 py-1 text-[10px] font-black text-[#090b1a] uppercase"
+                      @mousedown.prevent="editingLobbyName = false"
+                    >
+                      Done
+                    </button>
+                  </div>
+
+                  <div
+                    v-else
+                    class="flex flex-wrap items-center gap-2"
+                  >
+                    <span class="truncate font-extrabold text-white">{{ p.name }}</span>
+                    <span
+                      v-if="p.id === room?.hostId"
+                      class="border border-[#04060f] bg-[#ffd60a] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#090b1a] uppercase"
+                    >
+                      Host
+                    </span>
+                    <span
+                      v-if="p.id === myPeerId"
+                      class="border border-[#04060f] bg-[#00e5ff] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#090b1a] uppercase"
+                    >
+                      You
+                    </span>
+                  </div>
+
+                  <div class="mt-0.5 flex items-center gap-2 text-xs text-slate-300">
+                    <span class="font-semibold">{{ carNameById(p.kartId) }}</span>
+                    <span
+                      class="inline-block size-3.5 rounded-full border-2 border-[#04060f]"
+                      :style="{
+                        background: `linear-gradient(135deg, ${getSuitCombo(p.avatar?.suitComboId).suit1} 50%, ${getSuitCombo(p.avatar?.suitComboId).suit2} 50%)`
+                      }"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div
+                v-if="p.id === myPeerId"
+                class="flex shrink-0 items-center gap-1.5"
+              >
+                <button
+                  type="button"
+                  title="Change your driver name"
+                  class="btn-party-chip flex size-8 cursor-pointer items-center justify-center text-slate-200 hover:text-[#ffd60a]"
+                  @click="editingLobbyName = !editingLobbyName"
+                >
+                  <UIcon
+                    name="i-lucide-pencil"
+                    class="size-3.5"
+                  />
+                </button>
+                <button
+                  type="button"
+                  title="Play voice taunt"
+                  class="flex size-8 cursor-pointer items-center justify-center border-2 border-[#04060f] bg-[#ff2e63] text-white shadow-[2px_2px_0_#04060f] transition hover:-translate-y-0.5"
+                  @click="emit('taunt', $event)"
+                >
+                  <UIcon
+                    name="i-lucide-megaphone"
+                    class="size-3.5"
+                  />
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          data-anim-item
+          class="party-card-yellow flex flex-col p-4 md:col-span-5"
+        >
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="font-display text-2xl font-black tracking-wider text-white uppercase italic">
+              Track
+            </h2>
+            <span class="font-mono text-[10px] font-extrabold tracking-wider text-[#ffd60a] uppercase">
+              {{ isHost ? 'Host Picks' : 'Waiting for Host' }}
+            </span>
+          </div>
+
+          <div class="flex-1 space-y-2">
+            <button
+              v-for="c in availableCourses"
+              :key="c.id"
+              type="button"
+              data-gp-item
+              :disabled="!isHost"
+              class="flex w-full items-center justify-between border-2 px-3.5 py-3 text-left transition duration-150"
+              :class="[
+                (room?.selectedCourseId || selectedCourseId) === c.id
+                  ? 'border-[#04060f] bg-[#00539b] text-white shadow-[4px_4px_0_#ffd60a]'
+                  : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#00e5ff]',
+                !isHost ? 'cursor-default opacity-85' : 'cursor-pointer hover:-translate-y-0.5'
+              ]"
+              @click="emit('select-course', c.id, $event)"
+            >
+              <div>
+                <div class="font-display text-xl leading-tight font-black tracking-wide uppercase italic">
+                  {{ c.name }}
+                </div>
+                <div class="font-mono-num text-[11px] font-bold text-[#ffd60a]">
+                  {{ c.laps }} Laps
+                </div>
+              </div>
+              <UIcon
+                v-if="(room?.selectedCourseId || selectedCourseId) === c.id"
+                name="i-lucide-check-circle-2"
+                class="size-6 text-[#ffd60a]"
+              />
+            </button>
+          </div>
+
+          <!-- Engine Class (50cc / 100cc / 200cc) + Mirrored Toggle -->
+          <div class="mt-4 border-t-2 border-[#232d54] pt-3">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="font-mono text-[10px] font-extrabold tracking-widest text-[#00e5ff] uppercase">
+                Engine Class &amp; Mirror
+              </span>
+              <span class="font-mono text-[10px] font-bold text-slate-400">
+                {{ mirrored ? 'Mirrored Track' : 'Normal Track' }}
+              </span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button
+                v-for="cls in RACE_SPEED_CLASSES"
+                :key="cls.id"
+                type="button"
+                data-gp-item
+                :disabled="!isHost"
+                class="flex flex-col items-center justify-center border-2 px-2 py-1.5 transition"
+                :class="[
+                  speedClass === cls.id
+                    ? 'border-[#04060f] bg-[#ffd60a] text-[#090b1a] shadow-[3px_3px_0_#04060f]'
+                    : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-white',
+                  !isHost ? 'cursor-default opacity-85' : 'cursor-pointer'
+                ]"
+                @click="emit('select-speed-class', cls.id)"
+              >
+                <span class="font-display text-base leading-none font-black uppercase italic">
+                  {{ cls.label }}
+                </span>
+                <span class="mt-0.5 font-mono text-[8px] font-extrabold uppercase opacity-80">
+                  {{ cls.subtitle }}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-gp-item
+                :disabled="!isHost"
+                class="flex flex-col items-center justify-center border-2 px-2 py-1.5 transition"
+                :class="[
+                  mirrored
+                    ? 'border-[#04060f] bg-[#ff2e63] text-white shadow-[3px_3px_0_#04060f]'
+                    : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-[#ff2e63]',
+                  !isHost ? 'cursor-default opacity-85' : 'cursor-pointer'
+                ]"
+                @click="emit('toggle-mirrored')"
+              >
+                <span class="font-display text-base leading-none font-black uppercase italic">
+                  MIRROR
+                </span>
+                <span class="mt-0.5 font-mono text-[8px] font-extrabold uppercase opacity-85">
+                  {{ mirrored ? 'ON' : 'OFF' }}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Solo Ghost Racer Selector (shown when playing solo) -->
+          <div
+            v-if="(room?.players.length || 1) === 1"
+            class="mt-3 border-t-2 border-[#232d54] pt-3"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <UIcon
+                  name="i-lucide-ghost"
+                  class="size-4 text-[#00e5ff]"
+                />
+                <span class="font-mono text-[10px] font-extrabold tracking-widest text-[#00e5ff] uppercase">
+                  Solo Ghost Racer
+                </span>
+              </div>
+              <button
+                type="button"
+                class="cursor-pointer border-2 px-2.5 py-0.5 font-mono text-[10px] font-black uppercase transition"
+                :class="
+                  ghostEnabled
+                    ? 'border-[#04060f] bg-[#00e5ff] text-[#090b1a]'
+                    : 'border-[#232d54] bg-[#0c1024] text-slate-400'
+                "
+                @click="emit('toggle-ghost')"
+              >
+                {{ ghostEnabled ? 'Ghost ON' : 'Ghost OFF' }}
+              </button>
+            </div>
+
+            <div
+              v-if="ghostEnabled && ghostSummaries.length > 0"
+              class="mt-2 space-y-1"
+            >
+              <button
+                v-for="(g, gIdx) in ghostSummaries.slice(0, 3)"
+                :key="g.id"
+                type="button"
+                class="flex w-full cursor-pointer items-center justify-between border px-2.5 py-1.5 text-left text-xs transition"
+                :class="
+                  (selectedGhostId || ghostSummaries[0]?.id) === g.id
+                    ? 'border-[#00e5ff] bg-[#162145] text-white'
+                    : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:border-slate-400'
+                "
+                @click="emit('select-ghost', g.id)"
+              >
+                <span class="flex items-center gap-2 truncate font-bold">
+                  <span class="font-mono text-[10px] font-black text-[#ffd60a]">#{{ gIdx + 1 }}</span>
+                  <img
+                    :src="getAvatarFace(g.avatar.faceId).texture"
+                    :alt="g.playerName"
+                    class="size-5 border border-[#04060f] object-cover"
+                  >
+                  <span class="truncate">{{ g.playerName }}</span>
+                </span>
+                <span class="font-mono-num shrink-0 font-black text-[#00e5ff]">
+                  {{ formatRaceTime(g.timeMs) }}
+                </span>
+              </button>
+            </div>
+            <p
+              v-else-if="ghostEnabled"
+              class="mt-1.5 font-mono text-[10px] text-slate-400"
+            >
+              No ghost saved yet for {{ speedClass }}{{ mirrored ? ' Mirror' : '' }} — finish a run to set the #1 Ghost!
+            </p>
+          </div>
+
+          <div class="mt-4">
+            <button
+              v-if="isHost"
+              type="button"
+              data-gp-item
+              data-gp-default="true"
+              class="btn-arcade-cta font-display flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-3 text-3xl font-black tracking-wider uppercase italic"
+              @click="emit('start-race')"
+            >
+              <span
+                v-if="isGamepadConnected"
+                class="gp-glyph gp-bumper"
+              >START</span>
+              <span>Start Race!</span>
+            </button>
+
+            <div
+              v-else
+              class="party-subcard border-dashed px-4 py-3 text-center font-mono text-xs font-extrabold tracking-wide text-[#00e5ff] uppercase"
+            >
+              Waiting for host to launch race...
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Compact Global Standings inside Lobby -->
+      <LeaderboardPanel
+        compact
+        :leaderboard="leaderboard"
+        :leaderboard-tab="leaderboardTab"
+        :course-filter="leaderboardCourseFilter"
+        :available-courses="availableCourses"
+        :course-name-by-id="courseNameById"
+        :is-gamepad-connected="isGamepadConnected"
+        @update:leaderboard-tab="emit('update:leaderboardTab', $event)"
+        @update:course-filter="emit('update:leaderboardCourseFilter', $event)"
+        @refresh="emit('refresh-leaderboard')"
+      />
+    </main>
+
+    <footer
+      v-if="isGamepadConnected"
+      class="border-t-2 border-[#2b3663] bg-[#0e1228] px-5 py-2 text-xs text-slate-300"
+    >
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-4">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="gp-glyph gp-face gp-a">A</span> Select
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="gp-glyph gp-face gp-y">Y</span>
+          {{ showCustomizer ? 'Close Garage' : 'Garage' }}
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="gp-glyph gp-bumper">LB</span>
+          <span class="gp-glyph gp-bumper">RB</span> Standings Tab
+        </span>
+        <span
+          v-if="isHost"
+          class="inline-flex items-center gap-1.5"
+        >
+          <span class="gp-glyph gp-bumper">START</span> Start Race
+        </span>
+      </div>
+    </footer>
+  </div>
+</template>

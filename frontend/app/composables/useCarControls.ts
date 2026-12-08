@@ -116,6 +116,8 @@ export interface DriveModifiers {
   maxSpeed?: number
   acceleration?: number
   turnSpeed?: number
+  /** When true (Mirrored Mode), horizontal steering is inverted so screen-left steers visually left. */
+  invertSteer?: boolean
   /** When false, player input is ignored and the kart coasts (countdown / finished). */
   inputEnabled?: boolean
 }
@@ -349,7 +351,8 @@ export function createKartDriverController(
     const reverseAmount = inputEnabled ? input.reverse : 0
     const isDriftHeld = inputEnabled && input.drift
     const isHandbrake = inputEnabled && input.handbrake
-    const steerInput = inputEnabled ? Math.max(-1, Math.min(1, input.steer)) : 0
+    const rawSteerVal = inputEnabled ? Math.max(-1, Math.min(1, input.steer)) : 0
+    const steerInput = modifiers?.invertSteer ? -rawSteerVal : rawSteerVal
 
     // --- Hop & Drift State Machine ---
     const driftJustPressed = isDriftHeld && !wasDriftPressed

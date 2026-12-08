@@ -1,0 +1,95 @@
+{
+  "_info": "Hier kannst du alle Sprüche, Klausuren-Zitate, Überhol-Trash-Talk und Event-Meldungen frei bearbeiten! Platzhalter wie {actor}, {target}, {attacker}, {victim} werden automatisch ersetzt.",
+  "itemNames": {
+    "mushroom": "Espresso-Boost",
+    "klausuren": "Klausuren-Stapel",
+    "overhead_projector": "Overhead-Projektor",
+    "rammbock": "Drehstuhl-Rammbock",
+    "vr_teleport": "VR-Teleport",
+    "fanta_bottle": "Fanta-Flasche"
+  },
+  "klausurenQuotes": [
+    {
+      "stamp": "NICHT BESTANDEN",
+      "grade": "5,0",
+      "title": "PRÜFUNGSAMT DUISBURG",
+      "quote": "Drittversuch! Bitte sofort in Gebäude LE melden!"
+    },
+    {
+      "stamp": "FORMFEHLER",
+      "grade": "5,0",
+      "title": "KLAUSUREINSICHT",
+      "quote": "Kein dokumentenechter Kugelschreiber verwendet."
+    },
+    {
+      "stamp": "TÄUSCHUNGSVERSUCH",
+      "grade": "5,0",
+      "title": "HÖRSAAL-AUFSICHT",
+      "quote": "Formelblatt war 2 mm größer als DIN A4!"
+    },
+    {
+      "stamp": "ZULASSUNG FEHLT",
+      "grade": "N.B.",
+      "title": "HISinOne SYSTEM",
+      "quote": "Anmeldefrist vor 3 Minuten abgelaufen."
+    },
+    {
+      "stamp": "KEIN BONUS",
+      "grade": "4,7",
+      "title": "MATHE I FÜR INFORMATIKER",
+      "quote": "Aufgabe 3b: Der Beweis wird dem Fahrer überlassen."
+    },
+    {
+      "stamp": "NACHPRÜFUNG",
+      "grade": "5,0",
+      "title": "MODULHANDBUCH",
+      "quote": "0,5 Punkte fehlen — wir sehen uns nächstes Semester!"
+    },
+    {
+      "stamp": "STROMWEG",
+      "grade": "5,0",
+      "title": "AUDIMAX KLAUSUR",
+      "quote": "Taschenrechner nicht auf der weißen Liste!"
+    },
+    {
+      "stamp": "UNLESERLICH",
+      "grade": "5,0",
+      "title": "KORREKTUR-VERMERK",
+      "quote": "Ist das Handschrift oder ein Drift-Profil?"
+    }
+  ],
+  "overtakeLines": [
+    "{attacker} lässt {victim} im Campus-Staub stehen!",
+    "{attacker} zieht eiskalt an {victim} vorbei!",
+    "Tschüss {victim}! {attacker} hat die Vorfahrt gebucht!",
+    "{attacker} überholt {victim} — schneller als der 933er Bus!",
+    "Platz da, {victim}! {attacker} muss noch in die Mensa!",
+    "{attacker} blinkt links und lässt {victim} stehen!",
+    "{victim} schaut nur noch in die Rücklichter von {attacker}!",
+    "Bürostuhl-Überholmanöver! {attacker} schnappt sich {victim}!",
+    "{attacker} kassiert {victim} auf der Ideallinie!",
+    "Sorry {victim}, {attacker} hat heute keine Zeit!"
+  ],
+  "eventMessages": {
+    "mushroomBoost": "{actor} zündet den Espresso-Turbo!",
+    "klausurenHit": "{actor} wirft {target} einen Klausuren-Stapel ins Gesicht!",
+    "klausurenSolo": "{actor} bekommt spontane Klausureinsicht!",
+    "overheadProjector": "{actor} schaltet den Overhead-Projektor an — ALLE SIND GEBLENDET!",
+    "rammbockActivate": "{actor} aktiviert den Drehstuhl-Rammbock!",
+    "rammbockHit": "{actor} rammt {target} mit dem Drehstuhl-Rammbock weg!",
+    "vrTeleportSwap": "{actor} beamt sich per VR-Teleport auf Platz 1 — {target} wurde getauscht!",
+    "vrTeleportFirstToLast": "CHAOS! {actor} (Platz 1) VR-teleportiert sich mit {target} nach ganz hinten!",
+    "vrTeleportSolo": "{actor} aktiviert den VR-Teleport — kleiner Zeitsprung!",
+    "fantaDrop": "{actor} wirft eine Fanta-Flasche auf die Strecke!",
+    "fantaSlip": "{victim} rutscht auf {actor}s Fanta-Flasche aus und bringt Pfand weg!",
+    "fantaSmash": "{victim} zertrümmert {actor}s Fanta-Flasche mit dem Rammbock! Dafür gibt es keinen Pfand mehr...",
+    "finalLap": "LETZTE RUNDE für {actor}!",
+    "ghostNewRecord": "NEUER STRECKENREKORD! {actor} schlägt den Ghost ({time})!"
+  },
+  "projectorCaptions": [
+    "DIE FOLIE LIEGT FALSCH RUM!",
+    "IST DAS SCHARF GENUG HINTEN?!",
+    "BITTE LICHT AUSMACHEN!",
+    "OHA — 400 WATT HALOGEN DIREKT INS AUGE!"
+  ]
+}

@@ -15,7 +15,7 @@ const { scene, sizes } = useTres()
 const cameraRef = shallowRef<THREE.PerspectiveCamera | null>(null)
 const rootGroupRef = shallowRef<THREE.Group | null>(null)
 
-// Centered Monumental Campus Duisburg (Gebäude LF) Secret Vault Bay coordinates
+// Centered Monumental Campus Duisburg (Gebäude LE) Secret Vault Bay coordinates
 const VAULT_X = 0
 const VAULT_Y = 0.18
 const VAULT_ROOT_Z = -0.26
@@ -268,7 +268,7 @@ function createUdeMarqueeTexture(): THREE.CanvasTexture {
   return tex
 }
 
-/** Signage directly above the Campus Duisburg Gebäude LF Blast Bay. */
+/** Signage directly above the Campus Duisburg Gebäude LE Blast Bay. */
 function createSectorPlaqueTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 768
@@ -308,7 +308,7 @@ function createSectorPlaqueTexture(): THREE.CanvasTexture {
   ctx.textBaseline = 'middle'
   ctx.font = '900 44px "Barlow Condensed", "Arial Black", sans-serif'
   ctx.fillStyle = '#ffffff'
-  ctx.fillText('CAMPUS DUISBURG  •  GEBÄUDE LF', 384, 52)
+  ctx.fillText('CAMPUS DUISBURG  •  GEBÄUDE LE', 384, 52)
 
   ctx.font = '700 22px "JetBrains Mono", monospace'
   ctx.fillStyle = '#00e5ff'
@@ -320,7 +320,7 @@ function createSectorPlaqueTexture(): THREE.CanvasTexture {
   return tex
 }
 
-/** Stenciled industrial armor blast-door leaf texture (Left = "DU", Right = "LF"). */
+/** Stenciled industrial armor blast-door leaf texture (Left = "DU", Right = "LE"). */
 function createBlastDoorTexture(side: 'left' | 'right'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 256
@@ -387,7 +387,7 @@ function createBlastDoorTexture(side: 'left' | 'right'): THREE.CanvasTexture {
   ctx.shadowColor = 'rgba(0, 0, 0, 0.7)'
   ctx.shadowBlur = 12
   ctx.shadowOffsetY = 6
-  ctx.fillText(side === 'left' ? 'DU' : 'LF', 128, 254)
+  ctx.fillText(side === 'left' ? 'DU' : 'LE', 128, 254)
 
   ctx.shadowBlur = 0
   ctx.shadowOffsetY = 0
@@ -830,7 +830,7 @@ function buildScene(root: THREE.Group) {
   }))
 
   // =========================================================================
-  // 1. CAMPUS DUISBURG HERO BUILDING — ICONIC WHITE-RIBBED GEBÄUDE LF
+  // 1. CAMPUS DUISBURG HERO BUILDING — ICONIC WHITE-RIBBED GEBÄUDE LE
   //    (Matching the long horizontal white-terrace main building with twin
   //     protruding end-towers & true recessed cutout dead-center for the Safe!)
   // =========================================================================
@@ -867,7 +867,7 @@ function buildScene(root: THREE.Group) {
   addWallBlock(leftEdge, holeL, holeB, holeT)
   addWallBlock(holeR, rightEdge, holeB, holeT)
 
-  // Signature Horizontal White-Concrete Stepped Terrace Bands (the iconic LF look from the photo!)
+  // Signature Horizontal White-Concrete Stepped Terrace Bands (the iconic LE look from the photo!)
   const numFloors = 7
   const floorSpacing = (wallH - 0.5) / numFloors
   const partyPalette = ['#ffd60a', '#00e5ff', '#ff2e63', '#fde047', '#38bdf8']
@@ -920,7 +920,7 @@ function buildScene(root: THREE.Group) {
     }
   }
 
-  // Twin Iconic Protruding White Stair-Core End Towers on Left & Right of Gebäude LF!
+  // Twin Iconic Protruding White Stair-Core End Towers on Left & Right of Gebäude LE!
   const endTowerW = 1.65
   const endTowerH = wallH + 0.75
   const endTowerD = wallDepth + 0.75
@@ -954,7 +954,7 @@ function buildScene(root: THREE.Group) {
     root.add(cap)
   }
 
-  // Rooftop Mechanical Penthouse along top of Gebäude LF
+  // Rooftop Mechanical Penthouse along top of Gebäude LE
   const penthouse = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(wallW - 0.8, 0.65, 1.5)),
     lightConcreteMat
@@ -997,7 +997,7 @@ function buildScene(root: THREE.Group) {
   marqueeHalo.position.set(0, topEdge + 1.55, 0.04)
   root.add(marqueeHalo)
 
-  // Plaque directly above the Blast Bay ("CAMPUS DUISBURG • GEBÄUDE LF")
+  // Plaque directly above the Blast Bay ("CAMPUS DUISBURG • GEBÄUDE LE")
   const plaqueTex = createSectorPlaqueTexture()
   const plaqueMesh = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(2.75, 0.46, 0.12)),
@@ -1143,7 +1143,7 @@ function buildScene(root: THREE.Group) {
   turretCone.position.set(histW / 2 - 0.5, histH + 1.1, -histD / 2 + 0.25)
   histGroup.add(turretCone)
 
-  // (C) ICONIC TALL RED-BRICK SMOKESTACK CHIMNEY ("Heizkraftwerk") + RADIO MAST behind-left of LF!
+  // (C) ICONIC TALL RED-BRICK SMOKESTACK CHIMNEY ("Heizkraftwerk") + RADIO MAST behind-left of LE!
   const beaconBulbGeo = trackGeo(new THREE.SphereGeometry(0.14, 10, 10))
 
   // Red-brick Heating Plant Boiler House
@@ -1199,7 +1199,7 @@ function buildScene(root: THREE.Group) {
   root.add(radioBeacon)
   aviationBeacons.push({ mat: radioBeaconMat, phase: 1.8, speed: 3.6 })
 
-  // Secondary rooftop aviation beacon on right end-tower of LF
+  // Secondary rooftop aviation beacon on right end-tower of LE
   const lfBeaconMat = trackMat(new THREE.MeshBasicMaterial({ color: '#ff2e63' }))
   const lfMast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.06, 1.8, 8)), steelMat)
   lfMast.position.set(wallW / 2 + endTowerW * 0.42, floorY + endTowerH + 1.0, -wallDepth / 2 + 0.16)
@@ -1221,7 +1221,7 @@ function buildScene(root: THREE.Group) {
   const crownGeoB = trackGeo(new THREE.ConeGeometry(1.1, 2.3, 7))
 
   const treeCoords: Array<[number, number, number, boolean]> = [
-    // Lush wooded hillside behind Gebäude LF & Chimney
+    // Lush wooded hillside behind Gebäude LE & Chimney
     [-13.5, -5.5, 1.45, false], [-11.0, -7.2, 1.65, true], [-8.8, -8.8, 1.7, false],
     [-4.6, -9.8, 1.8, true], [-1.2, -10.5, 1.75, false], [2.4, -10.2, 1.85, true],
     [5.8, -9.2, 1.7, false], [9.4, -7.6, 1.65, true], [12.8, -5.8, 1.55, false],
@@ -1301,7 +1301,7 @@ function buildScene(root: THREE.Group) {
   plazaMesh.receiveShadow = true
   root.add(plazaMesh)
 
-  // Glowing Campus Plaza Security Bollards leading to the LF Blast Bay
+  // Glowing Campus Plaza Security Bollards leading to the LE Blast Bay
   const bollardGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 0.82, 12))
   const bollardCapGeo = trackGeo(new THREE.CylinderGeometry(0.115, 0.115, 0.12, 12))
   for (const side of [-1, 1]) {
@@ -1319,7 +1319,7 @@ function buildScene(root: THREE.Group) {
   }
 
   // =========================================================================
-  // 3. TWIN HYDRAULIC ARMORED CAMPUS BLAST DOORS (DU // LF)
+  // 3. TWIN HYDRAULIC ARMORED CAMPUS BLAST DOORS (DU // LE)
   // =========================================================================
   const bezelT = 0.11
   const bezelD = 0.24
@@ -1914,7 +1914,7 @@ onBeforeRender(({ delta }) => {
   let beaconIntensity = 1.6
 
   if (phase === 'ready') {
-    // Sweeping panoramic view framing LF, Hexagonal Universitätsbibliothek, Gesellschaftswissenschaften, Chimney & Stadtwald!
+    // Sweeping panoramic view framing LE, Hexagonal Universitätsbibliothek, Gesellschaftswissenschaften, Chimney & Stadtwald!
     desiredCamPos.set(
       Math.sin(elapsed * 0.24) * 3.4,
       2.8 + Math.cos(elapsed * 0.2) * 0.5,
@@ -1945,8 +1945,8 @@ onBeforeRender(({ delta }) => {
     if (bayLockRingBMat) bayLockRingBMat.opacity = 0
     if (vaultLedMat) vaultLedMat.emissiveIntensity = 0.1
   } else if (phase === 'intro') {
-    // Stage 1 (0.00s - 1.18s): Aerial swoop over the Hexagonal Universitätsbibliothek & LF facade!
-    // Stage 2 (1.18s - 2.55s): Searchlights SNAP onto DU // LF Blast Doors -> banking drone dive!
+    // Stage 1 (0.00s - 1.18s): Aerial swoop over the Hexagonal Universitätsbibliothek & LE facade!
+    // Stage 2 (1.18s - 2.55s): Searchlights SNAP onto DU // LE Blast Doors -> banking drone dive!
     if (phaseElapsed < 1.18) {
       const p1 = easeInOutCubic(phaseElapsed / 1.18)
       desiredCamPos.set(
