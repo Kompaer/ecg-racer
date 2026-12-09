@@ -1,4 +1,5 @@
 import { ref, computed } from "vue";
+import { useAchievements } from "~/composables/useAchievements";
 
 const STORAGE_KEY = "mk_audio_settings_v2";
 const LEGACY_MUTE_KEY = "mk_race_audio_muted_v1";
@@ -162,8 +163,12 @@ export function useAudioSettings() {
 
   const setSelectedSoundtrack = (track: SoundtrackSelection) => {
     if (!VALID_TRACKS.has(track)) return;
+    const changed = selectedSoundtrack.value !== track;
     selectedSoundtrack.value = track;
     persistSettings();
+    if (changed && typeof window !== "undefined") {
+      void useAchievements().recordEvent({ type: "music_changed" });
+    }
   };
 
   return {

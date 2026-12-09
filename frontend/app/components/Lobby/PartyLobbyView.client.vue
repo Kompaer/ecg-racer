@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
 import { TresCanvas } from '@tresjs/core'
 import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
 import GameSettingsPopover from '~/components/Settings/GameSettingsPopover.client.vue'
+import AchievementsButton from '~/components/Achievements/AchievementsButton.client.vue'
 import KartPreview from '~/components/Kart/KartPreview.client.vue'
 import LeaderboardPanel from '~/components/Menu/LeaderboardPanel.client.vue'
 import LobbyChatPanel from '~/components/Lobby/LobbyChatPanel.client.vue'
@@ -556,6 +557,7 @@ function popupBadgeClass(accent: LobbyPopupToast['accent']): string {
               </template>
             </UPopover>
 
+            <AchievementsButton />
             <AudioSettingsPopover />
             <GameSettingsPopover />
           </ClientOnly>

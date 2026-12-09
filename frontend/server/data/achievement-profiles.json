@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "profiles": {
+    "UDE-CB24-5U47": {
+      "profileId": "UDE-CB24-5U47",
+      "displayName": "David",
+      "createdAt": "2026-12-09T15:01:17.312Z",
+      "updatedAt": "2026-12-09T15:29:14.134Z",
+      "unlocked": {
+        "social_campus_fm": {
+          "unlockedAt": "2026-12-09T15:19:27.175Z"
+        },
+        "hiwi_its_mine_now": {
+          "unlockedAt": "2026-12-09T15:22:18.436Z"
+        },
+        "hiwi_delivery_win": {
+          "unlockedAt": "2026-12-09T15:22:18.436Z"
+        },
+        "race_drift_first": {
+          "unlockedAt": "2026-12-09T15:29:13.624Z"
+        },
+        "race_speed_demon": {
+          "unlockedAt": "2026-12-09T15:29:14.134Z"
+        }
+      },
+      "stats": {
+        "musicTrackChanges": 10,
+        "unlockedTotal": 5,
+        "hiwiWins": 1,
+        "miniTurbos": 1,
+        "maxSpeedKmh": 110
+      },
+      "uniqueItemsUsed": [],
+      "avatarsPlayed": [],
+      "avatarsWon": [],
+      "avatarModeWins": []
+    }
+  }
+}

@@ -21,7 +21,7 @@ import type {
 } from '../types'
 
 const MATCH_DURATION_MS = 90_000
-const TARGET_TOKEN_COUNT = 13
+const TARGET_TOKEN_COUNT = 15
 const HOTSPOT_DURATION_MS = 25_000
 const PICKUP_RADIUS = 2.05
 const RAM_SPILL_RADIUS = 1.95
@@ -58,7 +58,7 @@ export function createEctsEngine(
         room.center[1] + 0.55,
         room.center[2] + Math.sin(angle) * dist
       ],
-      value: isGold ? 3 : 1
+      value: isGold ? 6 : 3
     }
   }
 
@@ -94,8 +94,9 @@ export function createEctsEngine(
   function spillTokensFromVictim(victimPose: MinigamePlayerPose, attackerId: string, events: MinigameFeedEvent[], impulses: MinigameImpulseEvent[], dx: number, dz: number) {
     const victimScore = state.scoresByPlayerId[victimPose.id] ?? 0
     if (victimScore <= 0) return
-    const dropCount = Math.min(3, victimScore)
-    state.scoresByPlayerId[victimPose.id] = victimScore - dropCount
+    const dropCount = Math.min(3, Math.max(1, Math.floor(victimScore / 3)))
+    const lostEcts = Math.min(victimScore, dropCount * 3)
+    state.scoresByPlayerId[victimPose.id] = victimScore - lostEcts
 
     for (let i = 0; i < dropCount; i++) {
       const ang = (i / dropCount) * Math.PI * 2 + rng() * 0.6
@@ -106,7 +107,7 @@ export function createEctsEngine(
           victimPose.y + 0.55,
           victimPose.z + Math.sin(ang) * 2.4
         ],
-        value: 1,
+        value: 3,
         droppedById: victimPose.id,
         graceMs: 900
       })

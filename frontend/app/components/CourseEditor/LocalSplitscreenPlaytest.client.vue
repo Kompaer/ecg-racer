@@ -16,6 +16,7 @@ import type {
 import { useFaceSounds } from '~/composables/useFaceSounds'
 import { useRaceAudio } from '~/composables/useRaceAudio'
 import { useGameMusic } from '~/composables/useGameMusic'
+import { useAchievements } from '~/composables/useAchievements'
 import CourseEditorGltfModel from './GltfModel.client.vue'
 import CourseCollider from './CourseCollider.client.vue'
 import CampusItemBox from './CampusItemBox.client.vue'
@@ -182,6 +183,15 @@ const { keys } = useSharedKeyboardState()
 const { playFaceSound } = useFaceSounds()
 const raceAudio = useRaceAudio()
 const gameMusic = useGameMusic()
+const achievements = useAchievements()
+achievements.resetRunClean()
+if (props.players.length >= 2) {
+  void achievements.recordEvent({ type: 'splitscreen_started', displayName: props.players[0]?.name })
+}
+const getRoundParticipantCount = () =>
+  racers.length
+  + (props.isOnlineMode ? activeRemoteRacers.value.filter(p => p.status === 'racing').length : 0)
+  + props.aiBots.length
 
 const physicsRef = shallowRef<Record<string, unknown> | null>(null)
 const fallbackCar = createDefaultOfficeChairCar()
@@ -877,6 +887,9 @@ function activateLocalItem(r: RacerRuntime, item: ItemId) {
       const isSelfFirst = cIdx === 0
       const others = combinedActive.filter(s => s.id !== r.config.id)
       const swapTarget = isSelfFirst ? others[others.length - 1] : others[0]
+      if (combinedActive.length >= 2 && cIdx === combinedActive.length - 1 && !isSelfFirst && swapTarget) {
+        achievements.markVrLastToFirstSwap()
+      }
       showBanner(r, isSelfFirst ? 'SWAP MIT LETZTEM!' : 'VR TELEPORT -> #1!', 2.2)
       emit('useItem', {
         playerId: r.config.id,
@@ -943,6 +956,9 @@ function activateLocalItem(r: RacerRuntime, item: ItemId) {
     const isSelfFirst = activeRanked[0] === r
     const target = isSelfFirst ? activeRanked[activeRanked.length - 1] : activeRanked[0]
     if (!target || target === r || !target.body) return
+    if (activeRanked[activeRanked.length - 1] === r && !isSelfFirst) {
+      achievements.markVrLastToFirstSwap()
+    }
 
     const aPos = r.body.translation()
     const aRot = r.body.rotation()
@@ -1272,6 +1288,12 @@ onBeforeRender(({ delta }) => {
     if (unstuckPressed && !r.wasUnstuckPressed && props.canDrive && !r.raceFinished && r.unstuckCooldown <= 0) {
       r.unstuckCooldown = 1.4
       respawnRacer(r, 'UNSTUCK -> CHECKPOINT!')
+      void achievements.recordEvent({
+        type: 'unstuck_used',
+        displayName: r.config.name,
+        participantCount: getRoundParticipantCount(),
+        faceId: r.config.avatar.faceId
+      })
       r.wasUnstuckPressed = true
       continue
     }
@@ -1390,6 +1412,12 @@ onBeforeRender(({ delta }) => {
             r.impactJolt = 1
             raceAudio.playFantaSlip()
             showBanner(r, 'FANTA-AUSRUTSCHER!', 1.9)
+            void achievements.recordEvent({
+              type: 'fanta_slip',
+              displayName: r.config.name,
+              participantCount: getRoundParticipantCount(),
+              faceId: r.config.avatar.faceId
+            })
             playFaceSound(r.config.avatar.faceId, 'wallCollision')
             r.controller.rumble(260, 0.75, 0.65)
             pushFeedEvent({
@@ -1434,6 +1462,7 @@ onBeforeRender(({ delta }) => {
 
             if (r.currentLap >= totalLaps) {
               r.raceFinished = true
+              achievements.markPlayerCrossedFinish()
               r.finishOrderIdx = finishCounter++
               r.finishTimeMs = raceStartPerfMs !== null
                 ? Math.max(1000, Math.round(nowMs - raceStartPerfMs))
@@ -1541,10 +1570,24 @@ onBeforeRender(({ delta }) => {
       if (r.itemEffects.kaffeeFlatrateRemaining > 0 && r.kaffeeSpamCooldown <= 0) {
         r.kaffeeSpamCooldown = 0.48
         triggerBoost(r, 0.85, 15.5, 'ESPRESSO SPAM!', 1.15)
+        void achievements.recordEvent({
+          type: 'item_used',
+          itemId: 'kaffee_flatrate',
+          displayName: r.config.name,
+          participantCount: getRoundParticipantCount(),
+          faceId: r.config.avatar.faceId
+        })
       } else if (r.heldItemId) {
         const used = r.heldItemId
         r.heldItemId = null
         activateLocalItem(r, used)
+        void achievements.recordEvent({
+          type: 'item_used',
+          itemId: used,
+          displayName: r.config.name,
+          participantCount: getRoundParticipantCount(),
+          faceId: r.config.avatar.faceId
+        })
       }
     }
     r.wasUseItemPressed = usePressed
@@ -1570,6 +1613,7 @@ onBeforeRender(({ delta }) => {
     }
 
     // Evaluate interactive placeable Track FX (Water Puddles & Wind Gust Tunnels)
+    let onPuddleNow = false
     if (props.course.effects && props.course.effects.length > 0 && props.canDrive && !r.raceFinished) {
       for (const fx of props.course.effects) {
         if (fx.kind === 'puddle') {
@@ -1583,6 +1627,7 @@ onBeforeRender(({ delta }) => {
             ] as [number, number, number]
           }
           if (isPointInsideTransform(pos, puddleBounds, 0)) {
+            onPuddleNow = true
             activeSlippiness = Math.max(activeSlippiness, fx.strength ?? 0.72)
             activeSpeedMult = Math.min(activeSpeedMult, 0.92)
           }
@@ -1631,12 +1676,25 @@ onBeforeRender(({ delta }) => {
       r.controller.rumble(75, 0.25 + telemetry.driftTierUp * 0.1, 0.15)
     }
     const mtMult = mods.miniTurboBonusMultiplier
+    const splitParticipants = getRoundParticipantCount()
     if (telemetry.miniTurboTriggered === 1) {
       triggerBoost(r, 0.65 * mtMult, 8.5 * mtMult, 'MINI-TURBO!', 0.85)
+      void achievements.recordEvent({ type: 'drift_turbo', driftTier: 1, displayName: r.config.name, participantCount: splitParticipants, faceId: r.config.avatar.faceId })
     } else if (telemetry.miniTurboTriggered === 2) {
       triggerBoost(r, 1.05 * mtMult, 12.5 * mtMult, 'SUPER TURBO!', 1.1)
+      void achievements.recordEvent({ type: 'drift_turbo', driftTier: 2, displayName: r.config.name, participantCount: splitParticipants, faceId: r.config.avatar.faceId })
     } else if (telemetry.miniTurboTriggered === 3) {
       triggerBoost(r, 1.5 * mtMult, 16.5 * mtMult, 'ULTRA TURBO!', 1.35)
+      void achievements.recordEvent({ type: 'drift_turbo', driftTier: 3, displayName: r.config.name, participantCount: splitParticipants, faceId: r.config.avatar.faceId })
+    }
+
+    const rVel = rawBody.linvel()
+    const rSpeedKmh = Math.round(Math.hypot(rVel.x, rVel.z) * 3.6)
+    if (rSpeedKmh >= 110 && props.canDrive && !r.raceFinished) {
+      void achievements.recordEvent({ type: 'top_speed', speedKmh: rSpeedKmh, displayName: r.config.name, participantCount: splitParticipants, faceId: r.config.avatar.faceId })
+    }
+    if (onPuddleNow && telemetry.driftDir !== 0 && props.canDrive && !r.raceFinished) {
+      void achievements.recordEvent({ type: 'puddle_drift', displayName: r.config.name, participantCount: splitParticipants, faceId: r.config.avatar.faceId })
     }
 
     // Check kart-to-kart collisions with other local players (including Drehstuhl-Rammbock knockback!)
@@ -1681,6 +1739,12 @@ onBeforeRender(({ delta }) => {
               r.camState.trauma = Math.min(1, r.camState.trauma + 0.35)
               raceAudio.playRammbockSmash()
               showBanner(r, `WEGGERAMMT: ${other.config.name}!`, 1.7)
+              void achievements.recordEvent({
+                type: 'rammbock_hit',
+                displayName: r.config.name,
+                participantCount: splitParticipants,
+                faceId: r.config.avatar.faceId
+              })
               showBanner(other, `GERAMMT VON ${r.config.name}!`, 1.9)
               playFaceSound(other.config.avatar.faceId, 'playerCollision')
               r.controller.rumble(180, 0.5, 0.65)
@@ -1710,6 +1774,12 @@ onBeforeRender(({ delta }) => {
               other.camState.trauma = Math.min(1, other.camState.trauma + 0.35)
               raceAudio.playRammbockSmash()
               showBanner(other, `WEGGERAMMT: ${r.config.name}!`, 1.7)
+              void achievements.recordEvent({
+                type: 'rammbock_hit',
+                displayName: other.config.name,
+                participantCount: splitParticipants,
+                faceId: other.config.avatar.faceId
+              })
               showBanner(r, `GERAMMT VON ${other.config.name}!`, 1.9)
               playFaceSound(r.config.avatar.faceId, 'playerCollision')
               other.controller.rumble(180, 0.5, 0.65)
@@ -1772,6 +1842,12 @@ onBeforeRender(({ delta }) => {
                 r.camState.trauma = Math.min(1, r.camState.trauma + 0.35)
                 raceAudio.playRammbockSmash()
                 showBanner(r, `WEGGERAMMT: ${peer.name}!`, 1.7)
+                void achievements.recordEvent({
+                type: 'rammbock_hit',
+                displayName: r.config.name,
+                participantCount: splitParticipants,
+                faceId: r.config.avatar.faceId
+              })
                 r.controller.rumble(180, 0.5, 0.65)
                 pushFeedEvent({
                   id: `ramhit-${r.config.id}-${peer.id}-${Date.now()}`,

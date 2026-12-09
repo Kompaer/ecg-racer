@@ -38,6 +38,7 @@ export function createSumoEngine(
 
   const koCountByPlayerId: Record<string, number> = {}
   const roundWinsByPlayerId: Record<string, number> = {}
+  const firstOutCountByPlayerId: Record<string, number> = {}
   const lastHitterByPlayerId: Record<string, string | null> = {}
   const dashCooldownMsByPlayerId: Record<string, number> = {}
   const activeDashTimerMs: Record<string, number> = {}
@@ -46,6 +47,7 @@ export function createSumoEngine(
   for (const p of participants) {
     koCountByPlayerId[p.id] = 0
     roundWinsByPlayerId[p.id] = 0
+    firstOutCountByPlayerId[p.id] = 0
     lastHitterByPlayerId[p.id] = null
     dashCooldownMsByPlayerId[p.id] = 0
     activeDashTimerMs[p.id] = 0
@@ -67,6 +69,7 @@ export function createSumoEngine(
     dashCooldownMsByPlayerId,
     koCountByPlayerId,
     roundWinsByPlayerId,
+    firstOutCountByPlayerId,
     bannerText: 'RUNDE 1: RING FREI — SCHUBS ALLE ÜBER DIE KANTE!'
   }
 
@@ -79,7 +82,8 @@ export function createSumoEngine(
       lastHitterByPlayerId: { ...state.lastHitterByPlayerId },
       dashCooldownMsByPlayerId: { ...state.dashCooldownMsByPlayerId },
       koCountByPlayerId: { ...state.koCountByPlayerId },
-      roundWinsByPlayerId: { ...state.roundWinsByPlayerId }
+      roundWinsByPlayerId: { ...state.roundWinsByPlayerId },
+      firstOutCountByPlayerId: { ...state.firstOutCountByPlayerId }
     }
   }
 
@@ -216,6 +220,9 @@ export function createSumoEngine(
 
     if (knockedOutNow.length > 0) {
       for (const kid of knockedOutNow) {
+        if (state.eliminatedOrder.length === 0) {
+          state.firstOutCountByPlayerId[kid] = (state.firstOutCountByPlayerId[kid] ?? 0) + 1
+        }
         state.eliminatedOrder.push(kid)
         const hitterId = state.lastHitterByPlayerId[kid]
         if (hitterId && hitterId !== kid) {

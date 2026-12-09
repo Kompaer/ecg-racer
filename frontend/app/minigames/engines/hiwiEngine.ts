@@ -38,10 +38,12 @@ export function createHiwiEngine(
   const byId = new Map(participants.map(p => [p.id, p]))
   const scoresByPlayerId: Record<string, number> = {}
   const deliveriesByPlayerId: Record<string, number> = {}
+  const holdMsByPlayerId: Record<string, number> = {}
   const fractionalHoldPts: Record<string, number> = {}
   for (const p of participants) {
     scoresByPlayerId[p.id] = 0
     deliveriesByPlayerId[p.id] = 0
+    holdMsByPlayerId[p.id] = 0
     fractionalHoldPts[p.id] = 0
   }
 
@@ -68,6 +70,8 @@ export function createHiwiEngine(
     officeTimerMs: OFFICE_OPEN_MS,
     scoresByPlayerId,
     deliveriesByPlayerId,
+    holdMsByPlayerId,
+    matchDurationMs: MATCH_DURATION_MS,
     bannerText: `HOL DIE APPLE VISION PRO -> PROF-SPRECHSTUNDE IN „${firstOfficeRoom.name.toUpperCase()}“!`
   }
 
@@ -77,7 +81,8 @@ export function createHiwiEngine(
       pickupPos: [...state.pickupPos],
       officePos: [...state.officePos],
       scoresByPlayerId: { ...state.scoresByPlayerId },
-      deliveriesByPlayerId: { ...state.deliveriesByPlayerId }
+      deliveriesByPlayerId: { ...state.deliveriesByPlayerId },
+      holdMsByPlayerId: { ...state.holdMsByPlayerId }
     }
   }
 
@@ -150,6 +155,8 @@ export function createHiwiEngine(
     } else {
       const carrierPose = poses.find(p => p.id === state.carrierId)
       if (carrierPose) {
+        // Track cumulative hold duration (for "It's mine now." achievement!)
+        state.holdMsByPlayerId[carrierPose.id] = (state.holdMsByPlayerId[carrierPose.id] ?? 0) + dtMs
         // Ongoing hold points (+1.5 pts/sec while wearing the Vision Pro!)
         fractionalHoldPts[carrierPose.id] = (fractionalHoldPts[carrierPose.id] ?? 0) + dtSec * 1.5
         if (fractionalHoldPts[carrierPose.id]! >= 1) {

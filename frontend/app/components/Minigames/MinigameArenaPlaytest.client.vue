@@ -25,6 +25,7 @@ import { useSharedKeyboardState } from '~/composables/useCarControls'
 import { useFaceSounds } from '~/composables/useFaceSounds'
 import { useRaceAudio } from '~/composables/useRaceAudio'
 import { useGameMusic } from '~/composables/useGameMusic'
+import { useAchievements } from '~/composables/useAchievements'
 import { createDefaultOfficeChairCar } from '~/types/car'
 import type { CarData } from '~/types/car'
 import { sanitizeAvatarSelection } from '~/types/avatar'
@@ -112,6 +113,7 @@ const { keys } = useSharedKeyboardState()
 const { playFaceSound } = useFaceSounds()
 const raceAudio = useRaceAudio()
 const gameMusic = useGameMusic()
+const achievements = useAchievements()
 
 const chaosMods = computed(() => resolveChaosModifiers(props.chaosRules))
 const effectiveGravity = computed<[number, number, number]>(() => {
@@ -676,6 +678,56 @@ function handleEngineOutput(out: ReturnType<IMinigameEngine['step']>) {
       modeId: props.gameMode,
       engine
     })
+
+    // Record Minigame Achievements for local human player(s) with full state detail
+    if (achievements.claimRaceResultId(results.raceId)) {
+      const st = out.state
+      for (const lr of localRuntimes) {
+        const entry = results.entries.find(e => e.playerId === lr.config.id)
+        const won = entry?.position === 1
+        const role = st.kind === 'achtung_security'
+          ? (st.guardId === lr.config.id ? 'guard' as const : 'hider' as const)
+          : undefined
+        const score = st.kind === 'ects_jagd' || st.kind === 'hiwi_delivery'
+          ? (st.scoresByPlayerId[lr.config.id] ?? 0)
+          : undefined
+        const koCount = st.kind === 'le_sumo'
+          ? (st.koCountByPlayerId[lr.config.id] ?? 0)
+          : undefined
+        const securityCaughtWithin60s = st.kind === 'achtung_security' && st.guardId === lr.config.id
+          ? st.caughtIds.filter(id => (st.survivalMsByPlayerId[id] ?? 999_999) <= 60_000).length
+          : undefined
+        const hiwiHoldMs = st.kind === 'hiwi_delivery'
+          ? (st.holdMsByPlayerId[lr.config.id] ?? 0)
+          : undefined
+        const hiwiMatchDurationMs = st.kind === 'hiwi_delivery'
+          ? st.matchDurationMs
+          : undefined
+        const hiwiDeliveries = st.kind === 'hiwi_delivery'
+          ? (st.deliveriesByPlayerId[lr.config.id] ?? 0)
+          : undefined
+        const sumoFirstOutRounds = st.kind === 'le_sumo'
+          ? (st.firstOutCountByPlayerId[lr.config.id] ?? 0)
+          : undefined
+        void achievements.recordEvent({
+          type: 'minigame_finish',
+          displayName: lr.config.name,
+          participantCount: results.entries.length,
+          faceId: lr.config.avatar.faceId,
+          gameMode: props.gameMode,
+          won,
+          role,
+          score,
+          koCount,
+          securityCaughtWithin60s,
+          hiwiHoldMs,
+          hiwiMatchDurationMs,
+          hiwiDeliveries,
+          sumoFirstOutRounds
+        })
+      }
+    }
+
     emit('stateUpdate', out.state)
     emit('raceComplete', results)
   }
@@ -843,7 +895,7 @@ function stepMinigameBot(b: MinigameBotRuntime, dt: number, poses: MinigamePlaye
       let best = st.tokens[0]!
       let bestScore = Infinity
       for (const tok of st.tokens) {
-        const dist = Math.hypot(tok.pos[0] - pos.x, tok.pos[2] - pos.z) / (tok.value === 3 ? 1.55 : 1)
+        const dist = Math.hypot(tok.pos[0] - pos.x, tok.pos[2] - pos.z) / (tok.value >= 6 ? 1.55 : 1)
         if (dist < bestScore) {
           bestScore = dist
           best = tok

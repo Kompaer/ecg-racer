@@ -42,6 +42,8 @@ import MinigameHud from '~/components/Minigames/MinigameHud.client.vue'
 import VictoryCeremonyOverlay from '~/components/Race/VictoryCeremonyOverlay.client.vue'
 import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
 import GameSettingsPopover from '~/components/Settings/GameSettingsPopover.client.vue'
+import AchievementsButton from '~/components/Achievements/AchievementsButton.client.vue'
+import { useAchievements } from '~/composables/useAchievements'
 import {
   AVATAR_FACES,
   AVATAR_MODEL_URL,
@@ -143,6 +145,132 @@ const leaderboardTab = ref<'overall' | 'tracks'>('overall')
 const leaderboardCourseFilter = ref('mario-circuit-prototype')
 const showLobbyCustomizer = ref(false)
 const ceremonyResults = ref<RaceResults | null>(null)
+const achievements = useAchievements()
+const lastGhostBeatFlag = ref(false)
+
+const handleSendLobbyChat = (text: string) => {
+  sendChatMessage(text)
+  void achievements.recordEvent({
+    type: 'lobby_chat',
+    displayName: playerName.value.trim() || 'Driver'
+  })
+}
+
+const handleVoteKlausuraufsicht = (pollId: string, eventId: Parameters<typeof voteKlausuraufsicht>[1]) => {
+  voteKlausuraufsicht(pollId, eventId)
+  void achievements.recordEvent({
+    type: 'spectator_vote',
+    displayName: playerName.value.trim() || 'Driver'
+  })
+}
+
+const evaluateResultsAchievements = (results: RaceResults | null) => {
+  if (!results || !achievements.claimRaceResultId(results.raceId)) return
+  const mode = results.gameMode || 'race'
+  const isLocal = localRaceActive.value
+  const localIds = isLocal
+    ? localPlayers.value.map(p => p.id)
+    : onlineSplitPlayers.value.length > 0
+      ? onlineSplitPlayers.value.map(p => p.id)
+      : (myPeerId.value ? [myPeerId.value] : [])
+
+  const matchingEntries = results.entries.filter(e => localIds.includes(e.playerId))
+  if (matchingEntries.length === 0) return
+
+  const speedClass = isLocal ? localSpeedClass.value : activeOnlineSpeedClass.value
+  const mirrored = isLocal ? localMirrored.value : activeOnlineMirrored.value
+  const chaosCount = isLocal ? localChaosRules.value.length : activeOnlineChaosRules.value.length
+  const runSnap = achievements.getRunSnapshot()
+  const beatGhost = lastGhostBeatFlag.value
+  lastGhostBeatFlag.value = false
+
+  // Compute win margin ahead of 2nd place for Foto-Finish (< 500ms)
+  const firstEntry = results.entries.find(e => e.position === 1 && e.finished && typeof e.timeMs === 'number')
+  const secondEntry = results.entries.find(e => e.position === 2 && e.finished && typeof e.timeMs === 'number')
+  const winMarginMs = firstEntry && secondEntry && firstEntry.timeMs !== null && secondEntry.timeMs !== null
+    ? Math.max(0, secondEntry.timeMs - firstEntry.timeMs)
+    : null
+
+  const participantCount = results.entries.length
+  if (participantCount < 2) return
+
+  for (const entry of matchingEntries) {
+    if (mode === 'race') {
+      void achievements.recordEvent({
+        type: 'race_finish',
+        displayName: entry.name,
+        participantCount,
+        faceId: entry.avatar.faceId,
+        position: entry.position,
+        finished: entry.finished,
+        speedClass,
+        mirrored,
+        chaosRuleCount: chaosCount,
+        kartId: entry.kartId,
+        cleanRun: runSnap.cleanRun,
+        beatGhost,
+        vrLastToFirstClutch: runSnap.vrLastToFirstClutch,
+        winMarginMs: entry.position === 1 ? winMarginMs : null,
+        raceRammbockHits: runSnap.raceRammbockHits,
+        raceFantaSlips: runSnap.raceFantaSlips,
+        hitByEduroam: runSnap.hitByEduroam,
+        hitByKlausuren: runSnap.hitByKlausuren
+      })
+    } else if (mode === 'mms_klausur') {
+      void achievements.recordEvent({
+        type: 'mms_finish',
+        displayName: entry.name,
+        participantCount,
+        faceId: entry.avatar.faceId,
+        won: entry.position === 1,
+        mmsHoldMs: entry.mmsHoldMs ?? entry.timeMs ?? undefined
+      })
+    } else {
+      // Fallback for non-host online players finishing a minigame
+      const st = room.value?.race?.minigameState
+      const role = st?.kind === 'achtung_security'
+        ? (st.guardId === entry.playerId ? 'guard' as const : 'hider' as const)
+        : undefined
+      const score = st && (st.kind === 'ects_jagd' || st.kind === 'hiwi_delivery')
+        ? (st.scoresByPlayerId[entry.playerId] ?? 0)
+        : undefined
+      const koCount = st?.kind === 'le_sumo'
+        ? (st.koCountByPlayerId[entry.playerId] ?? 0)
+        : undefined
+      const securityCaughtWithin60s = st?.kind === 'achtung_security' && st.guardId === entry.playerId
+        ? st.caughtIds.filter(id => (st.survivalMsByPlayerId[id] ?? 999_999) <= 60_000).length
+        : undefined
+      const hiwiHoldMs = st?.kind === 'hiwi_delivery'
+        ? (st.holdMsByPlayerId?.[entry.playerId] ?? 0)
+        : undefined
+      const hiwiMatchDurationMs = st?.kind === 'hiwi_delivery'
+        ? (st.matchDurationMs ?? 90_000)
+        : undefined
+      const hiwiDeliveries = st?.kind === 'hiwi_delivery'
+        ? (st.deliveriesByPlayerId[entry.playerId] ?? 0)
+        : undefined
+      const sumoFirstOutRounds = st?.kind === 'le_sumo'
+        ? (st.firstOutCountByPlayerId?.[entry.playerId] ?? 0)
+        : undefined
+      void achievements.recordEvent({
+        type: 'minigame_finish',
+        displayName: entry.name,
+        participantCount,
+        faceId: entry.avatar.faceId,
+        gameMode: mode,
+        won: entry.position === 1,
+        role,
+        score,
+        koCount,
+        securityCaughtWithin60s,
+        hiwiHoldMs,
+        hiwiMatchDurationMs,
+        hiwiDeliveries,
+        sumoFirstOutRounds
+      })
+    }
+  }
+}
 
 const raceHud = ref<PlaytestHudState>({
   lap: 1,
@@ -441,6 +569,7 @@ const {
   onPlayFaceSound: (faceId, event) => playFaceSound(faceId, event),
   onShowCeremony: (results) => {
     ceremonyResults.value = results
+    evaluateResultsAchievements(results)
   },
   onExitToLocalTab: () => {
     homeTab.value = 'local'
@@ -821,6 +950,10 @@ const triggerPartyTaunt = (ev?: MouseEvent) => {
   if (currentSessionId.value && roomPhase.value === 'lobby' && isConnected.value) {
     // Broadcast to the whole online lobby so EVERY player hears the honk/voice line & sees the 3D kart hop!
     sendLobbyTaunt(picked)
+    void achievements.recordEvent({
+      type: 'lobby_honk',
+      displayName: playerName.value.trim() || 'Driver'
+    })
     return
   }
   playFaceSound(selectedAvatar.faceId, picked)
@@ -999,6 +1132,7 @@ watch(
     if (!raceId || raceId === prevRaceId || !room.value?.lastResults) return
     if (Date.now() - (room.value.lastResults.finishedAt || 0) < 20_000) {
       ceremonyResults.value = room.value.lastResults
+      evaluateResultsAchievements(room.value.lastResults)
     }
   }
 )
@@ -1237,6 +1371,10 @@ const handleOnlineRaceFinish = async (payload: {
   const courseId = room.value?.race?.courseId || currentCourseId.value || selectedCourseId.value
   const sc = activeOnlineSpeedClass.value
   const mir = activeOnlineMirrored.value
+  const prevGhostMs = activeGhostRecording.value?.timeMs ?? null
+  if (prevGhostMs !== null && payload.timeMs > 0 && payload.timeMs < prevGhostMs) {
+    lastGhostBeatFlag.value = true
+  }
   if (payload.ghostFrames.length >= 10 && courseId) {
     try {
       const res = await $fetch<{ saved: boolean, isRecord: boolean, ghost: GhostRecording | null, summaries: GhostSummary[] }>(
@@ -1619,6 +1757,7 @@ const waitingRacersStandings = computed(() => {
               />
             </button>
             <ClientOnly>
+              <AchievementsButton />
               <AudioSettingsPopover />
               <GameSettingsPopover />
             </ClientOnly>
@@ -2307,7 +2446,7 @@ const waitingRacersStandings = computed(() => {
       @remove-local-guest="handleRemoveOnlineLocalGuest"
       @update-local-guest="handleUpdateOnlineLocalGuest"
       @set-local-binding="handleSetOnlineLocalBinding"
-      @send-chat="sendChatMessage"
+      @send-chat="handleSendLobbyChat"
       @roll-name="pickRandomDriverName"
       @taunt="triggerPartyTaunt"
       @set-lobby-setup="handleHostSetLobbySetup"
@@ -2342,9 +2481,9 @@ const waitingRacersStandings = computed(() => {
       :car-name-by-id="carNameById"
       @select-face="selectFace"
       @select-suit="selectSuitCombo"
-      @send-chat="sendChatMessage"
+      @send-chat="handleSendLobbyChat"
       @send-reaction="sendSpectatorReaction"
-      @vote-klausuraufsicht="voteKlausuraufsicht($event.pollId, $event.eventId)"
+      @vote-klausuraufsicht="handleVoteKlausuraufsicht($event.pollId, $event.eventId)"
       @leave="playUiBack(); leaveSession()"
     />
 

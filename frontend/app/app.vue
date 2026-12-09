@@ -1,16 +1,32 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useAsyncData, useRequestURL, useRoute } from "#imports";
 import { useVaultAuth } from "~/composables/useVaultAuth";
 import { useUserSettings } from "~/composables/useUserSettings";
+import { useAchievements } from "~/composables/useAchievements";
 import AdventVaultLanding from "~/components/Landing/AdventVaultLanding.client.vue";
+import AchievementToastStack from "~/components/Achievements/AchievementToastStack.client.vue";
+import AchievementsModal from "~/components/Achievements/AchievementsModal.client.vue";
 
 const route = useRoute();
 const requestUrl = useRequestURL();
 const { unlocked, pinLength, fetchAuthStatus, markUnlocked } = useVaultAuth();
 useUserSettings();
+const { ensureLoaded: ensureAchievementsLoaded } = useAchievements();
 
 await useAsyncData("ecg-vault-auth", () => fetchAuthStatus());
+
+if (import.meta.client) {
+  watch(
+    unlocked,
+    (isUnlocked) => {
+      if (isUnlocked) {
+        void ensureAchievementsLoaded();
+      }
+    },
+    { immediate: true },
+  );
+}
 
 const showRevealBloom = ref(false);
 const revealBloomFading = ref(false);
@@ -174,6 +190,11 @@ useSeoMeta({
           <NuxtPage />
         </main>
       </div>
+
+      <ClientOnly>
+        <AchievementToastStack />
+        <AchievementsModal />
+      </ClientOnly>
     </template>
 
     <!-- Post-unlock golden-white reveal glow that smoothly dissolves into the game -->

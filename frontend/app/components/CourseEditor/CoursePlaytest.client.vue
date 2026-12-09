@@ -9,6 +9,7 @@ import { useCarControls } from '~/composables/useCarControls'
 import { useFaceSounds } from '~/composables/useFaceSounds'
 import { useRaceAudio } from '~/composables/useRaceAudio'
 import { useGameMusic } from '~/composables/useGameMusic'
+import { useAchievements } from '~/composables/useAchievements'
 import { triggerGamepadRumble } from '~/composables/useGamepad'
 import CourseEditorGltfModel from './GltfModel.client.vue'
 import CourseCollider from './CourseCollider.client.vue'
@@ -209,6 +210,11 @@ const { drive, getSteerInput, isUseItemPressed, isUnstuckPressed } = useCarContr
 const { playFaceSound } = useFaceSounds()
 const raceAudio = useRaceAudio()
 const gameMusic = useGameMusic()
+const achievements = useAchievements()
+achievements.resetRunClean()
+let kaffeeSpamsThisBurst = 0
+const getRoundParticipantCount = () =>
+  1 + (props.remotePlayers || []).filter(p => p.status === 'racing').length + props.aiBots.length
 const localMotion: KartMotion = {
   speed: 0,
   steer: 0,
@@ -549,6 +555,7 @@ function applyIncomingItemEffect(eff: IncomingItemEffect) {
     itemEffects.klausurenRemaining = eff.durationSec || 3.6
     itemEffects.klausurenSeed = eff.seed ?? Math.floor(Math.random() * 10000)
     itemEffects.klausurenAttacker = eff.attackerName
+    achievements.markHitByKlausuren()
     addCameraTrauma(0.38)
     raceAudio.playKlausurSlap()
     triggerFaceSound('wallCollision')
@@ -564,6 +571,7 @@ function applyIncomingItemEffect(eff: IncomingItemEffect) {
     itemEffects.eduroamLagRemaining = Math.max(itemEffects.eduroamLagRemaining, eff.durationSec || 2.8)
     itemEffects.eduroamLagAttacker = eff.attackerName
     eduroamLagTickTimer = 0.28
+    achievements.markHitByEduroam()
     addCameraTrauma(0.32)
     raceAudio.playKlausurSlap()
     showBanner('EDUROAM 999 ms LAG!', 2.0)
@@ -817,6 +825,10 @@ function activateHeldItem(
     }
 
     const swapTarget = isSelfFirst ? otherRacers[otherRacers.length - 1] : otherRacers[0]
+    const isLastToFirst = standings.length >= 2 && myIdx === standings.length - 1 && !isSelfFirst && Boolean(swapTarget)
+    if (isLastToFirst) {
+      achievements.markVrLastToFirstSwap()
+    }
     showBanner(
       isSelfFirst
         ? `VR SWAP MIT LETZTEM (${swapTarget?.name})!`
@@ -922,6 +934,9 @@ onBeforeRender(({ delta }) => {
   }
   if (itemEffects.kaffeeFlatrateRemaining > 0) {
     itemEffects.kaffeeFlatrateRemaining = Math.max(0, itemEffects.kaffeeFlatrateRemaining - dt)
+    if (itemEffects.kaffeeFlatrateRemaining <= 0) {
+      kaffeeSpamsThisBurst = 0
+    }
   }
   if (itemEffects.taeuschungRemaining > 0) {
     itemEffects.taeuschungRemaining = Math.max(0, itemEffects.taeuschungRemaining - dt)
@@ -975,6 +990,12 @@ onBeforeRender(({ delta }) => {
   if (unstuckPressed && !wasUnstuckPressed && props.canDrive && !raceFinished && unstuckCooldown <= 0) {
     unstuckCooldown = 1.4
     respawnAtLastCheckpoint(rawBody, 'UNSTUCK -> CHECKPOINT!')
+    void achievements.recordEvent({
+      type: 'unstuck_used',
+      displayName: props.localPlayer?.name,
+      participantCount: getRoundParticipantCount(),
+      faceId: activeAvatar.value.faceId
+    })
     wasUnstuckPressed = true
     return
   }
@@ -1093,6 +1114,12 @@ onBeforeRender(({ delta }) => {
           impactJolt = 1
           raceAudio.playFantaSlip()
           showBanner('FANTA-AUSRUTSCHER!', 1.9)
+          void achievements.recordEvent({
+            type: 'fanta_slip',
+            displayName: props.localPlayer?.name,
+            participantCount: getRoundParticipantCount(),
+            faceId: activeAvatar.value.faceId
+          })
           triggerFaceSound('wallCollision')
           triggerGamepadRumble(260, 0.75, 0.65)
           emit('raceEvent', {
@@ -1143,6 +1170,7 @@ onBeforeRender(({ delta }) => {
           if (currentLap >= totalLaps) {
             if (props.isMultiplayerRace) {
               raceFinished = true
+              achievements.markPlayerCrossedFinish()
               const totalRaceMs = raceStartPerfMs !== null
                 ? Math.max(1000, Math.round(nowMs - raceStartPerfMs))
                 : 0
@@ -1247,11 +1275,35 @@ onBeforeRender(({ delta }) => {
   if (useItemPressed && !wasUseItemPressed && props.canDrive && !raceFinished && itemEffects.taeuschungRemaining <= 0) {
     if (itemEffects.kaffeeFlatrateRemaining > 0 && kaffeeSpamCooldown <= 0) {
       kaffeeSpamCooldown = 0.48
+      kaffeeSpamsThisBurst += 1
       triggerBoostBurst(0.85, 15.5, 'ESPRESSO SPAM!', 1.15)
+      void achievements.recordEvent({
+        type: 'item_used',
+        itemId: 'kaffee_flatrate',
+        displayName: props.localPlayer?.name,
+        participantCount: getRoundParticipantCount(),
+        faceId: activeAvatar.value.faceId
+      })
+      if (kaffeeSpamsThisBurst >= 5) {
+        void achievements.recordEvent({
+          type: 'kaffee_flatrate_spree',
+          kaffeeSpamsInBurst: kaffeeSpamsThisBurst,
+          displayName: props.localPlayer?.name,
+          participantCount: getRoundParticipantCount(),
+          faceId: activeAvatar.value.faceId
+        })
+      }
     } else if (heldItemId) {
       const used = heldItemId
       heldItemId = null
       activateHeldItem(used, rawBody, pos)
+      void achievements.recordEvent({
+        type: 'item_used',
+        itemId: used,
+        displayName: props.localPlayer?.name,
+        participantCount: getRoundParticipantCount(),
+        faceId: activeAvatar.value.faceId
+      })
     }
   }
   wasUseItemPressed = useItemPressed
@@ -1272,6 +1324,7 @@ onBeforeRender(({ delta }) => {
   const effectiveBoostBonus = (boostRemaining > 0 ? boostBonusSpeed * classSpec.speedMult : 0) + rammbockBonus + mmsChaseBonus
 
   // Evaluate interactive placeable Track FX (Water Puddles & Wind Gust Tunnels)
+  let onPuddleNow = false
   if (props.course.effects && props.course.effects.length > 0 && props.canDrive && !raceFinished) {
     for (const fx of props.course.effects) {
       if (fx.kind === 'puddle') {
@@ -1285,6 +1338,7 @@ onBeforeRender(({ delta }) => {
           ] as [number, number, number]
         }
         if (isPointInsideTransform(pos, puddleBounds, 0)) {
+          onPuddleNow = true
           activeSlippiness = Math.max(activeSlippiness, fx.strength ?? 0.72)
           activeSpeedMult = Math.min(activeSpeedMult, 0.92)
         }
@@ -1334,12 +1388,25 @@ onBeforeRender(({ delta }) => {
     triggerGamepadRumble(75, 0.25 + telemetry.driftTierUp * 0.1, 0.15)
   }
   const mtMult = mods.miniTurboBonusMultiplier
+  const roundParticipants = getRoundParticipantCount()
   if (telemetry.miniTurboTriggered === 1) {
     triggerBoostBurst(0.65 * mtMult, 8.5 * mtMult, 'MINI-TURBO!', 0.85)
+    void achievements.recordEvent({ type: 'drift_turbo', driftTier: 1, displayName: props.localPlayer?.name, participantCount: roundParticipants, faceId: activeAvatar.value.faceId })
   } else if (telemetry.miniTurboTriggered === 2) {
     triggerBoostBurst(1.05 * mtMult, 12.5 * mtMult, 'SUPER MINI-TURBO!', 1.1)
+    void achievements.recordEvent({ type: 'drift_turbo', driftTier: 2, displayName: props.localPlayer?.name, participantCount: roundParticipants, faceId: activeAvatar.value.faceId })
   } else if (telemetry.miniTurboTriggered === 3) {
     triggerBoostBurst(1.5 * mtMult, 16.5 * mtMult, 'ULTRA TURBO!', 1.35)
+    void achievements.recordEvent({ type: 'drift_turbo', driftTier: 3, displayName: props.localPlayer?.name, participantCount: roundParticipants, faceId: activeAvatar.value.faceId })
+  }
+
+  const liveVel = rawBody.linvel()
+  const liveSpeedKmh = Math.round(Math.hypot(liveVel.x, liveVel.z) * 3.6)
+  if (liveSpeedKmh >= 110 && props.canDrive && !raceFinished) {
+    void achievements.recordEvent({ type: 'top_speed', speedKmh: liveSpeedKmh, displayName: props.localPlayer?.name, participantCount: roundParticipants, faceId: activeAvatar.value.faceId })
+  }
+  if (onPuddleNow && telemetry.driftDir !== 0 && props.canDrive && !raceFinished) {
+    void achievements.recordEvent({ type: 'puddle_drift', displayName: props.localPlayer?.name, participantCount: roundParticipants, faceId: activeAvatar.value.faceId })
   }
 
   // MMS-Klausur Tag Pass Detection (local player or host-controlled AI bots!)
@@ -1363,6 +1430,12 @@ onBeforeRender(({ delta }) => {
           if (holderObj.id === myId) {
             showBanner('MMS-KLAUSUR ABGEGEBEN!', 1.8)
             raceAudio.playRammbockSmash()
+            void achievements.recordEvent({
+              type: 'mms_pass',
+              displayName: props.localPlayer?.name,
+              participantCount: roundParticipants,
+              faceId: activeAvatar.value.faceId
+            })
           }
           break
         }
@@ -1396,6 +1469,12 @@ onBeforeRender(({ delta }) => {
       addCameraTrauma(0.45)
       raceAudio.playRammbockSmash()
       showBanner(`WEGGERAMMT: ${hitPeer.name}!`, 1.8)
+      void achievements.recordEvent({
+        type: 'rammbock_hit',
+        displayName: props.localPlayer?.name,
+        participantCount: roundParticipants,
+        faceId: activeAvatar.value.faceId
+      })
       triggerFaceSound('boost')
       triggerGamepadRumble(180, 0.6, 0.7)
     }

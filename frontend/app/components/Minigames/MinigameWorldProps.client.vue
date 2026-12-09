@@ -263,19 +263,19 @@ function burstProgress(b: MinigameKoBurst): number {
       v-for="tok in state.tokens"
       :key="tok.id"
       :position="[tok.pos[0], tok.pos[1] + Math.sin(pulse + tok.pos[0]) * 0.16, tok.pos[2]]"
-      :rotation="[0, spinAngle * (tok.value === 3 ? 1.45 : 1), 0]"
+      :rotation="[0, spinAngle * (tok.value >= 6 ? 1.45 : 1), 0]"
     >
       <TresMesh
         :rotation="[Math.PI / 2, 0, 0]"
         cast-shadow
       >
         <TresCylinderGeometry
-          :args="[tok.value === 3 ? 0.62 : 0.44, tok.value === 3 ? 0.62 : 0.44, 0.14, 18]"
+          :args="[tok.value >= 6 ? 0.62 : 0.44, tok.value >= 6 ? 0.62 : 0.44, 0.14, 18]"
         />
         <TresMeshStandardMaterial
-          :color="tok.value === 3 ? '#ffd60a' : '#e2e8f0'"
-          :emissive="tok.value === 3 ? '#f59e0b' : '#38bdf8'"
-          :emissive-intensity="tok.value === 3 ? 0.7 : 0.35"
+          :color="tok.value >= 6 ? '#ffd60a' : '#e2e8f0'"
+          :emissive="tok.value >= 6 ? '#f59e0b' : '#38bdf8'"
+          :emissive-intensity="tok.value >= 6 ? 0.7 : 0.35"
           :metalness="0.82"
           :roughness="0.2"
         />

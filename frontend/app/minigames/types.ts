@@ -175,13 +175,16 @@ export interface HiwiState {
   /** Total score per player (+1.5 pts/sec holding + 25 jackpot on Sprechstunde delivery!). */
   scoresByPlayerId: Record<string, number>
   deliveriesByPlayerId: Record<string, number>
+  /** Cumulative milliseconds each player held the Apple Vision Pro. */
+  holdMsByPlayerId: Record<string, number>
+  matchDurationMs: number
   bannerText: string | null
 }
 
 export interface EctsToken {
   id: string
   pos: Vec3
-  value: 1 | 3
+  value: 3 | 6
   /** True when dropped from a rammed player (short pickup grace for victim). */
   droppedById?: string | null
   graceMs?: number
@@ -220,6 +223,8 @@ export interface SumoState {
   dashCooldownMsByPlayerId: Record<string, number>
   koCountByPlayerId: Record<string, number>
   roundWinsByPlayerId: Record<string, number>
+  /** Number of rounds in which each player was the VERY FIRST eliminated (for SuMo Loser!). */
+  firstOutCountByPlayerId: Record<string, number>
   bannerText: string | null
 }
 
