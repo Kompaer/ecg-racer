@@ -119,7 +119,8 @@ export async function saveStoredCourse(course: CourseData): Promise<CourseData> 
       gravity: course.meta?.gravity ?? [0, -9.81, 0],
       supportedModes: getCourseSupportedModes(course.meta),
       updatedAt: new Date().toISOString()
-    }
+    },
+    effects: Array.isArray(course.effects) ? course.effects : []
   }
 
   const filePath = path.join(COURSES_DIR, `${safeId}.json`)

@@ -10,6 +10,7 @@ import type {
   KlausuraufsichtPollState,
   MmsKlausurState
 } from './gameModes'
+import type { AnyMinigameState } from '~/minigames/types'
 
 export type RoomPhase = 'lobby' | 'racing'
 
@@ -100,6 +101,8 @@ export interface RaceInfo {
   endsInMs: number | null
   /** Active MMS-Klausur tag state when gameMode === 'mms_klausur'. */
   mmsState?: MmsKlausurState | null
+  /** Active arena minigame state for the 6 modular minigames. */
+  minigameState?: AnyMinigameState | null
   /** Active Klausuraufsicht spectator voting poll, if open. */
   activePoll?: KlausuraufsichtPollState | null
 }
@@ -116,6 +119,8 @@ export interface RaceResultEntry {
   mmsHoldMs?: number | null
   /** German uni exam grade for MMS-Klausur mode (e.g. '1,0' .. '5,0'). */
   grade?: string | null
+  /** Custom score text for arena minigames (e.g. '24 ECTS', '3 Deliveries', 'Survivor'). */
+  scoreLabel?: string | null
   kartId: string
   avatar: AvatarSelection
 }
@@ -247,8 +252,9 @@ export function getLastRoundBadge(
 
   const total = entries.length
   const isMms = lastResults.gameMode === 'mms_klausur'
+  const isCustomScore = Boolean(entry.scoreLabel)
   const isWinner = entry.position === 1
-  const isDNF = !isMms && !entry.finished
+  const isDNF = !isMms && !isCustomScore && !entry.finished
   const isLast = (total >= 2 && entry.position === total) || isDNF
 
   let shortLabel = ordinal(entry.position)
@@ -262,11 +268,13 @@ export function getLastRoundBadge(
     shortLabel = `${ordinal(entry.position)} (${entry.grade})`
   }
 
-  const detail = isMms
-    ? `${formatMmsHoldTime(entry.mmsHoldMs ?? entry.timeMs)} • Note ${entry.grade || '4,0'}`
-    : isDNF
-      ? 'DNF'
-      : formatRaceTime(entry.timeMs)
+  const detail = isCustomScore
+    ? entry.scoreLabel!
+    : isMms
+      ? `${formatMmsHoldTime(entry.mmsHoldMs ?? entry.timeMs)} • Note ${entry.grade || '4,0'}`
+      : isDNF
+        ? 'DNF'
+        : formatRaceTime(entry.timeMs)
 
   return {
     position: entry.position,

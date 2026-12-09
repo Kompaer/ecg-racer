@@ -434,13 +434,13 @@ function getBindingUsedBySlot(binding: Exclude<ControlBinding, 'all'>, selfId: s
               {{ GAME_MODES.find(m => m.id === gameMode)?.subtitle }}
             </span>
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <button
               v-for="mode in GAME_MODES"
               :key="mode.id"
               type="button"
               :title="mode.description"
-              class="flex cursor-pointer items-center gap-2 border-2 px-3 py-2 text-left transition"
+              class="flex cursor-pointer items-center gap-2 border-2 px-2.5 py-2 text-left transition"
               :class="
                 gameMode === mode.id
                   ? 'border-[#04060f] bg-[#ff2e63] text-white shadow-[3px_3px_0_#04060f]'
@@ -453,15 +453,21 @@ function getBindingUsedBySlot(binding: Exclude<ControlBinding, 'all'>, selfId: s
                 class="size-4 shrink-0"
               />
               <div class="min-w-0 leading-tight">
-                <div class="font-display truncate text-base font-black uppercase italic">
+                <div class="font-display truncate text-sm font-black uppercase italic">
                   {{ mode.name }}
                 </div>
-                <div class="truncate font-mono text-[9px] font-bold uppercase opacity-80">
+                <div class="truncate font-mono text-[8px] font-bold uppercase opacity-80">
                   {{ mode.shortName }}
                 </div>
               </div>
             </button>
           </div>
+          <p
+            v-if="gameMode === 'achtung_security'"
+            class="mt-2 border-l-4 border-[#f97316] bg-[#0c1024] px-2.5 py-1.5 font-mono text-[10px] font-bold text-slate-300"
+          >
+            Local Splitscreen Fairplay: Security-Screen wird während der Versteck-Phase schwarz verdeckt (wegschauen!), danach werden versteckte Props ausgeblendet.
+          </p>
         </div>
 
         <!-- STEP 2: Compatible Tracks -->

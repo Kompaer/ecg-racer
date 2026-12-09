@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
 import { useTres, useLoop } from '@tresjs/core'
 import CourseEditorGltfModel from './GltfModel.client.vue'
+import CourseEnvironment from './CourseEnvironment.client.vue'
 import type {
   CourseData,
   EditorCategory,
@@ -26,6 +27,7 @@ const props = defineProps<{
     items: boolean
     checkpoints: boolean
     start_pos: boolean
+    effects: boolean
   }
 }>()
 
@@ -81,7 +83,7 @@ const setObjectGroupRef = (
 
 function getSelectedTransform(): TransformData | null {
   if (!props.selectedCategory || !props.selectedId) return null
-  const list = props.course[props.selectedCategory] as Array<{ id: string, transform: TransformData }>
+  const list = (props.course[props.selectedCategory] ?? []) as Array<{ id: string, transform: TransformData }>
   const found = list.find(item => item.id === props.selectedId)
   return found?.transform ?? null
 }
@@ -450,12 +452,13 @@ const shouldShowCollider = (col: CourseColliderEntry): boolean => {
     :far="2000"
   />
 
-  <TresDirectionalLight
-    :position="[40, 60, 30]"
-    :intensity="1.6"
-    cast-shadow
+  <CourseEnvironment
+    :course="course"
+    is-editor-mode
+    :show-effects="visibility.effects"
+    :selected-effect-id="selectedCategory === 'effects' ? selectedId : null"
+    :on-register-effect-ref="setObjectGroupRef"
   />
-  <TresAmbientLight :intensity="0.6" />
 
   <TresGridHelper
     :args="[240, 60, '#475569', '#1e293b']"

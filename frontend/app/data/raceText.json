@@ -117,6 +117,26 @@
       "ALARM! {host} startet die MMS-KLAUSUR — Drittversuch-Fangen!",
       "Panik im LE! {host} hat auf MMS-KLAUSUR umgeschaltet!"
     ],
+    "modeWorkday": [
+      "MONTAGMORGEN! {host} startet WORKDAY BEGINS — sichert euch einen PC-Platz!",
+      "Stühlerücken im Büro! {host} fährt die PC-Arbeitsplätze hoch!"
+    ],
+    "modeSecurity": [
+      "ACHTUNG! SECURITY! {host} ruft den Wachdienst — schnell als Bürostuhl tarnen!",
+      "Taschenlampe an! {host} startet ACHTUNG! SECURITY — bloß nicht bewegen!"
+    ],
+    "modeHiwi": [
+      "HIWI DES MONATS! {host} sucht die Apple Vision Pro — Prof-Sprechstunde nur 12s offen!",
+      "SPRECHSTUNDE! {host} startet HiWi des Monats — schnapp dir die Vision Pro!"
+    ],
+    "modeEcts": [
+      "REGELSTUDIENZEIT! {host} eröffnet die ECTS-JAGD — sammelt alles ein!",
+      "Bafög-Prüfung! {host} startet ECTS-JAGD im gesamten Bürotrakt!"
+    ],
+    "modeSumo": [
+      "RING FREI! {host} startet LE-FOYER SUMO — alle von der Plattform schubsen!",
+      "BRANDSCHUTZ-SPERRZONE! {host} ruft zum Bürostuhl-Sumo auf!"
+    ],
     "trackChanged": [
       "Nächster Halt: {track} (ausgewählt von {host})!",
       "{host} schickt alle nach {track} — anschnallen!"

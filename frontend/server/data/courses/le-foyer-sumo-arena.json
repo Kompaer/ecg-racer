@@ -1,0 +1,699 @@
+{
+  "version": 1,
+  "meta": {
+    "id": "le-foyer-sumo-arena",
+    "name": "LE-Foyer Sumo Arena (Demo)",
+    "laps": 1,
+    "gravity": [
+      0,
+      -9.81,
+      0
+    ],
+    "supportedModes": [
+      "le_sumo"
+    ],
+    "updatedAt": "2026-12-09T14:39:23.143Z",
+    "environment": {
+      "presetId": "heavy_storm",
+      "skybox": {
+        "mode": "gradient",
+        "topColor": "#0f172a",
+        "midColor": "#334155",
+        "bottomColor": "#1e293b",
+        "sunElevation": 24,
+        "sunAzimuth": 140,
+        "sunColor": "#94a3b8",
+        "showSun": false,
+        "cloudCoverage": 0.96,
+        "cloudColor": "#475569",
+        "starsOpacity": 0
+      },
+      "weather": {
+        "type": "heavy_rain",
+        "intensity": 1.8,
+        "windX": 6.5,
+        "windZ": 2.5,
+        "lightning": true
+      },
+      "lighting": {
+        "ambientIntensity": 0.56,
+        "sunIntensity": 0.75,
+        "ambientColor": "#94a3b8"
+      },
+      "globalFog": {
+        "enabled": true,
+        "color": "#334155",
+        "near": 26,
+        "far": 135
+      }
+    }
+  },
+  "meshes": [
+    {
+      "id": "sumo_deck",
+      "name": "Sumo Platform Deck",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#1e293b",
+      "transform": {
+        "pos": [
+          0,
+          -0.6,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          28,
+          1.2,
+          28
+        ]
+      }
+    },
+    {
+      "id": "sumo_center",
+      "name": "Center Ring",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#00539b",
+      "transform": {
+        "pos": [
+          0,
+          0.02,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          10,
+          0.04,
+          10
+        ]
+      }
+    },
+    {
+      "id": "sumo_inner",
+      "name": "Inner Accent",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#ffd60a",
+      "transform": {
+        "pos": [
+          0,
+          0.03,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          3.2,
+          0.04,
+          3.2
+        ]
+      }
+    },
+    {
+      "id": "sumo_rim",
+      "name": "Outer Danger Rim",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#ff2e63",
+      "transform": {
+        "pos": [
+          0,
+          -0.65,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          29,
+          1,
+          29
+        ]
+      }
+    },
+    {
+      "id": "sumo_abyss",
+      "name": "Neon Pit Below",
+      "file": "",
+      "primitive": "box",
+      "color": "#090d1f",
+      "transform": {
+        "pos": [
+          0,
+          -14,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          90,
+          0.5,
+          90
+        ]
+      }
+    },
+    {
+      "id": "sumo_pil_1",
+      "name": "Bumper Pillar NE",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#00e5ff",
+      "transform": {
+        "pos": [
+          7.2,
+          1.4,
+          -7.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.4,
+          2.8,
+          1.4
+        ]
+      }
+    },
+    {
+      "id": "sumo_pil_2",
+      "name": "Bumper Pillar NW",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#00e5ff",
+      "transform": {
+        "pos": [
+          -7.2,
+          1.4,
+          -7.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.4,
+          2.8,
+          1.4
+        ]
+      }
+    },
+    {
+      "id": "sumo_pil_3",
+      "name": "Bumper Pillar SE",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#00e5ff",
+      "transform": {
+        "pos": [
+          7.2,
+          1.4,
+          7.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.4,
+          2.8,
+          1.4
+        ]
+      }
+    },
+    {
+      "id": "sumo_pil_4",
+      "name": "Bumper Pillar SW",
+      "file": "",
+      "primitive": "cylinder",
+      "color": "#00e5ff",
+      "transform": {
+        "pos": [
+          -7.2,
+          1.4,
+          7.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.4,
+          2.8,
+          1.4
+        ]
+      }
+    }
+  ],
+  "colliders": [
+    {
+      "id": "c_sumo_deck",
+      "name": "Sumo Deck Collider",
+      "type": "cylinder",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          -0.6,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          28,
+          1.2,
+          28
+        ]
+      },
+      "physics": {
+        "surface": "road",
+        "slippiness": 0.14,
+        "speedMultiplier": 1,
+        "restitution": 0.1
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_pil_1",
+      "name": "c_pil_1",
+      "type": "cylinder",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          7.2,
+          1.4,
+          -7.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.4,
+          2.8,
+          1.4
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.65
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_pil_2",
+      "name": "c_pil_2",
+      "type": "cylinder",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -7.2,
+          1.4,
+          -7.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.4,
+          2.8,
+          1.4
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.65
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_pil_3",
+      "name": "c_pil_3",
+      "type": "cylinder",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          7.2,
+          1.4,
+          7.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.4,
+          2.8,
+          1.4
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.65
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_pil_4",
+      "name": "c_pil_4",
+      "type": "cylinder",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -7.2,
+          1.4,
+          7.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.4,
+          2.8,
+          1.4
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.65
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    }
+  ],
+  "items": [],
+  "checkpoints": [
+    {
+      "id": "sumo_cp_center",
+      "name": "LE-Foyer Ring",
+      "order": 0,
+      "isFinishLine": true,
+      "transform": {
+        "pos": [
+          0,
+          1.5,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          16,
+          3,
+          16
+        ]
+      }
+    }
+  ],
+  "start_pos": [
+    {
+      "id": "sumo_sp_0",
+      "name": "Ring Slot 1",
+      "gridIndex": 0,
+      "transform": {
+        "pos": [
+          9.2,
+          0.25,
+          0
+        ],
+        "rot": [
+          0,
+          0.7071067811865475,
+          0,
+          0.7071067811865476
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sumo_sp_1",
+      "name": "Ring Slot 2",
+      "gridIndex": 1,
+      "transform": {
+        "pos": [
+          6.505382386916237,
+          0.25,
+          6.505382386916236
+        ],
+        "rot": [
+          0,
+          0.38268343236508984,
+          0,
+          0.9238795325112867
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sumo_sp_2",
+      "name": "Ring Slot 3",
+      "gridIndex": 2,
+      "transform": {
+        "pos": [
+          5.633375276077824e-16,
+          0.25,
+          9.2
+        ],
+        "rot": [
+          0,
+          3.061616997868383e-17,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sumo_sp_3",
+      "name": "Ring Slot 4",
+      "gridIndex": 3,
+      "transform": {
+        "pos": [
+          -6.505382386916236,
+          0.25,
+          6.505382386916237
+        ],
+        "rot": [
+          0,
+          -0.3826834323650898,
+          0,
+          0.9238795325112867
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sumo_sp_4",
+      "name": "Ring Slot 5",
+      "gridIndex": 4,
+      "transform": {
+        "pos": [
+          -9.2,
+          0.25,
+          1.1266750552155648e-15
+        ],
+        "rot": [
+          0,
+          -0.7071067811865475,
+          0,
+          0.7071067811865476
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sumo_sp_5",
+      "name": "Ring Slot 6",
+      "gridIndex": 5,
+      "transform": {
+        "pos": [
+          -6.505382386916239,
+          0.25,
+          -6.505382386916236
+        ],
+        "rot": [
+          0,
+          -0.9238795325112867,
+          0,
+          0.38268343236508984
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sumo_sp_6",
+      "name": "Ring Slot 7",
+      "gridIndex": 6,
+      "transform": {
+        "pos": [
+          -1.6900125828233471e-15,
+          0.25,
+          -9.2
+        ],
+        "rot": [
+          0,
+          -1,
+          0,
+          6.123233995736766e-17
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sumo_sp_7",
+      "name": "Ring Slot 8",
+      "gridIndex": 7,
+      "transform": {
+        "pos": [
+          6.505382386916235,
+          0.25,
+          -6.505382386916239
+        ],
+        "rot": [
+          0,
+          0.9238795325112868,
+          0,
+          0.3826834323650896
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  ],
+  "effects": []
+}

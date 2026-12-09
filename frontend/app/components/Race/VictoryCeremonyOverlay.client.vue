@@ -42,6 +42,9 @@ const sortedEntries = computed<RaceResultEntry[]>(() => {
 const isMmsMode = computed(() => props.results.gameMode === 'mms_klausur')
 
 function formatEntryPrimaryStat(entry: RaceResultEntry): string {
+  if (entry.scoreLabel) {
+    return entry.scoreLabel
+  }
   if (isMmsMode.value) {
     return `${formatMmsHoldTime(entry.mmsHoldMs ?? entry.timeMs)} gehalten`
   }

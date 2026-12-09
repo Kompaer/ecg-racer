@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useLoop } from '#imports'
 import CourseEditorGltfModel from '~/components/CourseEditor/GltfModel.client.vue'
 import CampusItemBox from '~/components/CourseEditor/CampusItemBox.client.vue'
+import CourseEnvironment from '~/components/CourseEditor/CourseEnvironment.client.vue'
 import KartModel from '~/components/Kart/KartModel.client.vue'
 import type { KartMotion } from '~/components/Kart/KartModel.client.vue'
 import VrTeleportBeam3D from '~/components/Race/VrTeleportBeam3D.client.vue'
@@ -275,12 +276,7 @@ onBeforeRender(({ delta, camera }) => {
     :look-at="[0, 0, 0]"
     :far="2000"
   />
-  <TresDirectionalLight
-    :position="[35, 55, 25]"
-    :intensity="1.6"
-    cast-shadow
-  />
-  <TresAmbientLight :intensity="0.58" />
+  <CourseEnvironment :course="course" />
 
   <!-- 1. Course Visual Meshes -->
   <TresGroup

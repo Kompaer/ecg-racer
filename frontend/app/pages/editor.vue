@@ -3,14 +3,21 @@ import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import * as THREE from 'three'
 import { TresCanvas } from '@tresjs/core'
 import {
+  COURSE_ENVIRONMENT_PRESETS,
   createDefaultCourse,
+  createDefaultEnvironment,
   createIdentityTransform,
-  getCourseSupportedModes
+  getCourseSupportedModes,
+  resolveCourseEnvironment
 } from '~/types/course'
 import { GAME_MODES } from '~/types/gameModes'
 import type { GameModeId } from '~/types/gameModes'
 import type {
   CourseData,
+  CourseEffectEntry,
+  CourseEffectKind,
+  CourseEnvironmentPreset,
+  CourseEnvironmentSettings,
   EditorCategory,
   CourseMeshEntry,
   CourseColliderEntry,
@@ -50,6 +57,7 @@ const { showTouchControls } = useTouchControls()
 const showTriggerWireframesInPlaytest = ref(true)
 const showJsonModal = ref(false)
 const showLoadModal = ref(false)
+const showEnvironmentPanel = ref(false)
 
 const transformMode = ref<'translate' | 'rotate' | 'scale'>('translate')
 const transformSpace = ref<'world' | 'local'>('local')
@@ -61,8 +69,34 @@ const visibility = reactive({
   outOfBounds: true,
   items: true,
   checkpoints: true,
-  start_pos: true
+  start_pos: true,
+  effects: true
 })
+
+// Ensure `course.meta.environment` and `course.effects` always exist for live two-way binding
+const ensureCourseAtmosphere = () => {
+  if (!course.value.meta.environment) {
+    course.value.meta.environment = createDefaultEnvironment()
+  } else {
+    course.value.meta.environment = resolveCourseEnvironment(course.value.meta)
+  }
+  if (!Array.isArray(course.value.effects)) {
+    course.value.effects = []
+  }
+}
+ensureCourseAtmosphere()
+
+const courseEnv = computed<CourseEnvironmentSettings>(() => {
+  if (!course.value.meta.environment) {
+    course.value.meta.environment = createDefaultEnvironment()
+  }
+  return course.value.meta.environment
+})
+
+const applyEnvironmentPreset = (preset: CourseEnvironmentPreset) => {
+  course.value.meta.environment = JSON.parse(JSON.stringify(preset.settings)) as CourseEnvironmentSettings
+  showNotice(`Atmosphere set to "${preset.name}"`)
+}
 
 const savedCourses = ref<CourseListSummary[]>([])
 const isSaving = ref(false)
@@ -121,6 +155,11 @@ const selectedStartPos = computed<CourseStartPosEntry | null>(() => {
   return course.value.start_pos.find(s => s.id === selectedId.value) ?? null
 })
 
+const selectedEffect = computed<CourseEffectEntry | null>(() => {
+  if (selectedCategory.value !== 'effects' || !selectedId.value) return null
+  return (course.value.effects ?? []).find(e => e.id === selectedId.value) ?? null
+})
+
 const selectedEntry = computed(() => {
   return (
     selectedMesh.value
@@ -128,6 +167,7 @@ const selectedEntry = computed(() => {
     || selectedItem.value
     || selectedCheckpoint.value
     || selectedStartPos.value
+    || selectedEffect.value
   )
 })
 
@@ -283,6 +323,32 @@ const addStartPos = () => {
   selectObject('start_pos', id)
 }
 
+const addEffect = (kind: CourseEffectKind) => {
+  ensureCourseAtmosphere()
+  const id = makeId('fx')
+  const defaults: Record<CourseEffectKind, { name: string, color: string, density: number, strength?: number, pos: [number, number, number], scale: [number, number, number] }> = {
+    fog_zone: { name: 'Fog Volume', color: '#cbd5e1', density: 1.0, pos: [0, 2.2, 0], scale: [12, 4.5, 12] },
+    puddle: { name: 'Water Puddle', color: '#38bdf8', density: 1.0, strength: 0.72, pos: [0, 0.05, 0], scale: [5.5, 1, 4.5] },
+    steam_vent: { name: 'Steam Vent', color: '#f1f5f9', density: 1.0, pos: [0, 0.05, 0], scale: [2.2, 2.6, 2.2] },
+    spotlight: { name: 'Campus Spotlight', color: '#fef08a', density: 1.1, pos: [0, 5.2, 0], scale: [2.4, 3.6, 2.4] },
+    wind_zone: { name: 'Crosswind Gust', color: '#7dd3fc', density: 1.0, strength: 16, pos: [0, 2.2, 0], scale: [8, 4.2, 12] },
+    confetti_zone: { name: 'Party Confetti', color: '#ffd60a', density: 1.0, pos: [0, 4.0, 0], scale: [8, 5, 6] }
+  }
+  const d = defaults[kind]
+  const entry: CourseEffectEntry = {
+    id,
+    name: d.name,
+    kind,
+    color: d.color,
+    density: d.density,
+    strength: d.strength,
+    transform: createIdentityTransform(d.pos, d.scale)
+  }
+  course.value.effects!.push(entry)
+  visibility.effects = true
+  selectObject('effects', id)
+}
+
 const duplicateSelected = () => {
   const cat = selectedCategory.value
   const entry = selectedEntry.value
@@ -304,6 +370,9 @@ const duplicateSelected = () => {
     cloned.gridIndex = course.value.start_pos.length
   }
 
+  if (!Array.isArray(course.value[cat])) {
+    ;(course.value as Record<string, unknown>)[cat] = []
+  }
   ;(course.value[cat] as unknown[]).push(cloned)
   selectObject(cat, cloned.id)
 }
@@ -313,7 +382,7 @@ const deleteSelected = () => {
   const id = selectedId.value
   if (!cat || !id) return
 
-  const list = course.value[cat] as Array<{ id: string }>
+  const list = (course.value[cat] ?? []) as Array<{ id: string }>
   const idx = list.findIndex(item => item.id === id)
   if (idx !== -1) {
     list.splice(idx, 1)
@@ -327,7 +396,7 @@ const deleteSelected = () => {
       })
   }
 
-  const remaining = course.value[cat] as Array<{ id: string }>
+  const remaining = (course.value[cat] ?? []) as Array<{ id: string }>
   selectedId.value = remaining[0]?.id ?? null
 }
 
@@ -389,6 +458,7 @@ const loadCourseFromServer = async (id: string) => {
   try {
     const res = await $fetch<{ course: CourseData }>(`/api/courses/${id}`)
     course.value = res.course
+    ensureCourseAtmosphere()
     selectedCategory.value = null
     selectedId.value = null
     showLoadModal.value = false
@@ -425,6 +495,7 @@ const handleImportFile = async (e: Event) => {
       throw new Error('Invalid course JSON schema')
     }
     course.value = parsed
+    ensureCourseAtmosphere()
     selectedCategory.value = null
     selectedId.value = null
     showNotice(`Imported "${parsed.meta?.name || file.name}"`)
@@ -445,7 +516,8 @@ const createBlankCourse = () => {
       name: 'New Custom Course',
       laps: 3,
       gravity: [0, -9.81, 0],
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
+      environment: createDefaultEnvironment()
     },
     meshes: [
       {
@@ -518,7 +590,8 @@ const createBlankCourse = () => {
         gridIndex: 0,
         transform: createIdentityTransform([0, 1, 0], [1, 1, 1], rotIdent)
       }
-    ]
+    ],
+    effects: []
   }
   selectObject('meshes', 'mesh_base')
 }
@@ -658,6 +731,17 @@ const formattedJson = computed(() => JSON.stringify(course.value, null, 2))
             @click="focusSelectedObject"
           >
             Focus (F)
+          </UButton>
+
+          <UButton
+            size="xs"
+            :color="showEnvironmentPanel ? 'info' : 'neutral'"
+            :variant="showEnvironmentPanel ? 'solid' : 'outline'"
+            icon="i-lucide-cloud-sun"
+            class="ml-1"
+            @click="showEnvironmentPanel = !showEnvironmentPanel"
+          >
+            Sky &amp; Weather
           </UButton>
         </div>
       </div>
@@ -812,18 +896,26 @@ const formattedJson = computed(() => JSON.stringify(course.value, null, 2))
             >
               Start Pos
             </UButton>
+            <UButton
+              size="xs"
+              :color="visibility.effects ? 'info' : 'neutral'"
+              :variant="visibility.effects ? 'soft' : 'ghost'"
+              @click="visibility.effects = !visibility.effects"
+            >
+              FX
+            </UButton>
           </div>
         </div>
 
         <!-- Category Tabs -->
-        <div class="grid grid-cols-5 border-b border-default bg-elevated/40 text-center text-xs font-medium">
+        <div class="grid grid-cols-6 border-b border-default bg-elevated/40 text-center text-[11px] font-medium">
           <button
             type="button"
             class="py-2 transition-colors"
             :class="activeTab === 'meshes' ? 'border-b-2 border-primary text-primary' : 'text-muted hover:text-default'"
             @click="activeTab = 'meshes'"
           >
-            Meshes ({{ course.meshes.length }})
+            Mesh ({{ course.meshes.length }})
           </button>
           <button
             type="button"
@@ -839,7 +931,7 @@ const formattedJson = computed(() => JSON.stringify(course.value, null, 2))
             :class="activeTab === 'items' ? 'border-b-2 border-primary text-primary' : 'text-muted hover:text-default'"
             @click="activeTab = 'items'"
           >
-            Items ({{ course.items.length }})
+            Item ({{ course.items.length }})
           </button>
           <button
             type="button"
@@ -855,7 +947,15 @@ const formattedJson = computed(() => JSON.stringify(course.value, null, 2))
             :class="activeTab === 'start_pos' ? 'border-b-2 border-primary text-primary' : 'text-muted hover:text-default'"
             @click="activeTab = 'start_pos'"
           >
-            Start ({{ course.start_pos.length }})
+            Grid ({{ course.start_pos.length }})
+          </button>
+          <button
+            type="button"
+            class="py-2 transition-colors"
+            :class="activeTab === 'effects' ? 'border-b-2 border-info text-info' : 'text-muted hover:text-default'"
+            @click="activeTab = 'effects'"
+          >
+            FX ({{ (course.effects ?? []).length }})
           </button>
         </div>
 
@@ -979,6 +1079,66 @@ const formattedJson = computed(() => JSON.stringify(course.value, null, 2))
               + Add Grid Slot (#{{ course.start_pos.length + 1 }})
             </UButton>
           </div>
+
+          <div
+            v-else-if="activeTab === 'effects'"
+            class="flex flex-wrap gap-1.5"
+          >
+            <UButton
+              size="xs"
+              color="info"
+              variant="soft"
+              icon="i-lucide-cloud-fog"
+              @click="addEffect('fog_zone')"
+            >
+              + Fog
+            </UButton>
+            <UButton
+              size="xs"
+              color="info"
+              variant="soft"
+              icon="i-lucide-droplets"
+              @click="addEffect('puddle')"
+            >
+              + Puddle
+            </UButton>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="soft"
+              icon="i-lucide-wind"
+              @click="addEffect('steam_vent')"
+            >
+              + Steam
+            </UButton>
+            <UButton
+              size="xs"
+              color="warning"
+              variant="soft"
+              icon="i-lucide-lamp-ceiling"
+              @click="addEffect('spotlight')"
+            >
+              + Spotlight
+            </UButton>
+            <UButton
+              size="xs"
+              color="primary"
+              variant="soft"
+              icon="i-lucide-fan"
+              @click="addEffect('wind_zone')"
+            >
+              + Wind
+            </UButton>
+            <UButton
+              size="xs"
+              color="error"
+              variant="soft"
+              icon="i-lucide-party-popper"
+              @click="addEffect('confetti_zone')"
+            >
+              + Confetti
+            </UButton>
+          </div>
         </div>
 
         <!-- Object List -->
@@ -1080,11 +1240,406 @@ const formattedJson = computed(() => JSON.stringify(course.value, null, 2))
               <span class="text-[10px] text-muted">Grid #{{ sp.gridIndex }}</span>
             </button>
           </template>
+
+          <template v-else-if="activeTab === 'effects'">
+            <p
+              v-if="!(course.effects ?? []).length"
+              class="px-2 py-4 text-center text-xs text-muted"
+            >
+              Place Fog Volumes, Puddles, Steam Vents, Spotlights, Wind Gusts, or Confetti!
+            </p>
+            <button
+              v-for="fx in (course.effects ?? [])"
+              :key="fx.id"
+              type="button"
+              class="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs transition-colors"
+              :class="selectedId === fx.id ? 'bg-info/15 font-semibold text-info' : 'hover:bg-elevated'"
+              @click="selectObject('effects', fx.id)"
+            >
+              <span class="flex items-center gap-2 truncate">
+                <span
+                  class="size-2.5 shrink-0 rounded-full border border-white/20"
+                  :style="{ backgroundColor: fx.color || '#cbd5e1' }"
+                />
+                {{ fx.name }}
+              </span>
+              <UBadge
+                size="xs"
+                variant="subtle"
+                :color="fx.kind === 'fog_zone' || fx.kind === 'puddle' ? 'info' : fx.kind === 'spotlight' ? 'warning' : fx.kind === 'confetti_zone' ? 'error' : 'neutral'"
+              >
+                {{ fx.kind.replace('_', ' ') }}
+              </UBadge>
+            </button>
+          </template>
         </div>
       </div>
 
       <!-- Center 3D Viewport -->
       <div class="relative flex-1 bg-slate-950">
+        <!-- Floating Sky & Weather Studio Panel -->
+        <div
+          v-if="showEnvironmentPanel && !isPlaytesting"
+          class="absolute top-3 right-3 z-30 flex max-h-[calc(100%-1.5rem)] w-80 flex-col overflow-hidden rounded-xl border border-default bg-default/95 shadow-2xl backdrop-blur-md"
+        >
+          <div class="flex items-center justify-between border-b border-default px-3.5 py-2.5">
+            <div class="flex items-center gap-2">
+              <UIcon
+                name="i-lucide-cloud-sun"
+                class="size-4 text-info"
+              />
+              <span class="text-xs font-bold tracking-wide uppercase">Sky &amp; Weather Studio</span>
+            </div>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-x"
+              @click="showEnvironmentPanel = false"
+            />
+          </div>
+
+          <div class="flex-1 space-y-4 overflow-y-auto p-3.5 text-xs">
+            <!-- One-Click Presets -->
+            <div class="space-y-1.5">
+              <p class="text-[10px] font-semibold tracking-wider text-muted uppercase">
+                Quick Presets
+              </p>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button
+                  v-for="preset in COURSE_ENVIRONMENT_PRESETS"
+                  :key="preset.id"
+                  type="button"
+                  class="flex items-center gap-2 rounded-lg border border-default bg-elevated/60 px-2 py-1.5 text-left transition-colors hover:border-info hover:bg-info/10"
+                  :title="`${preset.name} (${preset.badge})`"
+                  @click="applyEnvironmentPreset(preset)"
+                >
+                  <span
+                    class="size-5 shrink-0 rounded-md border border-white/20"
+                    :style="{
+                      background: `linear-gradient(180deg, ${preset.settings.skybox.topColor}, ${preset.settings.skybox.midColor}, ${preset.settings.skybox.bottomColor})`
+                    }"
+                  />
+                  <span class="truncate text-[11px] font-semibold">{{ preset.name }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Skybox & Gradient -->
+            <div class="space-y-2.5 rounded-lg border border-default p-2.5">
+              <p class="text-[11px] font-semibold">
+                Skybox &amp; Gradient
+              </p>
+
+              <div class="grid grid-cols-2 gap-1.5">
+                <UButton
+                  size="xs"
+                  :color="courseEnv.skybox.mode === 'gradient' ? 'info' : 'neutral'"
+                  :variant="courseEnv.skybox.mode === 'gradient' ? 'solid' : 'outline'"
+                  block
+                  @click="courseEnv.skybox.mode = 'gradient'"
+                >
+                  Gradient Sky
+                </UButton>
+                <UButton
+                  size="xs"
+                  :color="courseEnv.skybox.mode === 'solid' ? 'info' : 'neutral'"
+                  :variant="courseEnv.skybox.mode === 'solid' ? 'solid' : 'outline'"
+                  block
+                  @click="courseEnv.skybox.mode = 'solid'"
+                >
+                  Solid Color
+                </UButton>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <label class="space-y-1">
+                  <span class="block text-[10px] text-muted">{{ courseEnv.skybox.mode === 'solid' ? 'Sky Color' : 'Top' }}</span>
+                  <input
+                    v-model="courseEnv.skybox.topColor"
+                    type="color"
+                    class="h-7 w-full cursor-pointer rounded border border-default"
+                  >
+                </label>
+                <label
+                  v-if="courseEnv.skybox.mode === 'gradient'"
+                  class="space-y-1"
+                >
+                  <span class="block text-[10px] text-muted">Horizon</span>
+                  <input
+                    v-model="courseEnv.skybox.midColor"
+                    type="color"
+                    class="h-7 w-full cursor-pointer rounded border border-default"
+                  >
+                </label>
+                <label
+                  v-if="courseEnv.skybox.mode === 'gradient'"
+                  class="space-y-1"
+                >
+                  <span class="block text-[10px] text-muted">Bottom</span>
+                  <input
+                    v-model="courseEnv.skybox.bottomColor"
+                    type="color"
+                    class="h-7 w-full cursor-pointer rounded border border-default"
+                  >
+                </label>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-1">
+                  <span class="flex justify-between text-[10px] text-muted">
+                    <span>Sun Elev</span>
+                    <span>{{ Math.round(courseEnv.skybox.sunElevation) }}°</span>
+                  </span>
+                  <input
+                    v-model.number="courseEnv.skybox.sunElevation"
+                    type="range"
+                    min="-15"
+                    max="85"
+                    step="1"
+                    class="w-full accent-sky-400"
+                  >
+                </label>
+                <label class="space-y-1">
+                  <span class="flex justify-between text-[10px] text-muted">
+                    <span>Sun Azim</span>
+                    <span>{{ Math.round(courseEnv.skybox.sunAzimuth) }}°</span>
+                  </span>
+                  <input
+                    v-model.number="courseEnv.skybox.sunAzimuth"
+                    type="range"
+                    min="0"
+                    max="360"
+                    step="5"
+                    class="w-full accent-sky-400"
+                  >
+                </label>
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <label class="flex items-center gap-1.5">
+                  <input
+                    v-model="courseEnv.skybox.showSun"
+                    type="checkbox"
+                  >
+                  <span>Show Sun/Moon</span>
+                </label>
+                <input
+                  v-model="courseEnv.skybox.sunColor"
+                  type="color"
+                  title="Sun / Directional Light Color"
+                  class="h-6 w-9 cursor-pointer rounded border border-default"
+                >
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-1">
+                  <span class="flex justify-between text-[10px] text-muted">
+                    <span>Clouds</span>
+                    <span>{{ Math.round(courseEnv.skybox.cloudCoverage * 100) }}%</span>
+                  </span>
+                  <input
+                    v-model.number="courseEnv.skybox.cloudCoverage"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    class="w-full accent-sky-400"
+                  >
+                </label>
+                <label class="space-y-1">
+                  <span class="flex justify-between text-[10px] text-muted">
+                    <span>Stars</span>
+                    <span>{{ Math.round(courseEnv.skybox.starsOpacity * 100) }}%</span>
+                  </span>
+                  <input
+                    v-model.number="courseEnv.skybox.starsOpacity"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    class="w-full accent-sky-400"
+                  >
+                </label>
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] text-muted">Cloud Tint</span>
+                <input
+                  v-model="courseEnv.skybox.cloudColor"
+                  type="color"
+                  class="h-6 w-9 cursor-pointer rounded border border-default"
+                >
+              </div>
+            </div>
+
+            <!-- Weather Controls -->
+            <div class="space-y-2.5 rounded-lg border border-default p-2.5">
+              <p class="text-[11px] font-semibold">
+                Weather
+              </p>
+
+              <select
+                v-model="courseEnv.weather.type"
+                class="w-full rounded-md border border-default bg-default px-2.5 py-1.5 text-xs"
+              >
+                <option value="none">
+                  Clear Sky (No Precipitation)
+                </option>
+                <option value="cloudy">
+                  Cloudy / Overcast
+                </option>
+                <option value="rain">
+                  Rain Shower
+                </option>
+                <option value="heavy_rain">
+                  Heavy Rain / Storm
+                </option>
+                <option value="snow">
+                  Campus Snowfall
+                </option>
+                <option value="autumn_leaves">
+                  Autumn Leaves
+                </option>
+              </select>
+
+              <label class="block space-y-1">
+                <span class="flex justify-between text-[10px] text-muted">
+                  <span>Weather Intensity</span>
+                  <span>{{ Math.round(courseEnv.weather.intensity * 100) }}%</span>
+                </span>
+                <input
+                  v-model.number="courseEnv.weather.intensity"
+                  type="range"
+                  min="0.2"
+                  max="1.8"
+                  step="0.05"
+                  class="w-full accent-sky-400"
+                >
+              </label>
+
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-1">
+                  <span class="block text-[10px] text-muted">Wind X</span>
+                  <UInput
+                    v-model.number="courseEnv.weather.windX"
+                    type="number"
+                    step="0.5"
+                    size="xs"
+                  />
+                </label>
+                <label class="space-y-1">
+                  <span class="block text-[10px] text-muted">Wind Z</span>
+                  <UInput
+                    v-model.number="courseEnv.weather.windZ"
+                    type="number"
+                    step="0.5"
+                    size="xs"
+                  />
+                </label>
+              </div>
+
+              <label class="flex items-center gap-2">
+                <input
+                  v-model="courseEnv.weather.lightning"
+                  type="checkbox"
+                >
+                <span>Occasional Storm Lightning Flashes</span>
+              </label>
+            </div>
+
+            <!-- Lighting & Global Fog -->
+            <div class="space-y-2.5 rounded-lg border border-default p-2.5">
+              <p class="text-[11px] font-semibold">
+                Lighting &amp; Global Fog
+              </p>
+
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-1">
+                  <span class="flex justify-between text-[10px] text-muted">
+                    <span>Sun Light</span>
+                    <span>{{ courseEnv.lighting.sunIntensity.toFixed(1) }}</span>
+                  </span>
+                  <input
+                    v-model.number="courseEnv.lighting.sunIntensity"
+                    type="range"
+                    min="0"
+                    max="3"
+                    step="0.1"
+                    class="w-full accent-amber-400"
+                  >
+                </label>
+                <label class="space-y-1">
+                  <span class="flex justify-between text-[10px] text-muted">
+                    <span>Ambient</span>
+                    <span>{{ courseEnv.lighting.ambientIntensity.toFixed(1) }}</span>
+                  </span>
+                  <input
+                    v-model.number="courseEnv.lighting.ambientIntensity"
+                    type="range"
+                    min="0.1"
+                    max="2.5"
+                    step="0.1"
+                    class="w-full accent-amber-400"
+                  >
+                </label>
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] text-muted">Ambient Tint</span>
+                <input
+                  v-model="courseEnv.lighting.ambientColor"
+                  type="color"
+                  class="h-6 w-9 cursor-pointer rounded border border-default"
+                >
+              </div>
+
+              <div class="border-t border-default pt-2">
+                <div class="flex items-center justify-between">
+                  <label class="flex items-center gap-2 font-medium">
+                    <input
+                      v-model="courseEnv.globalFog.enabled"
+                      type="checkbox"
+                    >
+                    <span>Global Distance Fog</span>
+                  </label>
+                  <input
+                    v-model="courseEnv.globalFog.color"
+                    type="color"
+                    class="h-6 w-9 cursor-pointer rounded border border-default"
+                  >
+                </div>
+
+                <div
+                  v-if="courseEnv.globalFog.enabled"
+                  class="mt-2 grid grid-cols-2 gap-2"
+                >
+                  <label class="space-y-1">
+                    <span class="block text-[10px] text-muted">Near (m)</span>
+                    <UInput
+                      v-model.number="courseEnv.globalFog.near"
+                      type="number"
+                      step="5"
+                      min="1"
+                      size="xs"
+                    />
+                  </label>
+                  <label class="space-y-1">
+                    <span class="block text-[10px] text-muted">Far (m)</span>
+                    <UInput
+                      v-model.number="courseEnv.globalFog.far"
+                      type="number"
+                      step="10"
+                      min="10"
+                      size="xs"
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Playtest HUD Overlay -->
         <div
           v-if="isPlaytesting"
@@ -1665,6 +2220,103 @@ const formattedJson = computed(() => JSON.stringify(course.value, null, 2))
                 size="xs"
               />
             </UFormField>
+          </div>
+
+          <!-- Category-specific: TRACK FX -->
+          <div
+            v-if="selectedEffect"
+            class="space-y-3 rounded-lg border border-default p-3"
+          >
+            <p class="text-xs font-semibold">
+              Track FX &amp; Atmosphere Object
+            </p>
+
+            <UFormField label="Effect Type">
+              <select
+                v-model="selectedEffect.kind"
+                class="w-full rounded-md border border-default bg-default px-2.5 py-1.5 text-xs"
+              >
+                <option value="fog_zone">
+                  Fog Volume (Placeable Mist + Camera Fog)
+                </option>
+                <option value="puddle">
+                  Water Puddle (Glossy Ripples + Slight Hydroplane)
+                </option>
+                <option value="steam_vent">
+                  Steam Vent (Floor Grate + Rising Steam)
+                </option>
+                <option value="spotlight">
+                  Campus Spotlight (Light Beam + Lamp)
+                </option>
+                <option value="wind_zone">
+                  Wind Gust Tunnel (Pushes Karts along -Z)
+                </option>
+                <option value="confetti_zone">
+                  Confetti Zone (Swirling Celebration Confetti)
+                </option>
+              </select>
+            </UFormField>
+
+            <UFormField label="Color / Tint">
+              <div class="flex items-center gap-2">
+                <input
+                  v-model="selectedEffect.color"
+                  type="color"
+                  class="h-7 w-10 cursor-pointer rounded border border-default"
+                >
+                <UInput
+                  v-model="selectedEffect.color"
+                  size="xs"
+                  class="flex-1"
+                />
+              </div>
+            </UFormField>
+
+            <UFormField :label="`Density / Intensity (${Math.round((selectedEffect.density ?? 0.65) * 100)}%)`">
+              <input
+                v-model.number="selectedEffect.density"
+                type="range"
+                min="0.1"
+                max="1.5"
+                step="0.05"
+                class="w-full accent-sky-400"
+              >
+            </UFormField>
+
+            <UFormField
+              v-if="selectedEffect.kind === 'wind_zone' || selectedEffect.kind === 'puddle'"
+              :label="selectedEffect.kind === 'wind_zone' ? 'Push Force (m/s²)' : 'Hydroplane Slippiness (0–1)'"
+            >
+              <UInput
+                v-model.number="selectedEffect.strength"
+                type="number"
+                :step="selectedEffect.kind === 'wind_zone' ? 2 : 0.05"
+                :min="0"
+                :max="selectedEffect.kind === 'wind_zone' ? 60 : 1"
+                size="xs"
+              />
+            </UFormField>
+
+            <p class="rounded-md bg-elevated/60 p-2 text-[11px] leading-relaxed text-muted">
+              <template v-if="selectedEffect.kind === 'fog_zone'">
+                Scale this box to cover a room, hallway, or outdoor valley. Players driving inside experience soft localized mist and smooth camera fog!
+              </template>
+              <template v-else-if="selectedEffect.kind === 'puddle'">
+                Place flat on the road surface (scale X/Z). Adds glossy animated water ripples and playful hydroplane slip when driving through.
+              </template>
+              <template v-else-if="selectedEffect.kind === 'steam_vent'">
+                Floor vent grate that emits continuously rising soft steam plumes — awesome for basements, labs, or rainy streets.
+              </template>
+              <template v-else-if="selectedEffect.kind === 'spotlight'">
+                Overhead lamp housing with a volumetric light cone and real point light. Rotate to aim dramatic pools of light!
+              </template>
+              <template v-else-if="selectedEffect.kind === 'wind_zone'">
+                Animated gust ribbons that push karts along the object's local forward (-Z) direction. Rotate with E to aim the wind!
+              </template>
+              <template v-else>
+                Continuous swirling party confetti — place over the finish line, podium, or secret shortcuts!
+              </template>
+            </p>
           </div>
         </div>
       </div>

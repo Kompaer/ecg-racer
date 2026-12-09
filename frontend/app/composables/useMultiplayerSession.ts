@@ -20,6 +20,12 @@ import type {
   KlausuraufsichtTriggerPayload,
   MmsKlausurState
 } from '~/types/gameModes'
+import type {
+  AnyMinigameState,
+  MinigameImpulseEvent,
+  MinigamePlayerAction
+} from '~/minigames/types'
+import type { RaceResults } from '~/types/race'
 
 export interface IncomingItemEffect {
   kind: 'overhead_projector' | 'klausuren' | 'rammbock_knockback' | 'eduroam_lag'
@@ -147,6 +153,8 @@ export const useMultiplayerSession = () => {
   const spectatorReactionListeners = new Set<(reaction: SpectatorReactionPayload) => void>()
   const klausuraufsichtListeners = new Set<(ev: KlausuraufsichtTriggerPayload) => void>()
   const lobbyTauntListeners = new Set<(taunt: LobbyTauntPayload) => void>()
+  const minigameActionListeners = new Set<(action: MinigamePlayerAction) => void>()
+  const minigameImpulseListeners = new Set<(impulse: MinigameImpulseEvent) => void>()
 
   const onItemEffect = (cb: (effect: IncomingItemEffect) => void) => {
     itemEffectListeners.add(cb)
@@ -201,6 +209,20 @@ export const useMultiplayerSession = () => {
     lobbyTauntListeners.add(cb)
     return () => {
       lobbyTauntListeners.delete(cb)
+    }
+  }
+
+  const onMinigameAction = (cb: (action: MinigamePlayerAction) => void) => {
+    minigameActionListeners.add(cb)
+    return () => {
+      minigameActionListeners.delete(cb)
+    }
+  }
+
+  const onMinigameImpulse = (cb: (impulse: MinigameImpulseEvent) => void) => {
+    minigameImpulseListeners.add(cb)
+    return () => {
+      minigameImpulseListeners.delete(cb)
     }
   }
 
@@ -569,6 +591,31 @@ export const useMultiplayerSession = () => {
         return
       }
 
+      if (type === 'minigame_state' && msg.minigameState && typeof msg.minigameState === 'object') {
+        if (room.value?.race) {
+          room.value = {
+            ...room.value,
+            race: {
+              ...room.value.race,
+              minigameState: msg.minigameState as AnyMinigameState
+            }
+          }
+        }
+        return
+      }
+
+      if (type === 'minigame_action' && msg.action && typeof msg.action === 'object') {
+        const action = msg.action as MinigamePlayerAction
+        for (const cb of minigameActionListeners) cb(action)
+        return
+      }
+
+      if (type === 'minigame_impulse' && msg.impulse && typeof msg.impulse === 'object') {
+        const impulse = msg.impulse as MinigameImpulseEvent
+        for (const cb of minigameImpulseListeners) cb(impulse)
+        return
+      }
+
       if (type === 'peer_moved' && msg.id && msg.payload) {
         const peerId = String(msg.id)
         if (peerId === myPeerId.value || peerId.startsWith(`${myPeerId.value}:`)) return
@@ -839,6 +886,30 @@ export const useMultiplayerSession = () => {
     }
   }
 
+  const sendMinigameStateSync = (state: AnyMinigameState) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(JSON.stringify({ type: 'minigame_state_sync', payload: { state } }))
+    }
+  }
+
+  const sendMinigameAction = (action: MinigamePlayerAction) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(JSON.stringify({ type: 'minigame_action', payload: { action } }))
+    }
+  }
+
+  const sendMinigameImpulse = (impulse: MinigameImpulseEvent) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(JSON.stringify({ type: 'minigame_impulse', payload: { impulse } }))
+    }
+  }
+
+  const sendMinigameFinish = (results: RaceResults) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(JSON.stringify({ type: 'minigame_finish', payload: { results } }))
+    }
+  }
+
   const sendUseItem = (payload: {
     playerId?: string
     item: ItemId
@@ -1031,6 +1102,10 @@ export const useMultiplayerSession = () => {
     sendSpectatorReaction,
     voteKlausuraufsicht,
     sendMmsTagPass,
+    sendMinigameStateSync,
+    sendMinigameAction,
+    sendMinigameImpulse,
+    sendMinigameFinish,
     updateProfile,
     selectCourse,
     selectRaceSettings,
@@ -1051,6 +1126,8 @@ export const useMultiplayerSession = () => {
     onHazardRemoved,
     onSpectatorReaction,
     onKlausuraufsichtEvent,
-    onLobbyTaunt
+    onLobbyTaunt,
+    onMinigameAction,
+    onMinigameImpulse
   }
 }

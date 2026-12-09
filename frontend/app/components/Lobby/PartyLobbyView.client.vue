@@ -232,20 +232,28 @@ watch(
   }
 )
 
+const MODE_POPUP_KEY: Record<GameModeId, 'modeGrandPrix' | 'modeMmsKlausur' | 'modeWorkday' | 'modeSecurity' | 'modeHiwi' | 'modeEcts' | 'modeSumo'> = {
+  grand_prix: 'modeGrandPrix',
+  mms_klausur: 'modeMmsKlausur',
+  workday_begins: 'modeWorkday',
+  achtung_security: 'modeSecurity',
+  hiwi_delivery: 'modeHiwi',
+  ects_jagd: 'modeEcts',
+  le_sumo: 'modeSumo'
+}
+
 watch(
   () => props.gameMode,
   (mode, prev) => {
     if (!prev || mode === prev) return
-    const text = formatLobbyPopupMessage(
-      mode === 'mms_klausur' ? 'modeMmsKlausur' : 'modeGrandPrix',
-      { host: hostName.value }
-    )
+    const def = GAME_MODES.find(m => m.id === mode) ?? GAME_MODES[0]!
+    const text = formatLobbyPopupMessage(MODE_POPUP_KEY[mode], { host: hostName.value })
     if (text) {
       pushLobbyPopup({
-        badge: mode === 'mms_klausur' ? 'MMS-KLAUSUR!' : 'GRAND PRIX!',
+        badge: `${def.shortName}!`,
         text,
-        icon: mode === 'mms_klausur' ? 'i-lucide-flame' : 'i-lucide-flag',
-        accent: mode === 'mms_klausur' ? 'magenta' : 'yellow'
+        icon: def.icon,
+        accent: mode === 'mms_klausur' ? 'magenta' : mode === 'le_sumo' ? 'green' : mode === 'grand_prix' || mode === 'ects_jagd' ? 'yellow' : 'cyan'
       })
     }
   }
@@ -488,11 +496,13 @@ function popupBadgeClass(accent: LobbyPopupToast['accent']): string {
                           </td>
                           <td class="font-mono-num py-1.5 pr-2 font-bold text-slate-200">
                             {{
-                              room.lastResults.gameMode === 'mms_klausur'
-                                ? formatMmsHoldTime(entry.mmsHoldMs ?? entry.timeMs)
-                                : entry.finished
-                                  ? formatRaceTime(entry.timeMs)
-                                  : 'DNF'
+                              entry.scoreLabel
+                                ? entry.scoreLabel
+                                : room.lastResults.gameMode === 'mms_klausur'
+                                  ? formatMmsHoldTime(entry.mmsHoldMs ?? entry.timeMs)
+                                  : entry.finished
+                                    ? formatRaceTime(entry.timeMs)
+                                    : 'DNF'
                             }}
                           </td>
                           <td class="font-mono-num py-1.5 font-black text-[#ffd60a]">
@@ -801,26 +811,26 @@ function popupBadgeClass(accent: LobbyPopupToast['accent']): string {
               </span>
             </div>
 
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1">
               <button
                 v-for="mode in GAME_MODES"
                 :key="mode.id"
                 type="button"
                 data-gp-item
                 :title="mode.description"
-                class="group relative flex cursor-pointer flex-col justify-between overflow-hidden border-2 p-3 text-left transition duration-200"
+                class="group relative flex cursor-pointer flex-col justify-between overflow-hidden border-2 p-2.5 text-left transition duration-200"
                 :class="
                   gameMode === mode.id
                     ? mode.id === 'mms_klausur'
-                      ? 'mode-card-active-mms -translate-y-0.5 border-[#04060f] text-white shadow-[5px_5px_0_#ffd60a]'
-                      : 'mode-card-active-gp -translate-y-0.5 border-[#04060f] text-[#090b1a] shadow-[5px_5px_0_#00e5ff]'
+                      ? 'mode-card-active-mms -translate-y-0.5 border-[#04060f] text-white shadow-[4px_4px_0_#ffd60a]'
+                      : 'mode-card-active-gp -translate-y-0.5 border-[#04060f] text-[#090b1a] shadow-[4px_4px_0_#00e5ff]'
                     : 'border-[#232d54] bg-[#0c1024] text-slate-300 hover:-translate-y-0.5 hover:border-white hover:text-white'
                 "
                 @click="emit('select-game-mode', mode.id)"
               >
                 <div class="flex items-start justify-between gap-2">
                   <div
-                    class="flex size-9 shrink-0 -skew-x-10 items-center justify-center border-2 border-[#04060f] shadow-[2px_2px_0_#04060f] transition-transform duration-200 group-hover:scale-110"
+                    class="flex size-7 shrink-0 -skew-x-10 items-center justify-center border-2 border-[#04060f] shadow-[2px_2px_0_#04060f] transition-transform duration-200 group-hover:scale-110"
                     :class="
                       gameMode === mode.id
                         ? mode.id === 'mms_klausur'
@@ -831,23 +841,23 @@ function popupBadgeClass(accent: LobbyPopupToast['accent']): string {
                   >
                     <UIcon
                       :name="mode.icon"
-                      class="size-4.5 skew-x-10"
+                      class="size-3.5 skew-x-10"
                     />
                   </div>
                   <span
                     class="border border-[#04060f] px-1.5 py-0.5 font-mono text-[8px] font-black tracking-wider uppercase"
                     :class="gameMode === mode.id ? 'bg-[#090b1a]/85 text-[#ffd60a]' : 'bg-[#161d3d] text-slate-400'"
                   >
-                    {{ mode.usesLaps ? 'LAP RACE' : '90s TAG' }}
+                    {{ mode.usesLaps ? 'LAP RACE' : mode.isArenaMinigame ? 'MINIGAME' : '90s TAG' }}
                   </span>
                 </div>
 
-                <div class="mt-2 leading-tight">
-                  <div class="font-display text-xl font-black tracking-wide uppercase italic">
+                <div class="mt-1.5 leading-tight">
+                  <div class="font-display text-lg font-black tracking-wide uppercase italic">
                     {{ mode.name }}
                   </div>
                   <div
-                    class="mt-0.5 line-clamp-2 font-mono text-[9px] font-bold"
+                    class="mt-0.5 line-clamp-1 font-mono text-[9px] font-bold"
                     :class="gameMode === mode.id ? 'opacity-90' : 'text-slate-400'"
                   >
                     {{ mode.subtitle }}

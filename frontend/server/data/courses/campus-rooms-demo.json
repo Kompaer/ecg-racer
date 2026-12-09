@@ -1,0 +1,3136 @@
+{
+  "version": 1,
+  "meta": {
+    "id": "campus-rooms-demo",
+    "name": "Campus Büro-Trakt (Demo)",
+    "laps": 3,
+    "gravity": [
+      0,
+      -9.81,
+      0
+    ],
+    "supportedModes": [
+      "workday_begins",
+      "achtung_security",
+      "hiwi_delivery",
+      "ects_jagd",
+      "mms_klausur"
+    ],
+    "updatedAt": "2026-12-09T13:23:49.434Z"
+  },
+  "meshes": [
+    {
+      "id": "m_floor",
+      "name": "LE Floor Base",
+      "file": "",
+      "primitive": "box",
+      "color": "#cbd5e1",
+      "transform": {
+        "pos": [
+          0,
+          -0.25,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          46,
+          0.5,
+          46
+        ]
+      }
+    },
+    {
+      "id": "c_foyer",
+      "name": "Foyer Carpet",
+      "file": "",
+      "primitive": "box",
+      "color": "#00539b",
+      "transform": {
+        "pos": [
+          0,
+          0.015,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          11,
+          0.03,
+          11
+        ]
+      }
+    },
+    {
+      "id": "c_pcpool",
+      "name": "PC Pool Floor",
+      "file": "",
+      "primitive": "box",
+      "color": "#0f766e",
+      "transform": {
+        "pos": [
+          0,
+          0.015,
+          -15
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          12,
+          0.03,
+          11
+        ]
+      }
+    },
+    {
+      "id": "c_prof",
+      "name": "Prof Office Rug",
+      "file": "",
+      "primitive": "box",
+      "color": "#7c2d12",
+      "transform": {
+        "pos": [
+          15,
+          0.015,
+          -15
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          11,
+          0.03,
+          11
+        ]
+      }
+    },
+    {
+      "id": "c_seminar",
+      "name": "Seminar Rug",
+      "file": "",
+      "primitive": "box",
+      "color": "#1e3a8a",
+      "transform": {
+        "pos": [
+          15,
+          0.015,
+          4
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          11,
+          0.03,
+          14
+        ]
+      }
+    },
+    {
+      "id": "c_kitchen",
+      "name": "Coffee Lounge Tile",
+      "file": "",
+      "primitive": "box",
+      "color": "#b45309",
+      "transform": {
+        "pos": [
+          0,
+          0.015,
+          15
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          12,
+          0.03,
+          11
+        ]
+      }
+    },
+    {
+      "id": "c_pruef",
+      "name": "Prüfungsamt Rug",
+      "file": "",
+      "primitive": "box",
+      "color": "#581c87",
+      "transform": {
+        "pos": [
+          -15,
+          0.015,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          11,
+          0.03,
+          12
+        ]
+      }
+    },
+    {
+      "id": "c_hiwi",
+      "name": "HiWi Lab Floor",
+      "file": "",
+      "primitive": "box",
+      "color": "#155e75",
+      "transform": {
+        "pos": [
+          -15,
+          0.015,
+          -15
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          11,
+          0.03,
+          11
+        ]
+      }
+    },
+    {
+      "id": "c_archiv",
+      "name": "Archiv Floor",
+      "file": "",
+      "primitive": "box",
+      "color": "#3f3f46",
+      "transform": {
+        "pos": [
+          -15,
+          0.015,
+          15
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          11,
+          0.03,
+          11
+        ]
+      }
+    },
+    {
+      "id": "m_w_north",
+      "name": "North Outer Wall",
+      "file": "",
+      "primitive": "box",
+      "color": "#e2e8f0",
+      "transform": {
+        "pos": [
+          0,
+          2.1,
+          -22.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          46,
+          4.2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "m_w_south",
+      "name": "South Outer Wall",
+      "file": "",
+      "primitive": "box",
+      "color": "#e2e8f0",
+      "transform": {
+        "pos": [
+          0,
+          2.1,
+          22.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          46,
+          4.2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "m_w_east",
+      "name": "East Outer Wall",
+      "file": "",
+      "primitive": "box",
+      "color": "#e2e8f0",
+      "transform": {
+        "pos": [
+          22.5,
+          2.1,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          4.2,
+          46
+        ]
+      }
+    },
+    {
+      "id": "m_w_west",
+      "name": "West Outer Wall",
+      "file": "",
+      "primitive": "box",
+      "color": "#e2e8f0",
+      "transform": {
+        "pos": [
+          -22.5,
+          2.1,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          4.2,
+          46
+        ]
+      }
+    },
+    {
+      "id": "m_w_w1",
+      "name": "West Spine Seg 1",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          -8.5,
+          2,
+          -20.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          4.4
+        ]
+      }
+    },
+    {
+      "id": "m_w_w2",
+      "name": "West Spine Seg 2",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          -8.5,
+          2,
+          -7.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          9.2
+        ]
+      }
+    },
+    {
+      "id": "m_w_w3",
+      "name": "West Spine Seg 3",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          -8.5,
+          2,
+          7.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          9.2
+        ]
+      }
+    },
+    {
+      "id": "m_w_w4",
+      "name": "West Spine Seg 4",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          -8.5,
+          2,
+          20.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          4.4
+        ]
+      }
+    },
+    {
+      "id": "m_w_e1",
+      "name": "East Spine Seg 1",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          8.5,
+          2,
+          -20.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          4.4
+        ]
+      }
+    },
+    {
+      "id": "m_w_e2",
+      "name": "East Spine Seg 2",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          8.5,
+          2,
+          -7.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          9.2
+        ]
+      }
+    },
+    {
+      "id": "m_w_e3",
+      "name": "East Spine Seg 3",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          8.5,
+          2,
+          7.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          8.6
+        ]
+      }
+    },
+    {
+      "id": "m_w_e4",
+      "name": "East Spine Seg 4",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          8.5,
+          2,
+          19.8
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          5.2
+        ]
+      }
+    },
+    {
+      "id": "m_w_n1",
+      "name": "North Seg 1",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          -20.2,
+          2,
+          -8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.4,
+          4,
+          0.7
+        ]
+      }
+    },
+    {
+      "id": "m_w_n2",
+      "name": "North Seg 2",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          -5.8,
+          2,
+          -8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          5.8,
+          4,
+          0.7
+        ]
+      }
+    },
+    {
+      "id": "m_w_n3",
+      "name": "North Seg 3",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          5.8,
+          2,
+          -8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          5.8,
+          4,
+          0.7
+        ]
+      }
+    },
+    {
+      "id": "m_w_n4",
+      "name": "North Seg 4",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          20.2,
+          2,
+          -8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.4,
+          4,
+          0.7
+        ]
+      }
+    },
+    {
+      "id": "m_w_s1",
+      "name": "South Seg 1",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          -20.2,
+          2,
+          8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.4,
+          4,
+          0.7
+        ]
+      }
+    },
+    {
+      "id": "m_w_s2",
+      "name": "South Seg 2",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          -5.8,
+          2,
+          8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          5.8,
+          4,
+          0.7
+        ]
+      }
+    },
+    {
+      "id": "m_w_s3",
+      "name": "South Seg 3",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          5.8,
+          2,
+          8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          5.8,
+          4,
+          0.7
+        ]
+      }
+    },
+    {
+      "id": "m_w_s4",
+      "name": "South Seg 4",
+      "file": "",
+      "primitive": "box",
+      "color": "#94a3b8",
+      "transform": {
+        "pos": [
+          20.2,
+          2,
+          8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.4,
+          4,
+          0.7
+        ]
+      }
+    },
+    {
+      "id": "m_d_pcpool_1",
+      "name": "PC Desk Row 1",
+      "file": "",
+      "primitive": "box",
+      "color": "#b45309",
+      "transform": {
+        "pos": [
+          -2.8,
+          0.55,
+          -18.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.2,
+          1.1,
+          1.2
+        ]
+      }
+    },
+    {
+      "id": "m_d_pcpool_2",
+      "name": "PC Desk Row 2",
+      "file": "",
+      "primitive": "box",
+      "color": "#b45309",
+      "transform": {
+        "pos": [
+          3.2,
+          0.55,
+          -18.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.2,
+          1.1,
+          1.2
+        ]
+      }
+    },
+    {
+      "id": "m_d_prof",
+      "name": "Prof Executive Desk",
+      "file": "",
+      "primitive": "box",
+      "color": "#78350f",
+      "transform": {
+        "pos": [
+          17.8,
+          0.55,
+          -17.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          3.6,
+          1.1,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "m_d_seminar",
+      "name": "Seminar Table",
+      "file": "",
+      "primitive": "box",
+      "color": "#92400e",
+      "transform": {
+        "pos": [
+          16.5,
+          0.55,
+          2.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          3.4,
+          1.1,
+          6.2
+        ]
+      }
+    },
+    {
+      "id": "m_d_kitchen",
+      "name": "Coffee Bar Counter",
+      "file": "",
+      "primitive": "box",
+      "color": "#334155",
+      "transform": {
+        "pos": [
+          0,
+          0.55,
+          19.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          6.5,
+          1.1,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "m_d_pruef",
+      "name": "Prüfungsamt Counter",
+      "file": "",
+      "primitive": "box",
+      "color": "#475569",
+      "transform": {
+        "pos": [
+          -18.2,
+          0.55,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.6,
+          1.1,
+          5.2
+        ]
+      }
+    },
+    {
+      "id": "m_d_hiwi",
+      "name": "HiWi Workbench",
+      "file": "",
+      "primitive": "box",
+      "color": "#64748b",
+      "transform": {
+        "pos": [
+          -16.8,
+          0.55,
+          -18.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.5,
+          1.1,
+          1.4
+        ]
+      }
+    },
+    {
+      "id": "m_d_archiv",
+      "name": "Archive Rack",
+      "file": "",
+      "primitive": "box",
+      "color": "#52525b",
+      "transform": {
+        "pos": [
+          -17.5,
+          1.1,
+          16.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          2.2,
+          2.2,
+          4.2
+        ]
+      }
+    },
+    {
+      "id": "f_dec_chair_1",
+      "name": "Office Chair PC 1",
+      "file": "/models/office_chair.glb",
+      "primitive": "box",
+      "color": "#2563eb",
+      "transform": {
+        "pos": [
+          -3.6,
+          0,
+          -16.9
+        ],
+        "rot": [
+          0,
+          0.04997916927067833,
+          0,
+          0.9987502603949663
+        ],
+        "scale": [
+          1.42,
+          1.42,
+          1.42
+        ]
+      }
+    },
+    {
+      "id": "f_dec_chair_2",
+      "name": "Office Chair PC 2",
+      "file": "/models/office_chair.glb",
+      "primitive": "box",
+      "color": "#2563eb",
+      "transform": {
+        "pos": [
+          -1.8,
+          0,
+          -16.9
+        ],
+        "rot": [
+          0,
+          -0.09983341664682815,
+          0,
+          0.9950041652780257
+        ],
+        "scale": [
+          1.42,
+          1.42,
+          1.42
+        ]
+      }
+    },
+    {
+      "id": "f_dec_chair_3",
+      "name": "Office Chair PC 3",
+      "file": "/models/office_chair.glb",
+      "primitive": "box",
+      "color": "#2563eb",
+      "transform": {
+        "pos": [
+          2.6,
+          0,
+          -16.9
+        ],
+        "rot": [
+          0,
+          0.07492970727274234,
+          0,
+          0.9971888181122075
+        ],
+        "scale": [
+          1.42,
+          1.42,
+          1.42
+        ]
+      }
+    },
+    {
+      "id": "f_dec_chair_4",
+      "name": "Office Chair Prof",
+      "file": "/models/office_chair.glb",
+      "primitive": "box",
+      "color": "#2563eb",
+      "transform": {
+        "pos": [
+          17.8,
+          0,
+          -19.2
+        ],
+        "rot": [
+          0,
+          1,
+          0,
+          6.123233995736766e-17
+        ],
+        "scale": [
+          1.42,
+          1.42,
+          1.42
+        ]
+      }
+    },
+    {
+      "id": "f_dec_chair_5",
+      "name": "Office Chair Sem 1",
+      "file": "/models/office_chair.glb",
+      "primitive": "box",
+      "color": "#2563eb",
+      "transform": {
+        "pos": [
+          13.9,
+          0,
+          1.2
+        ],
+        "rot": [
+          0,
+          0.7071067811865475,
+          0,
+          0.7071067811865476
+        ],
+        "scale": [
+          1.42,
+          1.42,
+          1.42
+        ]
+      }
+    },
+    {
+      "id": "f_dec_chair_6",
+      "name": "Office Chair Sem 2",
+      "file": "/models/office_chair.glb",
+      "primitive": "box",
+      "color": "#2563eb",
+      "transform": {
+        "pos": [
+          13.9,
+          0,
+          4
+        ],
+        "rot": [
+          0,
+          0.7741670784769464,
+          0,
+          0.6329813066769583
+        ],
+        "scale": [
+          1.42,
+          1.42,
+          1.42
+        ]
+      }
+    },
+    {
+      "id": "f_dec_chair_7",
+      "name": "Office Chair Pruef",
+      "file": "/models/office_chair.glb",
+      "primitive": "box",
+      "color": "#2563eb",
+      "transform": {
+        "pos": [
+          -19.8,
+          0,
+          0.4
+        ],
+        "rot": [
+          0,
+          -0.7071067811865475,
+          0,
+          0.7071067811865476
+        ],
+        "scale": [
+          1.42,
+          1.42,
+          1.42
+        ]
+      }
+    },
+    {
+      "id": "f_dec_chair_8",
+      "name": "Office Chair HiWi",
+      "file": "/models/office_chair.glb",
+      "primitive": "box",
+      "color": "#2563eb",
+      "transform": {
+        "pos": [
+          -16.5,
+          0,
+          -16.4
+        ],
+        "rot": [
+          0,
+          0.024997395914712332,
+          0,
+          0.9996875162757026
+        ],
+        "scale": [
+          1.42,
+          1.42,
+          1.42
+        ]
+      }
+    },
+    {
+      "id": "f_dec_chair_9",
+      "name": "Office Chair Kitchen",
+      "file": "/models/office_chair.glb",
+      "primitive": "box",
+      "color": "#2563eb",
+      "transform": {
+        "pos": [
+          2.2,
+          0,
+          17.5
+        ],
+        "rot": [
+          0,
+          0.9887710779360422,
+          0,
+          0.1494381324735992
+        ],
+        "scale": [
+          1.42,
+          1.42,
+          1.42
+        ]
+      }
+    },
+    {
+      "id": "f_dec_shelf_1",
+      "name": "Filing Shelf Prof",
+      "file": "/models/car_shelf_COMP.glb",
+      "primitive": "box",
+      "color": "#854d0e",
+      "transform": {
+        "pos": [
+          20.6,
+          0,
+          -12.2
+        ],
+        "rot": [
+          0,
+          -0.7071067811865475,
+          0,
+          0.7071067811865476
+        ],
+        "scale": [
+          2.25,
+          2.25,
+          2.25
+        ]
+      }
+    },
+    {
+      "id": "f_dec_shelf_2",
+      "name": "Filing Shelf Pruef",
+      "file": "/models/car_shelf_COMP.glb",
+      "primitive": "box",
+      "color": "#854d0e",
+      "transform": {
+        "pos": [
+          -20.5,
+          0,
+          -5.2
+        ],
+        "rot": [
+          0,
+          0.7071067811865475,
+          0,
+          0.7071067811865476
+        ],
+        "scale": [
+          2.25,
+          2.25,
+          2.25
+        ]
+      }
+    },
+    {
+      "id": "f_dec_shelf_3",
+      "name": "Filing Shelf Archiv",
+      "file": "/models/car_shelf_COMP.glb",
+      "primitive": "box",
+      "color": "#854d0e",
+      "transform": {
+        "pos": [
+          -12.2,
+          0,
+          20.4
+        ],
+        "rot": [
+          0,
+          1,
+          0,
+          6.123233995736766e-17
+        ],
+        "scale": [
+          2.25,
+          2.25,
+          2.25
+        ]
+      }
+    },
+    {
+      "id": "f_dec_shelf_4",
+      "name": "Filing Shelf HiWi",
+      "file": "/models/car_shelf_COMP.glb",
+      "primitive": "box",
+      "color": "#854d0e",
+      "transform": {
+        "pos": [
+          -11.5,
+          0,
+          -20.6
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          2.25,
+          2.25,
+          2.25
+        ]
+      }
+    },
+    {
+      "id": "f_dec_box_1",
+      "name": "Archive Box 1",
+      "file": "",
+      "primitive": "box",
+      "color": "#c29b61",
+      "transform": {
+        "pos": [
+          -13.5,
+          0.45,
+          18.6
+        ],
+        "rot": [
+          0,
+          0.14943813247359922,
+          0,
+          0.9887710779360422
+        ],
+        "scale": [
+          0.9,
+          0.9,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "f_dec_box_2",
+      "name": "Archive Box 2",
+      "file": "",
+      "primitive": "box",
+      "color": "#b88e52",
+      "transform": {
+        "pos": [
+          -14.8,
+          0.45,
+          19.1
+        ],
+        "rot": [
+          0,
+          -0.09983341664682815,
+          0,
+          0.9950041652780257
+        ],
+        "scale": [
+          0.9,
+          0.9,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "f_dec_box_3",
+      "name": "Archive Box 3",
+      "file": "",
+      "primitive": "box",
+      "color": "#c29b61",
+      "transform": {
+        "pos": [
+          19.4,
+          0.45,
+          16.8
+        ],
+        "rot": [
+          0,
+          0.24740395925452294,
+          0,
+          0.9689124217106447
+        ],
+        "scale": [
+          0.9,
+          0.9,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "f_dec_mon_1",
+      "name": "PC Monitor 1",
+      "file": "",
+      "primitive": "box",
+      "color": "#0f172a",
+      "transform": {
+        "pos": [
+          -3.4,
+          1.4,
+          -18.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.9,
+          0.6,
+          0.15
+        ]
+      }
+    },
+    {
+      "id": "f_dec_mon_2",
+      "name": "PC Monitor 2",
+      "file": "",
+      "primitive": "box",
+      "color": "#0f172a",
+      "transform": {
+        "pos": [
+          -1.8,
+          1.4,
+          -18.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.9,
+          0.6,
+          0.15
+        ]
+      }
+    },
+    {
+      "id": "f_dec_mon_3",
+      "name": "PC Monitor 3",
+      "file": "",
+      "primitive": "box",
+      "color": "#0f172a",
+      "transform": {
+        "pos": [
+          2.6,
+          1.4,
+          -18.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.9,
+          0.6,
+          0.15
+        ]
+      }
+    },
+    {
+      "id": "f_dec_mon_4",
+      "name": "Prof Monitor",
+      "file": "",
+      "primitive": "box",
+      "color": "#0f172a",
+      "transform": {
+        "pos": [
+          17.8,
+          1.4,
+          -17.5
+        ],
+        "rot": [
+          0,
+          0.09983341664682815,
+          0,
+          0.9950041652780257
+        ],
+        "scale": [
+          1,
+          0.65,
+          0.15
+        ]
+      }
+    }
+  ],
+  "colliders": [
+    {
+      "id": "c_floor",
+      "name": "Main Floor",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          -0.25,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          46,
+          0.5,
+          46
+        ]
+      },
+      "physics": {
+        "surface": "road",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_north",
+      "name": "North Outer Wall",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          2.1,
+          -22.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          46,
+          4.2,
+          1
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_south",
+      "name": "South Outer Wall",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          2.1,
+          22.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          46,
+          4.2,
+          1
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_east",
+      "name": "East Outer Wall",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          22.5,
+          2.1,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          4.2,
+          46
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_west",
+      "name": "West Outer Wall",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -22.5,
+          2.1,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          4.2,
+          46
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_w1",
+      "name": "West Spine Seg 1",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -8.5,
+          2,
+          -20.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          4.4
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_w2",
+      "name": "West Spine Seg 2",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -8.5,
+          2,
+          -7.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          9.2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_w3",
+      "name": "West Spine Seg 3",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -8.5,
+          2,
+          7.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          9.2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_w4",
+      "name": "West Spine Seg 4",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -8.5,
+          2,
+          20.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          4.4
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_e1",
+      "name": "East Spine Seg 1",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          8.5,
+          2,
+          -20.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          4.4
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_e2",
+      "name": "East Spine Seg 2",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          8.5,
+          2,
+          -7.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          9.2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_e3",
+      "name": "East Spine Seg 3",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          8.5,
+          2,
+          7.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          8.6
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_e4",
+      "name": "East Spine Seg 4",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          8.5,
+          2,
+          19.8
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          4,
+          5.2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_n1",
+      "name": "North Seg 1",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -20.2,
+          2,
+          -8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.4,
+          4,
+          0.7
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_n2",
+      "name": "North Seg 2",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -5.8,
+          2,
+          -8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          5.8,
+          4,
+          0.7
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_n3",
+      "name": "North Seg 3",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          5.8,
+          2,
+          -8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          5.8,
+          4,
+          0.7
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_n4",
+      "name": "North Seg 4",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          20.2,
+          2,
+          -8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.4,
+          4,
+          0.7
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_s1",
+      "name": "South Seg 1",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -20.2,
+          2,
+          8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.4,
+          4,
+          0.7
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_s2",
+      "name": "South Seg 2",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -5.8,
+          2,
+          8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          5.8,
+          4,
+          0.7
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_s3",
+      "name": "South Seg 3",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          5.8,
+          2,
+          8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          5.8,
+          4,
+          0.7
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_w_s4",
+      "name": "South Seg 4",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          20.2,
+          2,
+          8.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.4,
+          4,
+          0.7
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_d_pcpool_1",
+      "name": "PC Desk Row 1",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -2.8,
+          0.55,
+          -18.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.2,
+          1.1,
+          1.2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_d_pcpool_2",
+      "name": "PC Desk Row 2",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          3.2,
+          0.55,
+          -18.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.2,
+          1.1,
+          1.2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_d_prof",
+      "name": "Prof Executive Desk",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          17.8,
+          0.55,
+          -17.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          3.6,
+          1.1,
+          1.5
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_d_seminar",
+      "name": "Seminar Table",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          16.5,
+          0.55,
+          2.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          3.4,
+          1.1,
+          6.2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_d_kitchen",
+      "name": "Coffee Bar Counter",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          0,
+          0.55,
+          19.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          6.5,
+          1.1,
+          1.5
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_d_pruef",
+      "name": "Prüfungsamt Counter",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -18.2,
+          0.55,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.6,
+          1.1,
+          5.2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_d_hiwi",
+      "name": "HiWi Workbench",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -16.8,
+          0.55,
+          -18.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          4.5,
+          1.1,
+          1.4
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    },
+    {
+      "id": "c_d_archiv",
+      "name": "Archive Rack",
+      "type": "cube",
+      "isSensor": false,
+      "outOfBounds": false,
+      "transform": {
+        "pos": [
+          -17.5,
+          1.1,
+          16.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          2.2,
+          2.2,
+          4.2
+        ]
+      },
+      "physics": {
+        "surface": "wall",
+        "slippiness": 0,
+        "speedMultiplier": 1,
+        "restitution": 0.2
+      },
+      "boost": {
+        "enabled": false,
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "strength": 30,
+        "duration": 1
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "it_1",
+      "name": "Foyer Item",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          0,
+          0.85,
+          -4.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "it_2",
+      "name": "PC Pool Item",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          0,
+          0.85,
+          -13.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "it_3",
+      "name": "Seminar Item",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          13.2,
+          0.85,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "it_4",
+      "name": "Kitchen Item",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          0,
+          0.85,
+          13.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "it_5",
+      "name": "Pruef Item",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          -13.2,
+          0.85,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "cp_room_0",
+      "name": "LE Foyer Mitte",
+      "order": 0,
+      "isFinishLine": true,
+      "transform": {
+        "pos": [
+          0,
+          1.5,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          8,
+          3,
+          8
+        ]
+      }
+    },
+    {
+      "id": "cp_room_1",
+      "name": "PC-Pool Nord",
+      "order": 1,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          0,
+          1.5,
+          -13.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          8,
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "id": "cp_room_2",
+      "name": "Prof-Büro Nord-Ost",
+      "order": 2,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          14.5,
+          1.5,
+          -14
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          7,
+          3,
+          7
+        ]
+      }
+    },
+    {
+      "id": "cp_room_3",
+      "name": "Seminarraum Ost",
+      "order": 3,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          13,
+          1.5,
+          3.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          6,
+          3,
+          8
+        ]
+      }
+    },
+    {
+      "id": "cp_room_4",
+      "name": "Kaffeeküche Süd",
+      "order": 4,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          0,
+          1.5,
+          14
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          8,
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "id": "cp_room_5",
+      "name": "Archiv Süd-West",
+      "order": 5,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -13.8,
+          1.5,
+          14.2
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          7,
+          3,
+          7
+        ]
+      }
+    },
+    {
+      "id": "cp_room_6",
+      "name": "Prüfungsamt West",
+      "order": 6,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -13.5,
+          1.5,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          6,
+          3,
+          7
+        ]
+      }
+    },
+    {
+      "id": "cp_room_7",
+      "name": "HiWi-Labor Nord-West",
+      "order": 7,
+      "isFinishLine": false,
+      "transform": {
+        "pos": [
+          -14.2,
+          1.5,
+          -13.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          7,
+          3,
+          6
+        ]
+      }
+    }
+  ],
+  "start_pos": [
+    {
+      "id": "sp_0",
+      "name": "Start 1",
+      "gridIndex": 0,
+      "transform": {
+        "pos": [
+          3.8,
+          0.25,
+          0
+        ],
+        "rot": [
+          0,
+          0.7071067811865475,
+          0,
+          0.7071067811865476
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sp_1",
+      "name": "Start 2",
+      "gridIndex": 1,
+      "transform": {
+        "pos": [
+          2.6870057685088806,
+          0.25,
+          2.68700576850888
+        ],
+        "rot": [
+          0,
+          0.3826834323650898,
+          0,
+          0.9238795325112867
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sp_2",
+      "name": "Start 3",
+      "gridIndex": 2,
+      "transform": {
+        "pos": [
+          2.326828918379971e-16,
+          0.25,
+          3.8
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sp_3",
+      "name": "Start 4",
+      "gridIndex": 3,
+      "transform": {
+        "pos": [
+          -2.68700576850888,
+          0.25,
+          2.6870057685088806
+        ],
+        "rot": [
+          0,
+          -0.3826834323650898,
+          0,
+          0.9238795325112867
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sp_4",
+      "name": "Start 5",
+      "gridIndex": 4,
+      "transform": {
+        "pos": [
+          -3.8,
+          0.25,
+          4.653657836759942e-16
+        ],
+        "rot": [
+          0,
+          -0.7071067811865475,
+          0,
+          0.7071067811865476
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sp_5",
+      "name": "Start 6",
+      "gridIndex": 5,
+      "transform": {
+        "pos": [
+          -2.687005768508881,
+          0.25,
+          -2.68700576850888
+        ],
+        "rot": [
+          0,
+          -0.9238795325112867,
+          0,
+          0.38268343236508984
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sp_6",
+      "name": "Start 7",
+      "gridIndex": 6,
+      "transform": {
+        "pos": [
+          -6.980486755139912e-16,
+          0.25,
+          -3.8
+        ],
+        "rot": [
+          0,
+          -1,
+          0,
+          6.123233995736766e-17
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sp_7",
+      "name": "Start 8",
+      "gridIndex": 7,
+      "transform": {
+        "pos": [
+          2.6870057685088797,
+          0.25,
+          -2.687005768508881
+        ],
+        "rot": [
+          0,
+          -0.9238795325112867,
+          0,
+          -0.3826834323650897
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

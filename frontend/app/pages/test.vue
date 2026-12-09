@@ -36,6 +36,9 @@ import WaitingRoomView from '~/components/Lobby/WaitingRoomView.client.vue'
 import OnlineRaceHud from '~/components/Race/OnlineRaceHud.client.vue'
 import LocalSplitscreenSetup from '~/components/Race/LocalSplitscreenSetup.client.vue'
 import LocalSplitscreenHud from '~/components/Race/LocalSplitscreenHud.client.vue'
+import MinigameArenaPlaytest from '~/components/Minigames/MinigameArenaPlaytest.client.vue'
+import type { MinigameSpectateInfo } from '~/components/Minigames/MinigameArenaPlaytest.client.vue'
+import MinigameHud from '~/components/Minigames/MinigameHud.client.vue'
 import VictoryCeremonyOverlay from '~/components/Race/VictoryCeremonyOverlay.client.vue'
 import AudioSettingsPopover from '~/components/Audio/AudioSettingsPopover.client.vue'
 import GameSettingsPopover from '~/components/Settings/GameSettingsPopover.client.vue'
@@ -60,8 +63,9 @@ import type {
   TrackHazardEntry,
   VrTeleportBeamEffect
 } from '~/types/items'
-import { AI_BOT_PRESETS, GAME_MODES } from '~/types/gameModes'
-import type { ChaosRuleId, GameModeId, MmsKlausurState } from '~/types/gameModes'
+import { AI_BOT_PRESETS, GAME_MODES, isArenaMinigameMode } from '~/types/gameModes'
+import type { ArenaMinigameModeId, ChaosRuleId, GameModeId, MmsKlausurState } from '~/types/gameModes'
+import type { AnyMinigameState } from '~/minigames/types'
 import type { AiBotConfig, AiBotSnapshotEntry } from '~/components/Race/AiBotKarts.client.vue'
 import type { GhostFrame, GhostRecording, GhostSummary } from '~/types/ghost'
 import { preloadAssets } from '~/utils/gltfCache'
@@ -94,6 +98,12 @@ const nameInputRef = ref<HTMLInputElement | null>(null)
 const showroomRef = ref<InstanceType<typeof ShowroomStage> | null>(null)
 const onlinePlaytestRef = ref<InstanceType<typeof CourseEditorCoursePlaytest> | null>(null)
 const onlineSplitscreenPlaytestRef = ref<InstanceType<typeof LocalSplitscreenPlaytest> | null>(null)
+const onlineMinigamePlaytestRef = ref<InstanceType<typeof MinigameArenaPlaytest> | null>(null)
+const localMinigamePlaytestRef = ref<InstanceType<typeof MinigameArenaPlaytest> | null>(null)
+const localMinigameState = ref<AnyMinigameState | null>(null)
+const onlineHostMinigameState = ref<AnyMinigameState | null>(null)
+const localMinigameSpectate = ref<Record<string, MinigameSpectateInfo>>({})
+const onlineMinigameSpectate = ref<Record<string, MinigameSpectateInfo>>({})
 const onlineSplitHuds = ref<LocalPlayerHudState[]>([])
 const onlineLocalBindings = ref<Record<string, Exclude<ControlBinding, 'all'>>>({})
 const spectatorHazards = ref<TrackHazardEntry[]>([])
@@ -206,6 +216,10 @@ const {
   sendSpectatorReaction,
   voteKlausuraufsicht,
   sendMmsTagPass,
+  sendMinigameStateSync,
+  sendMinigameAction,
+  sendMinigameImpulse,
+  sendMinigameFinish,
   updateProfile,
   selectCourse,
   selectRaceSettings,
@@ -227,7 +241,9 @@ const {
   onHazardRemoved,
   onSpectatorReaction,
   onKlausuraufsichtEvent,
-  onLobbyTaunt
+  onLobbyTaunt,
+  onMinigameAction,
+  onMinigameImpulse
 } = useMultiplayerSession()
 
 const ONLINE_SLOT_BADGE_COLORS = ['#ffd60a', '#00e5ff', '#ff2e63', '#4ade80'] as const
@@ -343,6 +359,12 @@ const stopLobbyTaunt = onLobbyTaunt((taunt) => {
     triggerMobileVibration(18)
   }
 })
+const stopMinigameAction = onMinigameAction((action) => {
+  onlineMinigamePlaytestRef.value?.applyRemoteAction(action)
+})
+const stopMinigameImpulse = onMinigameImpulse((impulse) => {
+  onlineMinigamePlaytestRef.value?.applyIncomingImpulse(impulse)
+})
 
 onUnmounted(() => {
   stopItemEffect()
@@ -353,6 +375,8 @@ onUnmounted(() => {
   stopSpectatorReaction()
   stopKlausuraufsicht()
   stopLobbyTaunt()
+  stopMinigameAction()
+  stopMinigameImpulse()
 })
 
 const ensureCarLoaded = async (kartId: string): Promise<CarData> => {
@@ -984,6 +1008,7 @@ watch([isInActiveRace, currentSessionId], ([racing, sessionId], [, prevSessionId
   if (racing || (prevSessionId && !sessionId)) {
     ceremonyResults.value = null
     onlineSplitHuds.value = []
+    onlineHostMinigameState.value = null
     spectatorVrBeams.value = []
     lastSpectatorReaction.value = null
     clearRaceEvents()
@@ -992,6 +1017,7 @@ watch([isInActiveRace, currentSessionId], ([racing, sessionId], [, prevSessionId
 
 watch(localRaceActive, () => {
   offlineMmsState.value = null
+  localMinigameState.value = null
   offlineBotSnapshots.value = []
   clearRaceEvents()
 })
@@ -1266,6 +1292,49 @@ const handleCeremonyClose = () => {
   }
 }
 
+const onlineMinigameState = computed<AnyMinigameState | null>(() =>
+  isHost.value ? onlineHostMinigameState.value : (room.value?.race?.minigameState ?? null)
+)
+
+const localPlayerNamesById = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {}
+  for (const p of localPlayers.value) map[p.id] = p.name
+  for (const b of localBots.value) map[b.id] = b.name
+  return map
+})
+
+const onlinePlayerNamesById = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {}
+  for (const p of room.value?.players ?? []) map[p.id] = p.name
+  return map
+})
+
+const onlineMinigamePlayers = computed<LocalPlayerConfig[]>(() => {
+  if (onlineSplitPlayers.value.length > 0) return onlineSplitPlayers.value
+  return [{
+    id: myPeerId.value || 'local',
+    slotIndex: 0,
+    name: playerName.value.trim() || 'Driver',
+    kartId: selectedKartId.value,
+    avatar: { ...selectedAvatar },
+    binding: 'kb_wasd',
+    badgeColor: '#ffd60a'
+  }]
+})
+
+const handleOnlineMinigameStateUpdate = (state: AnyMinigameState) => {
+  onlineHostMinigameState.value = state
+  if (isHost.value) {
+    sendMinigameStateSync(state)
+  }
+}
+
+const handleOnlineMinigameComplete = (results: RaceResults) => {
+  if (isHost.value) {
+    sendMinigameFinish(results)
+  }
+}
+
 const canDriveNow = computed(() => {
   if (roomPhase.value !== 'racing') return false
   if (myRoomPlayer.value?.status !== 'racing') return false
@@ -1375,6 +1444,57 @@ const waitingRacersStandings = computed(() => {
           </span>
         </p>
       </div>
+
+      <!-- 1A. Local Splitscreen Modular Arena Minigames (Workday, Security, HiWi Vision Pro, ECTS, Prüfungsamt, Sumo) -->
+      <template v-else-if="isArenaMinigameMode(localGameMode)">
+        <MinigameHud
+          :game-mode="(localGameMode as ArenaMinigameModeId)"
+          :course-name="loadedCourseData.meta.name"
+          :players="localPlayers"
+          :all-player-names-by-id="localPlayerNamesById"
+          :state="localMinigameState"
+          :spectate-by-player-id="localMinigameSpectate"
+          :countdown-label="localCountdownLabel"
+          :race-events="raceEvents"
+          :split-layout2-p="localSplitLayout2P"
+          @restart="localMinigameState = null; localMinigameSpectate = {}; clearRaceEvents(); restartLocalSplitscreenRace()"
+          @exit="exitLocalSplitscreenRace"
+          @cycle-spectate="localMinigamePlaytestRef?.cycleSpectateTarget($event.playerId, $event.dir)"
+        >
+          <div
+            class="h-full w-full"
+            :class="localMirrored ? '-scale-x-100' : ''"
+          >
+            <ClientOnly>
+              <TresCanvas
+                :key="`local-mg-${localRaceId}`"
+                shadows
+              >
+                <Suspense>
+                  <MinigameArenaPlaytest
+                    ref="localMinigamePlaytestRef"
+                    :course="loadedCourseData"
+                    :game-mode="(localGameMode as ArenaMinigameModeId)"
+                    :players="localPlayers"
+                    :ai-bots="localBots"
+                    :cars-by-id="carsById"
+                    :can-drive="localCanDrive"
+                    :split-layout2-p="localSplitLayout2P"
+                    :speed-class="localSpeedClass"
+                    :mirrored="localMirrored"
+                    :chaos-rules="localChaosRules"
+                    :race-id="localRaceId"
+                    @state-update="localMinigameState = $event"
+                    @spectate-update="localMinigameSpectate = $event"
+                    @race-complete="handleLocalRaceComplete"
+                    @race-event="pushRaceEvent($event)"
+                  />
+                </Suspense>
+              </TresCanvas>
+            </ClientOnly>
+          </div>
+        </MinigameHud>
+      </template>
 
       <template v-else>
         <LocalSplitscreenHud
@@ -2248,6 +2368,67 @@ const waitingRacersStandings = computed(() => {
           {{ assetLoadProgress.done }} / {{ assetLoadProgress.total }} assets
         </p>
       </div>
+
+      <!-- 5-MG. Online Modular Arena Minigames (Workday, Security, HiWi Vision Pro, ECTS, Prüfungsamt, Sumo) -->
+      <template v-else-if="isArenaMinigameMode(activeOnlineGameMode)">
+        <MinigameHud
+          :game-mode="(activeOnlineGameMode as ArenaMinigameModeId)"
+          :course-name="room?.race?.courseName || loadedCourseData.meta.name"
+          :players="onlineMinigamePlayers"
+          :all-player-names-by-id="onlinePlayerNamesById"
+          :state="onlineMinigameState"
+          :spectate-by-player-id="onlineMinigameSpectate"
+          :countdown-label="countdownLabel"
+          :race-events="raceEvents"
+          :split-layout2-p="localSplitLayout2P"
+          is-online-mode
+          :is-host="isHost"
+          @return-lobby="returnToLobby"
+          @exit="leaveSession"
+          @cycle-spectate="onlineMinigamePlaytestRef?.cycleSpectateTarget($event.playerId, $event.dir)"
+        >
+          <div
+            class="h-full w-full"
+            :class="activeOnlineMirrored ? '-scale-x-100' : ''"
+          >
+            <ClientOnly>
+              <TresCanvas
+                :key="`online-mg-${room?.race?.raceId || currentCourseId}`"
+                shadows
+              >
+                <Suspense>
+                  <MinigameArenaPlaytest
+                    ref="onlineMinigamePlaytestRef"
+                    :course="loadedCourseData"
+                    :game-mode="(activeOnlineGameMode as ArenaMinigameModeId)"
+                    :players="onlineMinigamePlayers"
+                    :ai-bots="onlineHostAiBots"
+                    :cars-by-id="carsById"
+                    :can-drive="canDriveNow"
+                    :split-layout2-p="localSplitLayout2P"
+                    :speed-class="activeOnlineSpeedClass"
+                    :mirrored="activeOnlineMirrored"
+                    :chaos-rules="activeOnlineChaosRules"
+                    :race-id="room?.race?.raceId || currentCourseId || 'online-mg'"
+                    is-online-mode
+                    :is-host="isHost"
+                    :remote-players="remotePlayers"
+                    :grid-indices-by-player-id="onlineGridIndicesByPlayerId"
+                    :external-minigame-state="room?.race?.minigameState ?? null"
+                    @state-update="handleOnlineMinigameStateUpdate"
+                    @spectate-update="onlineMinigameSpectate = $event"
+                    @race-complete="handleOnlineMinigameComplete"
+                    @race-event="handleOnlineRaceEvent($event)"
+                    @sync-transform="sendTransform($event)"
+                    @minigame-action="sendMinigameAction($event)"
+                    @minigame-impulse="sendMinigameImpulse($event)"
+                  />
+                </Suspense>
+              </TresCanvas>
+            </ClientOnly>
+          </div>
+        </MinigameHud>
+      </template>
 
       <!-- 5A. Online 2-4P Couch Splitscreen Mode -->
       <template v-else-if="isOnlineSplitscreenRace">

@@ -13,6 +13,7 @@ import { triggerGamepadRumble } from '~/composables/useGamepad'
 import CourseEditorGltfModel from './GltfModel.client.vue'
 import CourseCollider from './CourseCollider.client.vue'
 import CampusItemBox from './CampusItemBox.client.vue'
+import CourseEnvironment from './CourseEnvironment.client.vue'
 import KartModel from '~/components/Kart/KartModel.client.vue'
 import type { KartMotion } from '~/components/Kart/KartModel.client.vue'
 import CarGameRemoteCar from '~/components/CarGame/RemoteCar.client.vue'
@@ -1270,6 +1271,45 @@ onBeforeRender(({ delta }) => {
   const mmsChaseBonus = isMmsHolder ? 3.5 : 0
   const effectiveBoostBonus = (boostRemaining > 0 ? boostBonusSpeed * classSpec.speedMult : 0) + rammbockBonus + mmsChaseBonus
 
+  // Evaluate interactive placeable Track FX (Water Puddles & Wind Gust Tunnels)
+  if (props.course.effects && props.course.effects.length > 0 && props.canDrive && !raceFinished) {
+    for (const fx of props.course.effects) {
+      if (fx.kind === 'puddle') {
+        const puddleBounds = {
+          pos: fx.transform.pos,
+          rot: fx.transform.rot,
+          scale: [
+            fx.transform.scale[0],
+            Math.max(fx.transform.scale[1], 2.4),
+            fx.transform.scale[2]
+          ] as [number, number, number]
+        }
+        if (isPointInsideTransform(pos, puddleBounds, 0)) {
+          activeSlippiness = Math.max(activeSlippiness, fx.strength ?? 0.72)
+          activeSpeedMult = Math.min(activeSpeedMult, 0.92)
+        }
+      } else if (fx.kind === 'wind_zone' && isPointInsideTransform(pos, fx.transform, 0.35)) {
+        const windQ = new THREE.Quaternion(
+          fx.transform.rot[0],
+          fx.transform.rot[1],
+          fx.transform.rot[2],
+          fx.transform.rot[3]
+        )
+        const windDir = new THREE.Vector3(0, 0, -1).applyQuaternion(windQ).normalize()
+        const pushForce = (fx.strength ?? 16) * dt
+        const curVel = rawBody.linvel()
+        rawBody.setLinvel(
+          {
+            x: curVel.x + windDir.x * pushForce,
+            y: curVel.y + windDir.y * pushForce * 0.35,
+            z: curVel.z + windDir.z * pushForce
+          },
+          true
+        )
+      }
+    }
+  }
+
   const telemetry = drive(rawBody, delta, {
     speedMultiplier: activeSpeedMult,
     slippiness: activeSlippiness,
@@ -1762,12 +1802,7 @@ const isItemActive = (itemId: string) => {
     :look-at="[0, 0, 0]"
     :far="2000"
   />
-  <TresDirectionalLight
-    :position="[35, 55, 25]"
-    :intensity="1.6"
-    cast-shadow
-  />
-  <TresAmbientLight :intensity="0.55" />
+  <CourseEnvironment :course="course" />
 
   <!-- 1. Course Visual Meshes -->
   <TresGroup

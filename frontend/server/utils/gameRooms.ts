@@ -42,6 +42,11 @@ import type {
   KlausuraufsichtPollState,
   MmsKlausurState
 } from '../../app/types/gameModes'
+import type {
+  AnyMinigameState,
+  MinigameImpulseEvent,
+  MinigamePlayerAction
+} from '../../app/minigames/types'
 import { getStoredCourse } from './courseStorage'
 import { recordRaceOnLeaderboard, readLeaderboard } from './leaderboardStorage'
 import { isCookieHeaderUnlocked } from './authGate'
@@ -105,6 +110,7 @@ interface ActiveRaceState {
   endTimer: ReturnType<typeof setTimeout> | null
   mmsState: MmsKlausurState | null
   mmsTimer: ReturnType<typeof setInterval> | null
+  minigameState: AnyMinigameState | null
   activePoll: KlausuraufsichtPollState | null
   pollScheduleTimer: ReturnType<typeof setTimeout> | null
   pollCloseTimer: ReturnType<typeof setTimeout> | null
@@ -252,6 +258,7 @@ function toRaceInfo(race: ActiveRaceState | null): RaceInfo | null {
           holdTimeByPlayerId: { ...race.mmsState.holdTimeByPlayerId }
         }
       : null,
+    minigameState: race.minigameState ?? null,
     activePoll: race.activePoll
       ? {
           ...race.activePoll,
@@ -871,9 +878,9 @@ async function finalizeRace(session: GameSession) {
     p.race = null
   }
 
-  // Only record Grand Prix lap races on the racing leaderboard (never pollute GP rankings with MMS-Klausur minigames!)
+  // Only record Grand Prix lap races on the racing leaderboard (never pollute GP rankings with minigames!)
   let leaderboard = null
-  if (race.gameMode !== 'mms_klausur') {
+  if (race.gameMode === 'grand_prix') {
     try {
       leaderboard = await recordRaceOnLeaderboard(results)
     } catch (err) {
@@ -1139,6 +1146,7 @@ async function startSessionRace(session: GameSession, overrideCourseId?: string)
     endTimer: null,
     mmsState: null,
     mmsTimer: null,
+    minigameState: null,
     activePoll: null,
     pollScheduleTimer: null,
     pollCloseTimer: null
@@ -1657,6 +1665,82 @@ export const gameWebSocketHooks = {
     if (data.type === 'return_to_lobby') {
       if (session.hostId !== peer.id || session.phase !== 'racing') return
       await finalizeRace(session)
+      return
+    }
+
+    if (data.type === 'minigame_state_sync' && data.payload) {
+      if (session.hostId !== peer.id || session.phase !== 'racing' || !session.race) return
+      const state = data.payload.state as AnyMinigameState | undefined
+      if (!state || typeof state !== 'object') return
+      session.race.minigameState = state
+      broadcastToSession(session.id, {
+        type: 'minigame_state',
+        minigameState: state
+      }, peer.id)
+      return
+    }
+
+    if (data.type === 'minigame_action' && data.payload) {
+      if (session.phase !== 'racing' || !session.race) return
+      const action = data.payload.action as MinigamePlayerAction | undefined
+      if (!action || typeof action !== 'object') return
+      const hostPeer = connectedPeers.get(session.hostId)
+      if (hostPeer) {
+        sendJson(hostPeer, {
+          type: 'minigame_action',
+          action
+        })
+      }
+      return
+    }
+
+    if (data.type === 'minigame_impulse' && data.payload) {
+      if (session.hostId !== peer.id || session.phase !== 'racing' || !session.race) return
+      const impulse = data.payload.impulse as MinigameImpulseEvent | undefined
+      if (!impulse || typeof impulse.targetId !== 'string') return
+      const targetPeer = getPeerForPlayer(session, impulse.targetId)
+      if (targetPeer) {
+        sendJson(targetPeer, {
+          type: 'minigame_impulse',
+          impulse
+        })
+      }
+      return
+    }
+
+    if (data.type === 'minigame_finish' && data.payload) {
+      if (session.hostId !== peer.id || session.phase !== 'racing' || !session.race) return
+      const race = session.race
+      const rawResults = data.payload.results as RaceResults | undefined
+      if (!rawResults || !Array.isArray(rawResults.entries)) return
+
+      clearRaceTimers(race)
+      const results: RaceResults = {
+        ...rawResults,
+        raceId: race.raceId,
+        courseId: race.courseId,
+        courseName: race.courseName,
+        gameMode: race.gameMode,
+        finishedAt: Date.now()
+      }
+      session.lastResults = results
+      session.phase = 'lobby'
+      session.setupOpen = false
+      session.race = null
+      for (const p of session.players.values()) {
+        p.status = 'lobby'
+        p.race = null
+      }
+      broadcastToSession(session.id, {
+        type: 'race_finished',
+        results,
+        leaderboard: null,
+        room: buildRoomSnapshot(session)
+      })
+      broadcastToAll({
+        type: 'sessions_list',
+        sessions: getSessionsSummary()
+      })
       return
     }
 
