@@ -115,6 +115,7 @@ export interface GameSession {
   name: string
   hostId: string
   phase: RoomPhase
+  setupOpen: boolean
   courseId: string
   speedClass: RaceSpeedClass
   mirrored: boolean
@@ -133,6 +134,7 @@ export interface SessionSummary {
   name: string
   hostId: string
   phase: RoomPhase
+  setupOpen: boolean
   courseId: string
   speedClass: RaceSpeedClass
   mirrored: boolean
@@ -267,6 +269,7 @@ export function buildRoomSnapshot(session: GameSession): RoomSnapshot {
     name: session.name,
     hostId: session.hostId,
     phase: session.phase,
+    setupOpen: Boolean(session.setupOpen),
     selectedCourseId: session.courseId,
     speedClass: session.speedClass,
     mirrored: session.mirrored,
@@ -287,6 +290,7 @@ export function getSessionsSummary(): SessionSummary[] {
       name: session.name,
       hostId: session.hostId,
       phase: session.phase,
+      setupOpen: Boolean(session.setupOpen),
       courseId: session.courseId,
       speedClass: session.speedClass,
       mirrored: session.mirrored,
@@ -401,12 +405,15 @@ function syncBotsForSession(session: GameSession) {
     bot.ownerPeerId = session.hostId
   }
 
-  // Add missing bots with Campus Duisburg personas
+  // Add missing bots with unused Campus Duisburg personas first
   const usedNames = new Set(Array.from(session.players.values()).map(p => p.name))
-  let presetCursor = existingBots.length
+  let presetCursor = 0
   while (existingBots.length < desired) {
-    const preset = AI_BOT_PRESETS[presetCursor % AI_BOT_PRESETS.length]!
-    presetCursor += 1
+    let preset = AI_BOT_PRESETS.find(p => !usedNames.has(p.name))
+    if (!preset) {
+      preset = AI_BOT_PRESETS[presetCursor % AI_BOT_PRESETS.length]!
+      presetCursor += 1
+    }
     let name = preset.name
     if (usedNames.has(name)) {
       name = `${preset.name} #${existingBots.length + 1}`
@@ -855,6 +862,7 @@ async function finalizeRace(session: GameSession) {
 
   session.lastResults = results
   session.phase = 'lobby'
+  session.setupOpen = false
   session.race = null
 
   // All players (including those who joined mid-race and were waiting) return to lobby for next round
@@ -966,6 +974,14 @@ function removePeerFromCurrentSession(peerId: string): boolean {
         p.ownerPeerId = session.hostId
       }
     }
+    if (session.phase === 'lobby' && session.setupOpen) {
+      session.setupOpen = false
+      for (const p of session.players.values()) {
+        if (p.status === 'waiting') {
+          p.status = 'lobby'
+        }
+      }
+    }
   }
 
   for (const removedId of removedIds) {
@@ -1004,9 +1020,11 @@ function joinPeerToSession(
   const assignedName = opts.playerName?.trim() || `Racer-${peer.id.slice(0, 4)}`
   const assignedKart = opts.kartId?.trim() || DEFAULT_KART_ID
 
-  // If a race is currently running, the joining player enters live spectator mode until next round
+  // If a race is currently running OR the host already locked the squad to Setup Round,
+  // late-joining players enter as Watchers (`waiting`) for this round!
   const isRaceRunning = session.phase === 'racing'
-  const status: PlayerStatus = isRaceRunning ? 'waiting' : 'lobby'
+  const isSetupLocked = session.phase === 'lobby' && session.setupOpen
+  const status: PlayerStatus = isRaceRunning || isSetupLocked ? 'waiting' : 'lobby'
 
   const roomPlayer: RoomPlayer = {
     id: peer.id,
@@ -1074,10 +1092,16 @@ async function startSessionRace(session: GameSession, overrideCourseId?: string)
   const laps = Math.max(1, Number(course.meta?.laps) || 3)
   const courseName = course.meta?.name || session.courseId
 
+  session.setupOpen = false
   const participants: string[] = []
   let gridIndex = 0
 
   for (const player of session.players.values()) {
+    // Players who joined after the host started Setup Round stay Watchers (`waiting`) for this round!
+    if (player.status === 'waiting') {
+      player.race = null
+      continue
+    }
     player.status = 'racing'
     player.state = createInitialTransform(gridIndex, course)
     player.race = {
@@ -1193,6 +1217,7 @@ export const gameWebSocketHooks = {
         name: rawName || `Party Room #${sessions.size + 1}`,
         hostId: peer.id,
         phase: 'lobby',
+        setupOpen: false,
         courseId,
         speedClass,
         mirrored,
@@ -1266,6 +1291,26 @@ export const gameWebSocketHooks = {
         color: primaryPlayer.color,
         text,
         timestamp: Date.now()
+      })
+      return
+    }
+
+    if (data.type === 'lobby_taunt') {
+      if (session.phase !== 'lobby') return
+      const rawSound = data.payload?.soundEvent
+      const soundEvent: 'select' | 'boost' | 'win' = rawSound === 'boost' || rawSound === 'win'
+        ? rawSound
+        : 'select'
+      broadcastToSession(session.id, {
+        type: 'lobby_taunt',
+        taunt: {
+          id: `taunt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+          senderId: player.id,
+          senderName: player.name,
+          faceId: player.avatar.faceId,
+          soundEvent,
+          timestamp: Date.now()
+        }
       })
       return
     }
@@ -1434,6 +1479,39 @@ export const gameWebSocketHooks = {
         session.botCount = Math.max(0, Math.min(5, Math.floor(data.payload.botCount)))
         syncBotsForSession(session)
       }
+
+      broadcastRoomState(session)
+      broadcastToAll({
+        type: 'sessions_list',
+        sessions: getSessionsSummary()
+      })
+      return
+    }
+
+    if (data.type === 'set_lobby_setup' && data.payload) {
+      if (session.hostId !== peer.id || session.phase !== 'lobby') return
+      const nextOpen = Boolean(data.payload.open)
+      session.setupOpen = nextOpen
+      // If host unlocks setup and returns to the open lobby, promote any late-joining watchers into the squad!
+      if (!nextOpen) {
+        for (const p of session.players.values()) {
+          if (p.status === 'waiting') {
+            p.status = 'lobby'
+          }
+        }
+      }
+      broadcastRoomState(session)
+      return
+    }
+
+    if (data.type === 'remove_bot' && data.payload) {
+      if (session.hostId !== peer.id || session.phase !== 'lobby') return
+      const botId = typeof data.payload.botId === 'string' ? data.payload.botId : ''
+      const target = session.players.get(botId)
+      if (!target || !target.isBot) return
+
+      session.players.delete(botId)
+      session.botCount = Array.from(session.players.values()).filter(p => p.isBot).length
 
       broadcastRoomState(session)
       broadcastToAll({

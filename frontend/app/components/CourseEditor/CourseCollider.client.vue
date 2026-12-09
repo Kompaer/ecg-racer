@@ -14,6 +14,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   rapierReady: [ctx: RapierCameraQueryContext]
+  colliderReady: [colliderId: string]
 }>()
 
 const { rapier, world } = useRapierContext()
@@ -119,6 +120,7 @@ async function buildCollider() {
           .setRestitution(col.physics.restitution || 0)
         world.value.createCollider(desc, rb)
       })
+      emit('colliderReady', col.id)
       return
     } catch (err) {
       console.warn('Fallback to cuboid for mesh collider:', err)
@@ -142,6 +144,7 @@ async function buildCollider() {
 
   desc.setFriction(0).setRestitution(col.physics.restitution || 0)
   world.value.createCollider(desc, rb)
+  emit('colliderReady', col.id)
 }
 
 watch(

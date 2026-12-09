@@ -52,7 +52,7 @@ import type { CarData } from '~/types/car'
 import { isCourseCompatibleWithMode } from '~/types/course'
 import type { CourseData } from '~/types/course'
 import { formatRaceTime } from '~/types/race'
-import type { RaceResults, SpectatorReactionPayload } from '~/types/race'
+import type { LobbyTauntPayload, RaceResults, SpectatorReactionPayload } from '~/types/race'
 import { formatRaceEventMessage } from '~/types/items'
 import type {
   RaceFeedEvent,
@@ -99,6 +99,7 @@ const onlineLocalBindings = ref<Record<string, Exclude<ControlBinding, 'all'>>>(
 const spectatorHazards = ref<TrackHazardEntry[]>([])
 const spectatorVrBeams = ref<VrTeleportBeamEffect[]>([])
 const lastSpectatorReaction = ref<SpectatorReactionPayload | null>(null)
+const lastLobbyTaunt = ref<LobbyTauntPayload | null>(null)
 const offlineMmsState = ref<MmsKlausurState | null>(null)
 const offlineBotSnapshots = ref<AiBotSnapshotEntry[]>([])
 const onlineBotSnapshots = ref<AiBotSnapshotEntry[]>([])
@@ -199,13 +200,16 @@ const {
   leaveSession,
   addLocalGuest,
   removeLocalGuest,
+  removeBot,
   sendChatMessage,
+  sendLobbyTaunt,
   sendSpectatorReaction,
   voteKlausuraufsicht,
   sendMmsTagPass,
   updateProfile,
   selectCourse,
   selectRaceSettings,
+  setLobbySetup,
   startRace,
   notifyPlayerLoaded,
   sendRaceProgress,
@@ -222,7 +226,8 @@ const {
   onHazardSpawned,
   onHazardRemoved,
   onSpectatorReaction,
-  onKlausuraufsichtEvent
+  onKlausuraufsichtEvent,
+  onLobbyTaunt
 } = useMultiplayerSession()
 
 const ONLINE_SLOT_BADGE_COLORS = ['#ffd60a', '#00e5ff', '#ff2e63', '#4ade80'] as const
@@ -331,6 +336,13 @@ const stopKlausuraufsicht = onKlausuraufsichtEvent((ev) => {
   onlinePlaytestRef.value?.applyKlausuraufsichtEvent(ev)
   onlineSplitscreenPlaytestRef.value?.applyKlausuraufsichtEvent(ev)
 })
+const stopLobbyTaunt = onLobbyTaunt((taunt) => {
+  lastLobbyTaunt.value = taunt
+  playFaceSound(taunt.faceId, taunt.soundEvent)
+  if (taunt.senderId === myPeerId.value) {
+    triggerMobileVibration(18)
+  }
+})
 
 onUnmounted(() => {
   stopItemEffect()
@@ -340,6 +352,7 @@ onUnmounted(() => {
   stopHazardRemove()
   stopSpectatorReaction()
   stopKlausuraufsicht()
+  stopLobbyTaunt()
 })
 
 const ensureCarLoaded = async (kartId: string): Promise<CarData> => {
@@ -597,6 +610,10 @@ const { isGamepadConnected, gamepadName, activeInputMode } = useGamepadMenuNav({
     if (currentSessionId.value && roomPhase.value === 'lobby' && showLobbyCustomizer.value) {
       showLobbyCustomizer.value = false
       playUiBack()
+      return
+    }
+    if (currentSessionId.value && roomPhase.value === 'lobby' && isHost.value && room.value?.setupOpen) {
+      handleHostSetLobbySetup(false)
     }
   },
   onX: () => {
@@ -626,7 +643,11 @@ const { isGamepadConnected, gamepadName, activeInputMode } = useGamepadMenuNav({
   },
   onStart: () => {
     if (currentSessionId.value && roomPhase.value === 'lobby' && isHost.value) {
-      handleHostStartRace()
+      if (!room.value?.setupOpen) {
+        handleHostSetLobbySetup(true)
+      } else {
+        handleHostStartRace()
+      }
     } else if (!currentSessionId.value && homeTab.value === 'play' && isConnected.value) {
       handleCreateSession()
     }
@@ -770,11 +791,17 @@ const confirmNameCheckIn = () => {
 }
 
 const triggerPartyTaunt = (ev?: MouseEvent) => {
-  const events: FaceSoundEvent[] = ['select', 'boost', 'win']
-  playFaceSound(selectedAvatar.faceId, events[Math.floor(Math.random() * events.length)]!)
+  const events: Array<'select' | 'boost' | 'win'> = ['select', 'boost', 'win']
+  const picked = events[Math.floor(Math.random() * events.length)]!
+  animatePop(ev?.currentTarget as Element | null, 1.16)
+  if (currentSessionId.value && roomPhase.value === 'lobby' && isConnected.value) {
+    // Broadcast to the whole online lobby so EVERY player hears the honk/voice line & sees the 3D kart hop!
+    sendLobbyTaunt(picked)
+    return
+  }
+  playFaceSound(selectedAvatar.faceId, picked)
   triggerMobileVibration(18)
   addShowroomSwipeVelocity(0.42)
-  animatePop(ev?.currentTarget as Element | null, 1.16)
   showroomRef.value?.triggerDriverSlam(-8)
   showroomRef.value?.triggerFlash(420)
 }
@@ -1137,6 +1164,35 @@ const handleHostSetBotCount = (count: number) => {
     selectRaceSettings({ botCount: count })
   }
 }
+
+const handleHostRemoveBot = (botId: string) => {
+  playUiBack()
+  if (isHost.value) {
+    removeBot(botId)
+  }
+}
+
+const handleHostSetLobbySetup = (open: boolean) => {
+  if (!isHost.value) return
+  if (open) {
+    playUiSelect()
+  } else {
+    playUiBack()
+  }
+  setLobbySetup(open)
+}
+
+// Keep all kart 3D definitions loaded for players & bots in the 3D LE Lobby Arena!
+watch(
+  () => room.value?.players.map(p => p.kartId).join('|') ?? '',
+  () => {
+    const players = room.value?.players ?? []
+    for (const p of players) {
+      if (p.kartId) void ensureCarLoaded(p.kartId)
+    }
+  },
+  { immediate: true }
+)
 
 const handleOnlineRaceEvent = (ev: Omit<RaceFeedEvent, 'createdAt'>) => {
   pushRaceEvent(ev)
@@ -1671,9 +1727,15 @@ const waitingRacersStandings = computed(() => {
                         <span class="truncate text-sm font-extrabold text-white">{{ session.name }}</span>
                         <span
                           class="shrink-0 border border-[#04060f] px-1.5 py-0.5 text-[10px] font-black tracking-wider uppercase"
-                          :class="session.phase === 'racing' ? 'bg-[#ff2e63] text-white' : 'bg-[#00e5ff] text-[#090b1a]'"
+                          :class="
+                            session.phase === 'racing'
+                              ? 'bg-[#ff2e63] text-white'
+                              : session.setupOpen
+                                ? 'bg-[#ffd60a] text-[#090b1a]'
+                                : 'bg-[#00e5ff] text-[#090b1a]'
+                          "
                         >
-                          {{ session.phase === 'racing' ? 'In Race' : 'Lobby' }}
+                          {{ session.phase === 'racing' ? 'In Race' : session.setupOpen ? 'Setup' : 'Lobby' }}
                         </span>
                       </div>
                       <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-300">
@@ -1701,10 +1763,10 @@ const waitingRacersStandings = computed(() => {
                       :data-gp-default="idx === 0 ? 'true' : undefined"
                       :disabled="!isConnected"
                       class="font-display shrink-0 cursor-pointer border-2 border-[#04060f] px-4 py-1.5 text-lg font-black tracking-wider uppercase italic shadow-[3px_3px_0_#04060f] transition hover:-translate-y-0.5 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
-                      :class="session.phase === 'racing' ? 'bg-[#ff2e63] text-white hover:bg-[#ff4778]' : 'bg-[#ffd60a] text-[#090b1a] hover:bg-[#ffe347]'"
+                      :class="session.phase === 'racing' || session.setupOpen ? 'bg-[#ff2e63] text-white hover:bg-[#ff4778]' : 'bg-[#ffd60a] text-[#090b1a] hover:bg-[#ffe347]'"
                       @click="handleJoinSession(session.id)"
                     >
-                      {{ session.phase === 'racing' ? 'Watch' : 'Join!' }}
+                      {{ session.phase === 'racing' || session.setupOpen ? 'Watch' : 'Join!' }}
                     </button>
                   </div>
                 </div>
@@ -2059,6 +2121,8 @@ const waitingRacersStandings = computed(() => {
             <span>&middot;</span>
             <span>Item: <strong class="text-[#ff2e63]">E / Shift</strong></span>
             <span>&middot;</span>
+            <span>Unstuck: <strong class="text-[#4ade80]">R</strong></span>
+            <span>&middot;</span>
             <span>Xbox Controller, Local 2-4P &amp; Touch supported</span>
           </div>
           <div class="font-mono-num text-[11px] font-bold text-[#00e5ff]">
@@ -2081,6 +2145,7 @@ const waitingRacersStandings = computed(() => {
       :selected-kart-id="selectedKartId"
       :selected-avatar="selectedAvatar"
       :preview-car-data="previewCarData"
+      :cars-by-id="carsById"
       :selected-course-id="selectedCourseId"
       :speed-class="activeOnlineSpeedClass"
       :mirrored="activeOnlineMirrored"
@@ -2096,6 +2161,7 @@ const waitingRacersStandings = computed(() => {
       :leaderboard-tab="leaderboardTab"
       :leaderboard-course-filter="leaderboardCourseFilter"
       :chat-messages="chatMessages"
+      :incoming-taunt="lastLobbyTaunt"
       :local-bindings="onlineLocalBindings"
       :split-layout2-p="localSplitLayout2P"
       :course-name-by-id="courseNameById"
@@ -2114,6 +2180,7 @@ const waitingRacersStandings = computed(() => {
       @select-game-mode="handleHostSelectGameMode"
       @toggle-chaos-rule="handleHostToggleChaosRule"
       @update:bot-count="handleHostSetBotCount"
+      @remove-bot="handleHostRemoveBot"
       @toggle-ghost="playUiSelect(); ghostEnabled = !ghostEnabled"
       @select-ghost="playUiSelect(); selectedGhostId = $event"
       @add-local-guest="handleAddOnlineLocalGuest"
@@ -2123,6 +2190,7 @@ const waitingRacersStandings = computed(() => {
       @send-chat="sendChatMessage"
       @roll-name="pickRandomDriverName"
       @taunt="triggerPartyTaunt"
+      @set-lobby-setup="handleHostSetLobbySetup"
       @start-race="handleHostStartRace"
       @leave="playUiBack(); leaveSession()"
       @replay-podium="ceremonyResults = $event"

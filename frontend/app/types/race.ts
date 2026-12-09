@@ -73,6 +73,15 @@ export interface SpectatorReactionPayload {
   timestamp: number
 }
 
+export interface LobbyTauntPayload {
+  id: string
+  senderId: string
+  senderName: string
+  faceId: string
+  soundEvent: 'select' | 'boost' | 'win'
+  timestamp: number
+}
+
 export interface RaceInfo {
   raceId: string
   courseId: string
@@ -126,6 +135,8 @@ export interface RoomSnapshot {
   name: string
   hostId: string
   phase: RoomPhase
+  /** True while the host has locked the lobby squad and opened the Setup Round screen (late joiners enter as Watchers). */
+  setupOpen: boolean
   selectedCourseId: string | null
   speedClass: RaceSpeedClass
   mirrored: boolean
@@ -206,4 +217,72 @@ export function ordinal(n: number): string {
   const s = ['th', 'st', 'nd', 'rd']
   const v = n % 100
   return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`
+}
+
+export interface LastRoundBadge {
+  position: number
+  total: number
+  /** Compact rank chip label, e.g. '👑 1st', '2nd', '💀 LAST', '💀 5,0' */
+  shortLabel: string
+  /** Secondary detail, e.g. '1:12.400', 'Note 1,0', 'DNF' */
+  detail: string
+  isWinner: boolean
+  isLast: boolean
+  isDNF: boolean
+}
+
+export function getLastRoundBadge(
+  lastResults: RaceResults | null | undefined,
+  playerId?: string | null,
+  playerName?: string | null
+): LastRoundBadge | null {
+  if (!lastResults?.entries || lastResults.entries.length === 0) return null
+  const entries = lastResults.entries
+  let entry = playerId ? entries.find(e => e.playerId === playerId) : undefined
+  if (!entry && playerName) {
+    const lower = playerName.trim().toLowerCase()
+    entry = entries.find(e => e.name.trim().toLowerCase() === lower)
+  }
+  if (!entry) return null
+
+  const total = entries.length
+  const isMms = lastResults.gameMode === 'mms_klausur'
+  const isWinner = entry.position === 1
+  const isDNF = !isMms && !entry.finished
+  const isLast = (total >= 2 && entry.position === total) || isDNF
+
+  let shortLabel = ordinal(entry.position)
+  if (isWinner) {
+    shortLabel = isMms ? `👑 1st (${entry.grade || '1,0'})` : '👑 1st'
+  } else if (isDNF) {
+    shortLabel = '💀 DNF'
+  } else if (isLast) {
+    shortLabel = isMms ? `💀 ${entry.grade || '5,0'}` : `💀 ${ordinal(entry.position)}`
+  } else if (isMms && entry.grade) {
+    shortLabel = `${ordinal(entry.position)} (${entry.grade})`
+  }
+
+  const detail = isMms
+    ? `${formatMmsHoldTime(entry.mmsHoldMs ?? entry.timeMs)} • Note ${entry.grade || '4,0'}`
+    : isDNF
+      ? 'DNF'
+      : formatRaceTime(entry.timeMs)
+
+  return {
+    position: entry.position,
+    total,
+    shortLabel,
+    detail,
+    isWinner,
+    isLast,
+    isDNF
+  }
+}
+
+export function lastRoundBadgeClass(badge: LastRoundBadge): string {
+  if (badge.isWinner) return 'border-[#04060f] bg-[#ffd60a] text-[#090b1a]'
+  if (badge.isLast) return 'border-[#04060f] bg-[#ff2e63] text-white'
+  if (badge.position === 2) return 'border-[#04060f] bg-[#00e5ff] text-[#090b1a]'
+  if (badge.position === 3) return 'border-[#04060f] bg-[#f97316] text-[#090b1a]'
+  return 'border-[#2b3663] bg-[#1a2246] text-slate-200'
 }

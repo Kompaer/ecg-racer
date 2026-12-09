@@ -29,29 +29,69 @@
         },
         {
           "username": "Bafög-Bot",
-          "timeMs": 127008,
-          "bestLapMs": 36401,
+          "timeMs": 108069,
+          "bestLapMs": 33595,
           "kartId": "office-chair",
           "faceId": "marius",
-          "date": "2026-12-08T21:06:28.986Z"
+          "date": "2026-12-09T12:49:20.377Z"
+        },
+        {
+          "username": "Mensa-Bot 3000",
+          "timeMs": 115566,
+          "bestLapMs": 33830,
+          "kartId": "office-chair",
+          "faceId": "vera",
+          "date": "2026-12-09T12:30:27.590Z"
+        },
+        {
+          "username": "Other",
+          "timeMs": 130126,
+          "bestLapMs": 35835,
+          "kartId": "office-chair",
+          "faceId": "anastasia",
+          "date": "2026-12-09T12:49:20.377Z"
         }
       ],
       "bestLaps": [
         {
+          "username": "LE-Hausmeister",
+          "timeMs": 25965,
+          "bestLapMs": 25965,
+          "kartId": "shelf",
+          "faceId": "lars",
+          "date": "2026-12-08T21:15:49.656Z"
+        },
+        {
           "username": "Prof. Dr. Drift",
-          "timeMs": 31485,
-          "bestLapMs": 31485,
+          "timeMs": 30314,
+          "bestLapMs": 30314,
           "kartId": "office-chair",
           "faceId": "richard",
-          "date": "2026-12-08T21:06:28.986Z"
+          "date": "2026-12-09T12:30:27.590Z"
         },
         {
           "username": "Bafög-Bot",
-          "timeMs": 36401,
-          "bestLapMs": 36401,
+          "timeMs": 33595,
+          "bestLapMs": 33595,
           "kartId": "office-chair",
           "faceId": "marius",
-          "date": "2026-12-08T21:06:28.986Z"
+          "date": "2026-12-09T12:49:20.377Z"
+        },
+        {
+          "username": "Mensa-Bot 3000",
+          "timeMs": 33830,
+          "bestLapMs": 33830,
+          "kartId": "office-chair",
+          "faceId": "vera",
+          "date": "2026-12-09T12:30:27.590Z"
+        },
+        {
+          "username": "Other",
+          "timeMs": 35835,
+          "bestLapMs": 35835,
+          "kartId": "office-chair",
+          "faceId": "anastasia",
+          "date": "2026-12-09T12:49:20.377Z"
         },
         {
           "username": "David",
@@ -62,20 +102,12 @@
           "date": "2026-12-07T11:30:47.464Z"
         },
         {
-          "username": "LE-Hausmeister",
-          "timeMs": 48153,
-          "bestLapMs": 48153,
-          "kartId": "shelf",
-          "faceId": "lars",
-          "date": "2026-12-08T21:01:15.218Z"
-        },
-        {
           "username": "HISinOne-KI",
-          "timeMs": 53762,
-          "bestLapMs": 53762,
+          "timeMs": 41106,
+          "bestLapMs": 41106,
           "kartId": "shelf",
           "faceId": "sophia",
-          "date": "2026-12-08T21:06:28.986Z"
+          "date": "2026-12-09T12:49:20.377Z"
         }
       ]
     }
@@ -83,39 +115,66 @@
   "overall": [
     {
       "username": "David",
-      "races": 7,
+      "races": 10,
       "wins": 3,
-      "podiums": 4,
-      "points": 69,
+      "podiums": 5,
+      "points": 87,
       "bestFinish": 1,
       "faceId": "marius"
     },
     {
-      "username": "LE-Hausmeister",
-      "races": 3,
-      "wins": 2,
-      "podiums": 2,
-      "points": 34,
-      "bestFinish": 1,
-      "faceId": "lars"
-    },
-    {
       "username": "Prof. Dr. Drift",
-      "races": 3,
-      "wins": 1,
-      "podiums": 2,
-      "points": 30,
+      "races": 6,
+      "wins": 2,
+      "podiums": 5,
+      "points": 67,
       "bestFinish": 1,
       "faceId": "richard"
     },
     {
       "username": "Bafög-Bot",
+      "races": 5,
+      "wins": 1,
+      "podiums": 4,
+      "points": 53,
+      "bestFinish": 1,
+      "faceId": "marius"
+    },
+    {
+      "username": "LE-Hausmeister",
+      "races": 6,
+      "wins": 2,
+      "podiums": 2,
+      "points": 50,
+      "bestFinish": 1,
+      "faceId": "lars"
+    },
+    {
+      "username": "Mensa-Bot 3000",
       "races": 2,
+      "wins": 1,
+      "podiums": 1,
+      "points": 19,
+      "bestFinish": 1,
+      "faceId": "vera"
+    },
+    {
+      "username": "HISinOne-KI",
+      "races": 3,
+      "wins": 0,
+      "podiums": 0,
+      "points": 13,
+      "bestFinish": null,
+      "faceId": "sophia"
+    },
+    {
+      "username": "Other",
+      "races": 1,
       "wins": 0,
       "podiums": 1,
-      "points": 18,
+      "points": 12,
       "bestFinish": 2,
-      "faceId": "marius"
+      "faceId": "anastasia"
     },
     {
       "username": "Klausur-Crasher",
@@ -145,13 +204,13 @@
       "faceId": "marius"
     },
     {
-      "username": "HISinOne-KI",
-      "races": 1,
+      "username": "Offen-Im-Drift",
+      "races": 2,
       "wins": 0,
       "podiums": 0,
       "points": 5,
       "bestFinish": null,
-      "faceId": "sophia"
+      "faceId": "vera"
     }
   ]
 }

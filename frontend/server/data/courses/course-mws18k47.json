@@ -9,7 +9,7 @@
       -9.81,
       0
     ],
-    "updatedAt": "2026-12-08T20:51:32.011Z",
+    "updatedAt": "2026-12-09T12:37:38.492Z",
     "supportedModes": [
       "mms_klausur",
       "grand_prix"
@@ -287,7 +287,7 @@
       "transform": {
         "pos": [
           -74.5,
-          1.5,
+          1.1591,
           -41.5
         ],
         "rot": [
@@ -310,7 +310,7 @@
       "transform": {
         "pos": [
           -74.5,
-          1.5,
+          1.1546,
           -38
         ],
         "rot": [
@@ -333,8 +333,8 @@
       "transform": {
         "pos": [
           -36.5,
-          2,
-          -52.5
+          1.1486,
+          -52.8667
         ],
         "rot": [
           0,
@@ -355,9 +355,101 @@
       "respawnTime": 5,
       "transform": {
         "pos": [
-          -24,
-          -13.5,
-          24.5
+          -25.5196,
+          -14.2599,
+          25.0736
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "ite_mxf7envm_qp5",
+      "name": "Item Box #1 (Copy) (Copy) (Copy)",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          -22.6099,
+          -14.2599,
+          22.948
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "ite_mxf7exxq_dxe",
+      "name": "Item Box #1 (Copy) (Copy)",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          -85.8897,
+          -12.8636,
+          -50.2292
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "ite_mxf7ff2f_3ne",
+      "name": "Item Box #1 (Copy) (Copy) (Copy)",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          -82.1765,
+          -12.8636,
+          -50.732
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "ite_mxf7flae_yf9",
+      "name": "Item Box #1 (Copy) (Copy) (Copy) (Copy)",
+      "respawnTime": 5,
+      "transform": {
+        "pos": [
+          -16.2276,
+          -14.2359,
+          -13.754
         ],
         "rot": [
           0,
@@ -383,7 +475,7 @@
         "pos": [
           3,
           2.5,
-          -36
+          -39.5
         ],
         "rot": [
           0,
@@ -887,8 +979,8 @@
       "transform": {
         "pos": [
           3.5,
-          0,
-          -25.5
+          0.5,
+          -35
         ],
         "rot": [
           0,
@@ -910,8 +1002,8 @@
       "transform": {
         "pos": [
           6.5,
-          0,
-          -23
+          0.5,
+          -32.5
         ],
         "rot": [
           0,
@@ -933,8 +1025,8 @@
       "transform": {
         "pos": [
           3.5,
-          0,
-          -20.5
+          0.5,
+          -30
         ],
         "rot": [
           0,
@@ -956,8 +1048,215 @@
       "transform": {
         "pos": [
           6.5,
+          0.5,
+          -28
+        ],
+        "rot": [
           0,
-          -17.5
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sta_mxg41flo_l5c",
+      "name": "Grid 4 (Copy)",
+      "gridIndex": 4,
+      "transform": {
+        "pos": [
+          3.5,
+          0.5,
+          -25.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sta_mxg41jxb_vin",
+      "name": "Grid 4 (Copy) (Copy)",
+      "gridIndex": 5,
+      "transform": {
+        "pos": [
+          6.5,
+          0.5,
+          -24
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sta_mxg41ogn_vhv",
+      "name": "Grid 4 (Copy) (Copy) (Copy)",
+      "gridIndex": 6,
+      "transform": {
+        "pos": [
+          3.5,
+          0.5,
+          -21
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sta_mxg41sc8_vib",
+      "name": "Grid 4 (Copy) (Copy) (Copy) (Copy)",
+      "gridIndex": 7,
+      "transform": {
+        "pos": [
+          6.5,
+          0.5,
+          -19.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sta_mxg41w54_0gi",
+      "name": "Grid 4 (Copy) (Copy) (Copy) (Copy) (Copy)",
+      "gridIndex": 8,
+      "transform": {
+        "pos": [
+          3.5,
+          0.5,
+          -16.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sta_mxg41yra_ff0",
+      "name": "Grid 4 (Copy) (Copy) (Copy) (Copy) (Copy) (Copy)",
+      "gridIndex": 9,
+      "transform": {
+        "pos": [
+          6.5,
+          0.5,
+          -15.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sta_mxg4218g_uph",
+      "name": "Grid 4 (Copy) (Copy) (Copy) (Copy) (Copy) (Copy) (Copy)",
+      "gridIndex": 10,
+      "transform": {
+        "pos": [
+          3.5,
+          0.5,
+          -12.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sta_mxg425rr_ym9",
+      "name": "Grid 4 (Copy) (Copy) (Copy) (Copy) (Copy) (Copy) (Copy) (Copy)",
+      "gridIndex": 11,
+      "transform": {
+        "pos": [
+          6.5,
+          0.5,
+          -11.5
+        ],
+        "rot": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sta_mxg428u8_t3f",
+      "name": "Grid 4 (Copy) (Copy) (Copy) (Copy) (Copy) (Copy) (Copy) (Copy) (Copy)",
+      "gridIndex": 12,
+      "transform": {
+        "pos": [
+          3.5,
+          0.5,
+          -8.5
         ],
         "rot": [
           0,

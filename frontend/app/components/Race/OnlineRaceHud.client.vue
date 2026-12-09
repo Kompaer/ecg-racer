@@ -350,11 +350,13 @@ watch(
       <span><strong class="text-white">LT / B</strong> Brake</span>
       <span><strong class="text-[#00e5ff]">RB</strong> Drift</span>
       <span><strong class="text-[#ff2e63]">LB / X</strong> Item</span>
+      <span><strong class="text-[#4ade80]">View / ↓</strong> Unstuck</span>
     </template>
     <template v-else>
       <span><strong class="text-[#ffd60a]">WASD</strong> Drive</span>
       <span><strong class="text-[#00e5ff]">Space</strong> Drift</span>
       <span><strong class="text-[#ff2e63]">E / Shift</strong> Item</span>
+      <span><strong class="text-[#4ade80]">R</strong> Unstuck</span>
     </template>
   </div>
 

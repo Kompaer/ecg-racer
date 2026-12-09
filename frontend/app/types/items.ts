@@ -291,6 +291,18 @@ export function formatRaceEventMessage(
   return interpolateTemplate(raw, vars);
 }
 
+export type LobbyPopupMessageKey = keyof typeof raceTextData.lobbyPopups;
+
+export function formatLobbyPopupMessage(
+  key: LobbyPopupMessageKey,
+  vars: Record<string, string>,
+): string {
+  const list = raceTextData.lobbyPopups[key];
+  if (!Array.isArray(list) || list.length === 0) return "";
+  const tpl = list[Math.floor(Math.random() * list.length)] ?? list[0]!;
+  return interpolateTemplate(tpl, vars);
+}
+
 export interface ActiveItemEffectsState {
   /** Remaining seconds of Overhead-Projektor blinding flash (0 = inactive). */
   projectorBlindRemaining: number;

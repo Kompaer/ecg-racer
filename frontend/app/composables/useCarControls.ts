@@ -26,6 +26,7 @@ export interface ControlBindingInfo {
   driveHint: string
   driftHint: string
   itemHint: string
+  unstuckHint: string
   isGamepad: boolean
   gamepadSlot: number | null
 }
@@ -38,6 +39,7 @@ export const LOCAL_CONTROL_BINDINGS: ControlBindingInfo[] = [
     driveHint: 'W A S D',
     driftHint: 'Space / L-Shift',
     itemHint: 'E / Q',
+    unstuckHint: 'R',
     isGamepad: false,
     gamepadSlot: null
   },
@@ -48,6 +50,7 @@ export const LOCAL_CONTROL_BINDINGS: ControlBindingInfo[] = [
     driveHint: '↑ ← ↓ →',
     driftHint: 'R-Shift / R-Ctrl / Num0',
     itemHint: 'Enter / /',
+    unstuckHint: 'Del / Num-',
     isGamepad: false,
     gamepadSlot: null
   },
@@ -58,6 +61,7 @@ export const LOCAL_CONTROL_BINDINGS: ControlBindingInfo[] = [
     driveHint: 'RT / A + Stick',
     driftHint: 'RB',
     itemHint: 'LB / X',
+    unstuckHint: 'View / ↓',
     isGamepad: true,
     gamepadSlot: 0
   },
@@ -68,6 +72,7 @@ export const LOCAL_CONTROL_BINDINGS: ControlBindingInfo[] = [
     driveHint: 'RT / A + Stick',
     driftHint: 'RB',
     itemHint: 'LB / X',
+    unstuckHint: 'View / ↓',
     isGamepad: true,
     gamepadSlot: 1
   },
@@ -78,6 +83,7 @@ export const LOCAL_CONTROL_BINDINGS: ControlBindingInfo[] = [
     driveHint: 'RT / A + Stick',
     driftHint: 'RB',
     itemHint: 'LB / X',
+    unstuckHint: 'View / ↓',
     isGamepad: true,
     gamepadSlot: 2
   },
@@ -88,6 +94,7 @@ export const LOCAL_CONTROL_BINDINGS: ControlBindingInfo[] = [
     driveHint: 'RT / A + Stick',
     driftHint: 'RB',
     itemHint: 'LB / X',
+    unstuckHint: 'View / ↓',
     isGamepad: true,
     gamepadSlot: 3
   }
@@ -163,6 +170,7 @@ export interface KartDriverController {
   ) => DriveTelemetry
   getSteerInput: () => number
   isUseItemPressed: () => boolean
+  isUnstuckPressed: () => boolean
   rumble: (durationMs?: number, weak?: number, strong?: number) => void
   reset: () => void
 }
@@ -233,7 +241,8 @@ export function createKartDriverController(
       const steer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0)
       const drift = Boolean(k.Space || k.ShiftLeft)
       const useItem = Boolean(k.KeyE || k.KeyQ)
-      return { forward, reverse, steer, drift, handbrake: false, useItem }
+      const unstuck = Boolean(k.KeyR)
+      return { forward, reverse, steer, drift, handbrake: false, useItem, unstuck }
     }
 
     if (binding === 'kb_arrows') {
@@ -242,7 +251,8 @@ export function createKartDriverController(
       const steer = (k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)
       const drift = Boolean(k.ShiftRight || k.ControlRight || k.Numpad0 || k.Period)
       const useItem = Boolean(k.Enter || k.NumpadEnter || k.Slash || k.Backspace || k.Numpad1)
-      return { forward, reverse, steer, drift, handbrake: false, useItem }
+      const unstuck = Boolean(k.Delete || k.NumpadSubtract || k.Backquote)
+      return { forward, reverse, steer, drift, handbrake: false, useItem, unstuck }
     }
 
     if (gamepadSlot !== null) {
@@ -253,11 +263,12 @@ export function createKartDriverController(
         steer: gp.steer,
         drift: gp.drift,
         handbrake: gp.handbrake,
-        useItem: gp.useItem
+        useItem: gp.useItem,
+        unstuck: gp.unstuck
       }
     }
 
-    // Default 'all' single-player binding: WASD + Arrows + Space + E/Shift + Any Gamepad + Touch
+    // Default 'all' single-player binding: WASD + Arrows + Space + E/Shift + R/Backspace + Any Gamepad + Touch
     const gp = pollDrivingGamepad()
     const touch = pollTouchControls()
 
@@ -284,7 +295,8 @@ export function createKartDriverController(
       steer: rawSteer,
       drift: kbDrift || gp.drift || (touch.active && touch.drift),
       handbrake: gp.handbrake,
-      useItem: Boolean(k.KeyE || k.ShiftLeft || k.ShiftRight) || gp.useItem || (touch.active && touch.useItem)
+      useItem: Boolean(k.KeyE || k.ShiftLeft || k.ShiftRight) || gp.useItem || (touch.active && touch.useItem),
+      unstuck: Boolean(k.KeyR || k.Backspace) || gp.unstuck
     }
   }
 
@@ -513,6 +525,10 @@ export function createKartDriverController(
     return readInput().useItem
   }
 
+  const isUnstuckPressed = () => {
+    return readInput().unstuck
+  }
+
   const rumble = (durationMs = 140, weak = 0.35, strong = 0.25) => {
     if (!getUserSettingsSnapshot().rumbleEnabled) return
     if (gamepadSlot !== null) {
@@ -541,6 +557,7 @@ export function createKartDriverController(
     drive,
     getSteerInput,
     isUseItemPressed,
+    isUnstuckPressed,
     rumble,
     reset
   }
@@ -595,6 +612,7 @@ export const useCarControls = () => {
     keys,
     drive: controller.drive,
     getSteerInput: controller.getSteerInput,
-    isUseItemPressed: controller.isUseItemPressed
+    isUseItemPressed: controller.isUseItemPressed,
+    isUnstuckPressed: controller.isUnstuckPressed
   }
 }

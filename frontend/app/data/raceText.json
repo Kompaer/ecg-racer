@@ -98,5 +98,57 @@
     "IST DAS SCHARF GENUG HINTEN?!",
     "BITTE LICHT AUSMACHEN!",
     "OHA — 400 WATT HALOGEN DIREKT INS AUGE!"
-  ]
+  ],
+  "lobbyPopups": {
+    "setupStarted": [
+      "{host} sperrt das LE-Foyer ab und konfiguriert die Runde!",
+      "Squad komplett! {host} sucht jetzt Modus & Strecke aus...",
+      "Achtung! {host} kocht gerade das nächste Chaos-Event zusammen!"
+    ],
+    "setupCancelled": [
+      "{host} macht die Tür nochmal auf — Nachzügler dürfen noch rein!",
+      "Kommando zurück! {host} hat das Setup nochmal geöffnet."
+    ],
+    "modeGrandPrix": [
+      "{host} wählt GRAND PRIX — Zeit für Vollgas im Gebäude LE!",
+      "Klassisches Campus-Rennen! {host} will den Pokal ausfahren!"
+    ],
+    "modeMmsKlausur": [
+      "ALARM! {host} startet die MMS-KLAUSUR — Drittversuch-Fangen!",
+      "Panik im LE! {host} hat auf MMS-KLAUSUR umgeschaltet!"
+    ],
+    "trackChanged": [
+      "Nächster Halt: {track} (ausgewählt von {host})!",
+      "{host} schickt alle nach {track} — anschnallen!"
+    ],
+    "speed50cc": [
+      "{host} schaltet auf 50cc — gemütliche Vorlesungs-Geschwindigkeit.",
+      "50cc Chill Campus! {host} fährt heute besonders entspannt."
+    ],
+    "speed100cc": [
+      "{host} stellt 100cc ein — der klassische Campus Grand Prix!",
+      "100cc Standard-Tempo aktiviert durch {host}!"
+    ],
+    "speed200cc": [
+      "ANSCHNALLEN!! {host} dreht auf 200cc TURBO CHAOS auf!!",
+      "200cc!! {host} kennt keine Bremsen im Flur!"
+    ],
+    "mirrorOn": [
+      "GEHIRNKNOTEN! {host} hat den SPIEGELMODUS aktiviert!",
+      "Links ist jetzt rechts — {host} schaltet MIRROR MODE an!"
+    ],
+    "mirrorOff": [
+      "{host} dreht die Strecke wieder richtig rum (Mirror AUS)."
+    ],
+    "chaosAdded": [
+      "CHAOS-REGEL AKTIV: {rule} ({host} meint es ernst!)",
+      "{host} wirft {rule} in den Topf — das wird wild!"
+    ],
+    "chaosRemoved": [
+      "{host} nimmt {rule} wieder raus — kurz durchatmen."
+    ],
+    "watcherJoined": [
+      "{actor} schaut diese Runde als Klausuraufsicht zu!"
+    ]
+  }
 }

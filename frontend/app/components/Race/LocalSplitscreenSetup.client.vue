@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import type { LocalPlayerConfig } from '~/components/CourseEditor/LocalSplitscreenPlaytest.client.vue'
 import {
   LOCAL_CONTROL_BINDINGS,
@@ -77,6 +77,7 @@ const emit = defineEmits<{
 }>()
 
 const { connectedGamepads, refreshConnectedGamepads } = useGamepadStatus()
+const showChaosRules = ref(false)
 
 let pollInterval: number | null = null
 onMounted(() => {
@@ -633,15 +634,34 @@ function getBindingUsedBySlot(binding: Exclude<ControlBinding, 'all'>, selfId: s
           </div>
 
           <div class="sm:col-span-7">
-            <div class="mb-1.5 flex items-center justify-between">
-              <span class="font-mono text-[10px] font-extrabold tracking-widest text-[#00e5ff] uppercase">
-                Chaos Rules
+            <button
+              type="button"
+              class="flex w-full cursor-pointer items-center justify-between border-2 border-[#232d54] bg-[#0c1024] px-2.5 py-2 text-left transition hover:border-[#00e5ff]"
+              @click="showChaosRules = !showChaosRules"
+            >
+              <span class="flex items-center gap-1.5 font-mono text-[10px] font-black tracking-widest text-white uppercase">
+                <UIcon
+                  name="i-lucide-sparkles"
+                  class="size-3.5 text-[#ffd60a]"
+                />
+                <span>Chaos Rules</span>
+                <span
+                  class="border border-[#04060f] px-1.5 py-0.2 text-[8px]"
+                  :class="chaosRules.length > 0 ? 'bg-[#ffd60a] text-[#090b1a]' : 'bg-[#1a2244] text-slate-400'"
+                >
+                  {{ chaosRules.length === 0 ? 'Standard' : `${chaosRules.length} Active` }}
+                </span>
               </span>
-              <span class="font-mono text-[9px] text-slate-400">
-                {{ chaosRules.length === 0 ? 'Standard' : `${chaosRules.length} active` }}
-              </span>
-            </div>
-            <div class="grid grid-cols-2 gap-1 sm:grid-cols-3">
+              <UIcon
+                name="i-lucide-chevron-down"
+                class="size-3.5 text-slate-400 transition-transform"
+                :class="showChaosRules ? 'rotate-180 text-[#ffd60a]' : ''"
+              />
+            </button>
+            <div
+              v-if="showChaosRules"
+              class="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-3"
+            >
               <button
                 v-for="rule in CHAOS_RULES"
                 :key="rule.id"

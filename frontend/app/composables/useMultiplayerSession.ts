@@ -4,6 +4,7 @@ import type { AvatarSelection } from '~/types/avatar'
 import type {
   LeaderboardResponse,
   LobbyChatMessage,
+  LobbyTauntPayload,
   PlayerStatus,
   RaceProgress,
   RoomPhase,
@@ -95,6 +96,7 @@ export interface SessionSummary {
   name: string
   hostId?: string
   phase?: RoomPhase
+  setupOpen?: boolean
   courseId?: string
   speedClass?: RaceSpeedClass
   mirrored?: boolean
@@ -144,6 +146,7 @@ export const useMultiplayerSession = () => {
   const hazardRemoveListeners = new Set<(hazardId: string) => void>()
   const spectatorReactionListeners = new Set<(reaction: SpectatorReactionPayload) => void>()
   const klausuraufsichtListeners = new Set<(ev: KlausuraufsichtTriggerPayload) => void>()
+  const lobbyTauntListeners = new Set<(taunt: LobbyTauntPayload) => void>()
 
   const onItemEffect = (cb: (effect: IncomingItemEffect) => void) => {
     itemEffectListeners.add(cb)
@@ -191,6 +194,13 @@ export const useMultiplayerSession = () => {
     klausuraufsichtListeners.add(cb)
     return () => {
       klausuraufsichtListeners.delete(cb)
+    }
+  }
+
+  const onLobbyTaunt = (cb: (taunt: LobbyTauntPayload) => void) => {
+    lobbyTauntListeners.add(cb)
+    return () => {
+      lobbyTauntListeners.delete(cb)
     }
   }
 
@@ -553,6 +563,12 @@ export const useMultiplayerSession = () => {
         return
       }
 
+      if (type === 'lobby_taunt' && msg.taunt && typeof msg.taunt === 'object') {
+        const taunt = msg.taunt as LobbyTauntPayload
+        for (const cb of lobbyTauntListeners) cb(taunt)
+        return
+      }
+
       if (type === 'peer_moved' && msg.id && msg.payload) {
         const peerId = String(msg.id)
         if (peerId === myPeerId.value || peerId.startsWith(`${myPeerId.value}:`)) return
@@ -700,6 +716,23 @@ export const useMultiplayerSession = () => {
     }
   }
 
+  const setLobbySetup = (open: boolean) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(JSON.stringify({ type: 'set_lobby_setup', payload: { open } }))
+    }
+  }
+
+  const removeBot = (botId: string) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'remove_bot',
+          payload: { botId }
+        })
+      )
+    }
+  }
+
   const sendChatMessage = (text: string) => {
     const clean = text.trim()
     if (!clean) return
@@ -708,6 +741,17 @@ export const useMultiplayerSession = () => {
         JSON.stringify({
           type: 'send_chat',
           payload: { text: clean }
+        })
+      )
+    }
+  }
+
+  const sendLobbyTaunt = (soundEvent: 'select' | 'boost' | 'win' = 'select', playerId?: string) => {
+    if (ws?.readyState === WebSocket.OPEN && currentSessionId.value) {
+      ws.send(
+        JSON.stringify({
+          type: 'lobby_taunt',
+          payload: { soundEvent, ...(playerId ? { playerId } : {}) }
         })
       )
     }
@@ -980,7 +1024,10 @@ export const useMultiplayerSession = () => {
     leaveSession,
     addLocalGuest,
     removeLocalGuest,
+    removeBot,
+    setLobbySetup,
     sendChatMessage,
+    sendLobbyTaunt,
     sendSpectatorReaction,
     voteKlausuraufsicht,
     sendMmsTagPass,
@@ -1003,6 +1050,7 @@ export const useMultiplayerSession = () => {
     onHazardSpawned,
     onHazardRemoved,
     onSpectatorReaction,
-    onKlausuraufsichtEvent
+    onKlausuraufsichtEvent,
+    onLobbyTaunt
   }
 }

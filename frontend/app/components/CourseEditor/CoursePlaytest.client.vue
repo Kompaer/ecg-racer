@@ -49,8 +49,9 @@ import {
   isPointInsideTransform,
   sortCheckpoints
 } from '~/utils/raceMath'
-import { warmCustomMeshColliders } from '~/utils/cameraCollision'
+import { castCameraSegment, warmCustomMeshColliders } from '~/utils/cameraCollision'
 import type { RapierCameraQueryContext } from '~/utils/cameraCollision'
+import { resolveGroundedFloorY } from '~/utils/aiBotDriver'
 import {
   createFollowCameraState,
   resolveRapierCameraContext,
@@ -69,7 +70,7 @@ import type {
   IncomingVrTeleportSwap
 } from '~/composables/useMultiplayerSession'
 import AiBotKarts from '~/components/Race/AiBotKarts.client.vue'
-import type { AiBotConfig, AiBotSnapshotEntry } from '~/components/Race/AiBotKarts.client.vue'
+import type { AiBotConfig, AiBotSnapshotEntry, BotUseItemPayload } from '~/components/Race/AiBotKarts.client.vue'
 import { resolveChaosModifiers } from '~/types/gameModes'
 import type {
   ChaosRuleId,
@@ -152,6 +153,7 @@ const emit = defineEmits<{
   raceFinish: [payload: { timeMs: number, bestLapMs: number | null, ghostFrames: GhostFrame[] }]
   faceSound: [payload: { faceId: string, event: FaceSoundEvent }]
   useItem: [payload: {
+    playerId?: string
     item: ItemId
     targetId?: string
     isSelfFirst?: boolean
@@ -160,7 +162,7 @@ const emit = defineEmits<{
     hazardId?: string
   }]
   hazardHit: [hazardId: string]
-  rammbockHit: [payload: { targetId: string, impulseX: number, impulseY: number, impulseZ: number }]
+  rammbockHit: [payload: { playerId?: string, targetId: string, impulseX: number, impulseY: number, impulseZ: number }]
   raceEvent: [event: Omit<RaceFeedEvent, 'createdAt'>]
   mmsTagPass: [payload: { fromId: string, toId: string }]
   botSyncTransform: [payload: Omit<CarTransformState, 'timestamp'> & { playerId: string }]
@@ -202,7 +204,7 @@ const colliderRadius = computed(() =>
 const carBodyRef = shallowRef<ExposedRigidBody | null>(null)
 const cameraRef = shallowRef<THREE.PerspectiveCamera | null>(null)
 const physicsRef = shallowRef<Record<string, unknown> | null>(null)
-const { drive, getSteerInput, isUseItemPressed } = useCarControls()
+const { drive, getSteerInput, isUseItemPressed, isUnstuckPressed } = useCarControls()
 const { playFaceSound } = useFaceSounds()
 const raceAudio = useRaceAudio()
 const gameMusic = useGameMusic()
@@ -264,11 +266,60 @@ let heldItemId: ItemId | null = null
 let statusBanner: string | null = null
 let statusBannerTimer = 0
 let wasUseItemPressed = false
+let wasUnstuckPressed = false
+let unstuckCooldown = 0
 let raceFinished = false
 let raceStartPerfMs: number | null = null
 let lapStartPerfMs: number | null = null
 let bestLapMs: number | null = null
 const itemEffects: ActiveItemEffectsState = createEmptyItemEffects()
+
+// Track solid course collider readiness so karts NEVER fall through the floor before GLB trimeshes finish building!
+const readySolidColliderIds = ref<Set<string>>(new Set())
+const allSolidCollidersReady = computed(() => {
+  const cols = solidColliders.value
+  if (cols.length === 0) return true
+  const ready = readySolidColliderIds.value
+  return cols.every(c => ready.has(c.id))
+})
+let spawnGroundedOnce = false
+
+function onSolidColliderReady(colliderId: string) {
+  if (!readySolidColliderIds.value.has(colliderId)) {
+    const next = new Set(readySolidColliderIds.value)
+    next.add(colliderId)
+    readySolidColliderIds.value = next
+  }
+}
+
+function getSafeFloorYForTransform(t: TransformData): number {
+  const boxBottomY = t.pos[1] - Math.max(0, (Math.abs(t.scale?.[1] ?? 1) - 1) * 0.5)
+  const rapierCtx = resolveRapierCameraContext(directRapierCtx.value, physicsRef.value)
+  return resolveGroundedFloorY(
+    t.pos[0],
+    boxBottomY,
+    t.pos[2],
+    solidColliders.value,
+    props.course.meshes,
+    rapierCtx ?? undefined
+  )
+}
+
+function snapBodyToTransform(rawBody: NonNullable<ExposedRigidBody['instance']>, t: TransformData, extraY = 0.16) {
+  const floorY = allSolidCollidersReady.value
+    ? getSafeFloorYForTransform(t)
+    : t.pos[1]
+  rawBody.setTranslation(
+    { x: t.pos[0], y: floorY + extraY, z: t.pos[2] },
+    true
+  )
+  rawBody.setRotation(
+    { x: t.rot[0], y: t.rot[1], z: t.rot[2], w: t.rot[3] },
+    true
+  )
+  rawBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
+  rawBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
+}
 
 // Ghost recording frames (sampled at ~15Hz)
 const recordedGhostFrames: GhostFrame[] = []
@@ -320,33 +371,34 @@ watch(
   { immediate: true }
 )
 
-function respawnAtLastCheckpoint(rawBody: NonNullable<ExposedRigidBody['instance']>) {
+function respawnAtLastCheckpoint(
+  rawBody: NonNullable<ExposedRigidBody['instance']>,
+  bannerText = 'Out of Bounds! Respawned at Checkpoint'
+) {
   const t = lastRespawnTransform || initialSpawnTransform.value
-  rawBody.setTranslation(
-    { x: t.pos[0], y: t.pos[1] + 1.2, z: t.pos[2] },
-    true
-  )
-  rawBody.setRotation(
-    { x: t.rot[0], y: t.rot[1], z: t.rot[2], w: t.rot[3] },
-    true
-  )
-  rawBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
-  rawBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
+  snapBodyToTransform(rawBody, t, 0.28)
   boostRemaining = 0
   boostBonusSpeed = 0
-  showBanner('Out of Bounds! Respawned at Checkpoint', 2.2)
+  spinOutRemaining = 0
+  showBanner(bannerText, 2.0)
   triggerFaceSound('respawn')
 }
 
 watch(
-  [() => carBodyRef.value?.instance, initialSpawnTransform],
-  ([rawBody, t]) => {
+  [() => carBodyRef.value?.instance, initialSpawnTransform, allSolidCollidersReady],
+  ([rawBody, t, ready]) => {
     if (!rawBody) return
     lastRespawnTransform = t
-    rawBody.setTranslation({ x: t.pos[0], y: t.pos[1] + 0.5, z: t.pos[2] }, true)
-    rawBody.setRotation({ x: t.rot[0], y: t.rot[1], z: t.rot[2], w: t.rot[3] }, true)
-    rawBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
-    rawBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    if (ready) {
+      snapBodyToTransform(rawBody, t, 0.14)
+      spawnGroundedOnce = true
+    } else {
+      rawBody.setTranslation({ x: t.pos[0], y: t.pos[1] + 0.35, z: t.pos[2] }, true)
+      rawBody.setRotation({ x: t.rot[0], y: t.rot[1], z: t.rot[2], w: t.rot[3] }, true)
+      rawBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      rawBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
+      spawnGroundedOnce = false
+    }
   },
   { immediate: true }
 )
@@ -489,6 +541,10 @@ function applyIncomingItemEffect(eff: IncomingItemEffect) {
   }
 
   if (eff.kind === 'klausuren') {
+    if (eff.targetId && eff.targetId !== myId) {
+      aiBotsRef.value?.applyBotEffect(eff.targetId, 'klausuren', { durationSec: eff.durationSec || 3.6 })
+      return
+    }
     itemEffects.klausurenRemaining = eff.durationSec || 3.6
     itemEffects.klausurenSeed = eff.seed ?? Math.floor(Math.random() * 10000)
     itemEffects.klausurenAttacker = eff.attackerName
@@ -777,15 +833,18 @@ function activateHeldItem(
 /** Handles live Klausuraufsicht-Event triggered by spectator voting! */
 function applyKlausuraufsichtEvent(ev: KlausuraufsichtTriggerPayload) {
   const myId = props.localPlayer?.id
-  if (ev.eventId === 'randomize_items' && !raceFinished) {
-    const pos = carBodyRef.value?.instance?.translation() ?? { x: 0, y: 0, z: 0 }
-    const rank = computeLivePosition(pos)
-    const total = (props.remotePlayers || []).filter(p => p.status === 'racing').length + botSnapshots.value.length + 1
-    heldItemId = rollRandomItem(rank, total, props.chaosRules)
-    const def = ITEM_DEFINITIONS[heldItemId]
-    showBanner(`AUFSICHT: ${def.shortName}!`, 2.4)
-    raceAudio.playItemPickup()
-    triggerGamepadRumble(160, 0.4, 0.3)
+  if (ev.eventId === 'randomize_items') {
+    aiBotsRef.value?.randomizeBotItems()
+    if (!raceFinished) {
+      const pos = carBodyRef.value?.instance?.translation() ?? { x: 0, y: 0, z: 0 }
+      const rank = computeLivePosition(pos)
+      const total = (props.remotePlayers || []).filter(p => p.status === 'racing').length + botSnapshots.value.length + 1
+      heldItemId = rollRandomItem(rank, total, props.chaosRules)
+      const def = ITEM_DEFINITIONS[heldItemId]
+      showBanner(`AUFSICHT: ${def.shortName}!`, 2.4)
+      raceAudio.playItemPickup()
+      triggerGamepadRumble(160, 0.4, 0.3)
+    }
     return
   }
 
@@ -880,10 +939,48 @@ onBeforeRender(({ delta }) => {
   const rawBody = carBodyRef.value?.instance
   if (!rawBody) return
 
+  // Hold the kart cleanly above the spawn grid until ALL solid GLB trimesh colliders are built
+  // (prevents falling through empty space and getting wedged inside the floor when the trimesh appears!).
+  if (!allSolidCollidersReady.value) {
+    const t = initialSpawnTransform.value
+    rawBody.setTranslation({ x: t.pos[0], y: t.pos[1] + 0.35, z: t.pos[2] }, true)
+    rawBody.setRotation({ x: t.rot[0], y: t.rot[1], z: t.rot[2], w: t.rot[3] }, true)
+    rawBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    rawBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    return
+  }
+
+  if (!spawnGroundedOnce) {
+    spawnGroundedOnce = true
+    snapBodyToTransform(rawBody, initialSpawnTransform.value, 0.14)
+  }
+
   const pos = rawBody.translation()
 
-  // Check fall-off or explicit Out-of-Bounds colliders
-  if (pos.y < -18) {
+  // During pre-race loading/countdown, guarantee the kart never sinks below its spawn floor
+  if (!props.canDrive && !raceFinished) {
+    const spawnFloorY = getSafeFloorYForTransform(initialSpawnTransform.value)
+    if (pos.y < spawnFloorY - 0.12) {
+      snapBodyToTransform(rawBody, initialSpawnTransform.value, 0.14)
+      return
+    }
+  }
+
+  // Dedicated Unstuck / Respawn to Last Checkpoint key (R / Backspace / Gamepad View / D-Pad Down)
+  if (unstuckCooldown > 0) {
+    unstuckCooldown = Math.max(0, unstuckCooldown - dt)
+  }
+  const unstuckPressed = isUnstuckPressed()
+  if (unstuckPressed && !wasUnstuckPressed && props.canDrive && !raceFinished && unstuckCooldown <= 0) {
+    unstuckCooldown = 1.4
+    respawnAtLastCheckpoint(rawBody, 'UNSTUCK -> CHECKPOINT!')
+    wasUnstuckPressed = true
+    return
+  }
+  wasUnstuckPressed = unstuckPressed
+
+  // Check fall-off or explicit Out-of-Bounds colliders (lower floor of Gebäude LE reaches y = -15.5)
+  if (pos.y < -45) {
     respawnAtLastCheckpoint(rawBody)
     return
   }
@@ -935,14 +1032,24 @@ onBeforeRender(({ delta }) => {
       const bx = 2 * (rot.x * rot.z + rot.w * rot.y)
       const bz = 1 - 2 * (rot.x * rot.x + rot.y * rot.y)
       const bLen = Math.hypot(bx, bz) || 1
-      rawBody.setTranslation(
-        {
-          x: pos.x + (bx / bLen) * 1.45,
-          y: pos.y + 0.08,
-          z: pos.z + (bz / bLen) * 1.45
-        },
-        true
-      )
+      const dirX = bx / bLen
+      const dirZ = bz / bLen
+      // Raycast backwards first so Eduroam-Lag never teleports the kart into or behind a wall!
+      const rapierCtx = resolveRapierCameraContext(directRapierCtx.value, physicsRef.value)
+      const fromV = new THREE.Vector3(pos.x, pos.y + 0.55, pos.z)
+      const toV = new THREE.Vector3(pos.x + dirX * 1.65, pos.y + 0.55, pos.z + dirZ * 1.65)
+      const wallHit = castCameraSegment(fromV, toV, solidColliders.value, props.course.meshes, rapierCtx, 0.08)
+      const safeDist = wallHit ? Math.max(0, wallHit.distance - 0.72) : 1.35
+      if (safeDist > 0.15) {
+        rawBody.setTranslation(
+          {
+            x: pos.x + dirX * safeDist,
+            y: pos.y + 0.08,
+            z: pos.z + dirZ * safeDist
+          },
+          true
+        )
+      }
       addCameraTrauma(0.22)
     }
   }
@@ -1540,6 +1647,108 @@ onBeforeRender(({ delta, camera }) => {
   }
 }, 1)
 
+function handleBotItemBoxPickedUp(payload: { itemId: string, cooldownUntilMs: number }) {
+  itemCooldowns.value = {
+    ...itemCooldowns.value,
+    [payload.itemId]: payload.cooldownUntilMs
+  }
+}
+
+function handleBotUseItem(payload: BotUseItemPayload) {
+  if (payload.item === 'fanta_bottle' && payload.pos) {
+    const hazardId = payload.hazardId || `fanta-bot-${Date.now().toString(36)}`
+    spawnTrackHazard({
+      id: hazardId,
+      kind: 'fanta_bottle',
+      ownerId: payload.botId,
+      ownerName: payload.botName,
+      ownerFaceId: payload.botFaceId,
+      pos: payload.pos,
+      rotY: payload.rotY ?? 0,
+      createdAtMs: performance.now()
+    })
+    if (props.isMultiplayerRace) {
+      emit('useItem', {
+        playerId: payload.botId,
+        item: 'fanta_bottle',
+        pos: payload.pos,
+        rotY: payload.rotY,
+        hazardId
+      })
+    }
+    return
+  }
+
+  if (props.isMultiplayerRace) {
+    emit('useItem', {
+      playerId: payload.botId,
+      item: payload.item,
+      targetId: payload.targetId,
+      isSelfFirst: payload.isSelfFirst
+    })
+    return
+  }
+
+  // Offline / standalone playtest fallback: apply bot item directly to local player
+  const myId = props.localPlayer?.id || 'local'
+  if (payload.item === 'overhead_projector') {
+    applyIncomingItemEffect({
+      kind: 'overhead_projector',
+      attackerId: payload.botId,
+      attackerName: payload.botName,
+      caption: getProjectorCaptions()[0] || 'GEBLENDET!',
+      durationSec: 3.2
+    })
+  } else if (payload.item === 'klausuren' && (!payload.targetId || payload.targetId === myId)) {
+    applyIncomingItemEffect({
+      kind: 'klausuren',
+      attackerId: payload.botId,
+      attackerName: payload.botName,
+      targetId: myId,
+      durationSec: 3.4
+    })
+  } else if (payload.item === 'eduroam_lag' && (!payload.targetId || payload.targetId === myId)) {
+    applyIncomingItemEffect({
+      kind: 'eduroam_lag',
+      attackerId: payload.botId,
+      attackerName: payload.botName,
+      targetId: myId,
+      durationSec: 2.6
+    })
+  }
+}
+
+function handleBotRammbockHit(payload: {
+  botId: string
+  botName: string
+  targetId: string
+  impulseX: number
+  impulseY: number
+  impulseZ: number
+}) {
+  if (props.isMultiplayerRace) {
+    emit('rammbockHit', {
+      playerId: payload.botId,
+      targetId: payload.targetId,
+      impulseX: payload.impulseX,
+      impulseY: payload.impulseY,
+      impulseZ: payload.impulseZ
+    })
+    return
+  }
+
+  const myId = props.localPlayer?.id || 'local'
+  if (payload.targetId === myId) {
+    applyIncomingItemEffect({
+      kind: 'rammbock_knockback',
+      attackerId: payload.botId,
+      attackerName: payload.botName,
+      targetId: myId,
+      impulse: [payload.impulseX, payload.impulseY, payload.impulseZ]
+    })
+  }
+}
+
 const isItemActive = (itemId: string) => {
   const until = itemCooldowns.value[itemId] || 0
   return performance.now() >= until
@@ -1692,16 +1901,21 @@ const isItemActive = (itemId: string) => {
       :game-mode="gameMode"
       :chaos-rules="chaosRules"
       :solid-colliders="solidColliders"
+      :colliders-ready="allSolidCollidersReady"
       :rapier-ctx="directRapierCtx"
       :racer-positions="racerPositionsForBots"
       :mms-holder-id="mmsState?.holderId ?? null"
       :track-hazards="activeTrackHazards"
+      :item-cooldowns="itemCooldowns"
       :sync-online="isMultiplayerRace"
       @snapshot="botSnapshots = $event"
       @sync-transform="emit('botSyncTransform', $event)"
       @lap-progress="emit('botLapProgress', $event)"
       @player-finish="emit('botPlayerFinish', $event)"
       @hazard-hit="removeTrackHazard($event.hazardId); emit('hazardHit', $event.hazardId)"
+      @item-box-picked-up="handleBotItemBoxPickedUp"
+      @bot-use-item="handleBotUseItem"
+      @bot-rammbock-hit="handleBotRammbockHit"
     />
 
     <!-- Remote Players' Karts + Avatars -->
@@ -1721,6 +1935,7 @@ const isItemActive = (itemId: string) => {
       :collider="col"
       :show-wireframe="showTriggerWireframes"
       @rapier-ready="onRapierReady"
+      @collider-ready="onSolidColliderReady"
     />
   </Physics>
 </template>

@@ -16,6 +16,8 @@ export interface DrivingGamepadState {
   steer: number
   /** Use held item / boost (LB or X button) */
   useItem: boolean
+  /** Unstuck / Respawn to last checkpoint (View/Back or D-Pad Down) */
+  unstuck: boolean
   /** Right stick X (-1..+1) for camera / turntable */
   rightStickX: number
   /** Menu / Start button */
@@ -195,6 +197,7 @@ function createEmptyDrivingState(): DrivingGamepadState {
     handbrake: false,
     steer: 0,
     useItem: false,
+    unstuck: false,
     rightStickX: 0,
     startPressed: false
   }
@@ -209,6 +212,7 @@ function readGamepadIntoState(gp: Gamepad | null, target: DrivingGamepadState): 
     target.handbrake = false
     target.steer = 0
     target.useItem = false
+    target.unstuck = false
     target.rightStickX = 0
     target.startPressed = false
     return target
@@ -222,7 +226,9 @@ function readGamepadIntoState(gp: Gamepad | null, target: DrivingGamepadState): 
   const btnY = isButtonPressed(gp, 3)
   const btnLB = isButtonPressed(gp, 4)
   const btnRB = isButtonPressed(gp, 5)
+  const btnBack = isButtonPressed(gp, 8)
   const btnStart = isButtonPressed(gp, 9)
+  const dpadDown = isButtonPressed(gp, 13)
   const dpadLeft = isButtonPressed(gp, 14)
   const dpadRight = isButtonPressed(gp, 15)
 
@@ -235,7 +241,7 @@ function readGamepadIntoState(gp: Gamepad | null, target: DrivingGamepadState): 
   const reverse = Math.max(lt > 0.06 ? lt : 0, btnB)
   const rightStickX = applyDeadzone(gp.axes[2] ?? 0, 0.18)
 
-  if (throttle > 0.15 || reverse > 0.15 || Math.abs(steer) > 0.2 || btnX || btnLB || btnRB) {
+  if (throttle > 0.15 || reverse > 0.15 || Math.abs(steer) > 0.2 || btnX || btnLB || btnRB || btnBack || dpadDown) {
     setInputMode('gamepad')
   }
 
@@ -246,6 +252,7 @@ function readGamepadIntoState(gp: Gamepad | null, target: DrivingGamepadState): 
   target.handbrake = btnY
   target.steer = steer
   target.useItem = btnX || btnLB
+  target.unstuck = btnBack || dpadDown
   target.rightStickX = rightStickX
   target.startPressed = btnStart
   return target

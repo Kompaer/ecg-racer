@@ -1,20 +1,27 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue'
 import { getAvatarFace } from '~/types/avatar'
-import type { LobbyChatMessage } from '~/types/race'
+import { getLastRoundBadge, lastRoundBadgeClass } from '~/types/race'
+import type { LobbyChatMessage, RaceResults } from '~/types/race'
 
 const props = withDefaults(
   defineProps<{
     messages: LobbyChatMessage[]
     myPeerId: string | null
+    lastResults?: RaceResults | null
     compact?: boolean
+    showQuickEmotes?: boolean
     placeholder?: string
   }>(),
   {
+    lastResults: null,
     compact: false,
+    showQuickEmotes: false,
     placeholder: 'Write a message to the lobby...'
   }
 )
+
+const QUICK_EMOTES = ['🔥 Let\'s go!', '☕ Kaffee!', '💀 5,0...', '👀 Ready?', '🏁 Vollgas!'] as const
 
 const emit = defineEmits<{
   send: [text: string]
@@ -104,13 +111,23 @@ watch(
               : 'border-[#232d54] bg-[#0c1024]'
           "
         >
-          <div class="flex items-baseline justify-between gap-2">
-            <span
-              class="truncate text-xs font-black"
-              :class="msg.senderId === myPeerId ? 'text-[#ffd60a]' : 'text-[#00e5ff]'"
-            >
-              {{ msg.senderName }}
-            </span>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex min-w-0 items-center gap-1.5">
+              <span
+                class="truncate text-xs font-black"
+                :class="msg.senderId === myPeerId ? 'text-[#ffd60a]' : 'text-[#00e5ff]'"
+              >
+                {{ msg.senderName }}
+              </span>
+              <span
+                v-if="getLastRoundBadge(lastResults, msg.senderId, msg.senderName)"
+                :title="`Last round: ${getLastRoundBadge(lastResults, msg.senderId, msg.senderName)!.detail}`"
+                class="shrink-0 border px-1 py-0.2 font-mono text-[8px] leading-none font-black uppercase"
+                :class="lastRoundBadgeClass(getLastRoundBadge(lastResults, msg.senderId, msg.senderName)!)"
+              >
+                {{ getLastRoundBadge(lastResults, msg.senderId, msg.senderName)!.shortLabel }}
+              </span>
+            </div>
             <span class="font-mono-num shrink-0 text-[9px] text-slate-500">
               {{ formatClock(msg.timestamp) }}
             </span>
@@ -120,6 +137,21 @@ watch(
           </p>
         </div>
       </div>
+    </div>
+
+    <div
+      v-if="showQuickEmotes"
+      class="flex flex-wrap items-center gap-1 border-t border-[#232d54] bg-[#0c1024]/95 px-2.5 py-1.5"
+    >
+      <button
+        v-for="emote in QUICK_EMOTES"
+        :key="emote"
+        type="button"
+        class="cursor-pointer border border-[#2b3663] bg-[#131832] px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-slate-200 transition hover:border-[#ffd60a] hover:bg-[#1d2650] hover:text-[#ffd60a]"
+        @click="emit('send', emote)"
+      >
+        {{ emote }}
+      </button>
     </div>
 
     <form
